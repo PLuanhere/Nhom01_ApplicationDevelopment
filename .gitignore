@@ -1,18 +1,32 @@
-# Eclipse build output and local workspace state
+# ==========================================
+# 1. Eclipse & Java Build Outputs
+# ==========================================
 /bin/
 /bin-test/
 /.metadata/
 *.class
+*.ctxt
+*.hprof
+hs_err_pid*
+replay_pid*
 
-# Local configuration and credentials
+# ==========================================
+# 2. Local Configuration & Credentials
+# ==========================================
+/config/
 /config/*.properties
 !/config/*.properties.example
+/config/*.local.*
 .env
 .env.*
 !.env.example
 
-# Generated documents, logs, builds and database backups
+# ==========================================
+# 3. Generated Outputs, Scratch, Worktrees & Backups
+# ==========================================
 /output/
+/scratch/
+/.worktrees/
 /github-ready/
 *.log
 *.bak
@@ -20,18 +34,29 @@
 *.mdf
 *.ldf
 
-# Temporary local files
+# ==========================================
+# 4. Internal Docs, AI Agent Config & Archives (Do Not Push)
+# ==========================================
+/.agents/
+/PHAN_CONG_CONG_VIEC.md
+*.docx
+*.doc
+*.rar
+*.zip
+*.7z
+
+# ==========================================
+# 5. Temporary Files, Other IDEs & OS Junk
+# ==========================================
 *.tmp
 *.swp
 ~$*
-
-# Local IDE/machine settings
 /.idea/
 /.vscode/
 *.iml
-/config/*.local.*
+*.iws
+*.ipr
 Thumbs.db
+Desktop.ini
 .DS_Store
-
 .gitattributes
-/config
