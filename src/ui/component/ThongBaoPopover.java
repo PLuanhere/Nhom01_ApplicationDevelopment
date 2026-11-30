@@ -7,6 +7,7 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
@@ -20,11 +21,11 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
+import utils.BieuTuongUtil;
 import utils.DinhDangUtil;
 
 /**
- * Popover Thong bao cham do chuan Figma Trang 6 (05.4).
- * Header toi #0D1E1F, the chua doc nen #FDF4F4 vien #FCA5A5 co nut xanh reu #116653.
+ * Popover Thong bao cham do bo goc muot chuan Figma Trang 6 (05.4).
  */
 public class ThongBaoPopover extends JPopupMenu {
 
@@ -43,7 +44,7 @@ public class ThongBaoPopover extends JPopupMenu {
         pnlKhung.setPreferredSize(new Dimension(460, 390));
         pnlKhung.setBackground(Color.WHITE);
 
-        // Header toi #0D1E1F giong Figma 05.4
+        // Header toi #0D1E1F
         JPanel pnlTitleBar = new JPanel(new BorderLayout());
         pnlTitleBar.setBackground(ThemeFlatLaf.MAU_TITLE_BAR);
         pnlTitleBar.setBorder(BorderFactory.createEmptyBorder(9, 14, 9, 12));
@@ -67,12 +68,10 @@ public class ThongBaoPopover extends JPopupMenu {
         pnlTitleBar.add(lblDong, BorderLayout.EAST);
         pnlKhung.add(pnlTitleBar, BorderLayout.NORTH);
 
-        // Noi dung
         JPanel pnlBody = new JPanel(new BorderLayout(0, 10));
         pnlBody.setBackground(Color.WHITE);
         pnlBody.setBorder(BorderFactory.createEmptyBorder(12, 16, 14, 16));
 
-        // Dong "Chua doc [N]" + "Danh dau tat ca da doc"
         JPanel pnlSub = new JPanel(new BorderLayout());
         pnlSub.setOpaque(false);
 
@@ -104,7 +103,6 @@ public class ThongBaoPopover extends JPopupMenu {
         pnlSub.add(lblDocHet, BorderLayout.EAST);
         pnlBody.add(pnlSub, BorderLayout.NORTH);
 
-        // Danh sach the thong bao
         JPanel pnlList = new JPanel();
         pnlList.setLayout(new BoxLayout(pnlList, BoxLayout.Y_AXIS));
         pnlList.setBackground(Color.WHITE);
@@ -132,24 +130,22 @@ public class ThongBaoPopover extends JPopupMenu {
         add(pnlKhung);
     }
 
-    private JPanel taoTheThongBao(final ThongBao tb, final SuKienThongBao suKien) {
-        JPanel card = new JPanel(new BorderLayout(0, 6));
-        card.setBackground(ThemeFlatLaf.MAU_DO_THE_TB);
+    private TheBoGocPanel taoTheThongBao(final ThongBao tb, final SuKienThongBao suKien) {
+        TheBoGocPanel card = new TheBoGocPanel(
+                new BorderLayout(0, 6), 7, ThemeFlatLaf.MAU_DO_THE_TB, ThemeFlatLaf.MAU_DO_VIEN);
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeFlatLaf.MAU_DO_VIEN, 1),
-                BorderFactory.createEmptyBorder(9, 12, 9, 12)
-        ));
+        card.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
 
         JPanel pnlTop = new JPanel(new BorderLayout(8, 0));
         pnlTop.setOpaque(false);
 
-        JLabel lblTd = new JLabel("<html><span style='color:#DC2626'>●</span> <b>" + tb.getTieuDe() + "</b></html>");
-        lblTd.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
+        JLabel lblTd = new JLabel(tb.getTieuDe(), BieuTuongUtil.iconChamTron(8, ThemeFlatLaf.MAU_DO_DAM), JLabel.LEFT);
+        lblTd.setIconTextGap(7);
+        lblTd.setFont(ThemeFlatLaf.FONT_CHU_DAM);
         lblTd.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
 
         JLabel lblGio = new JLabel(DinhDangUtil.dinhDangNgayGio(tb.getThoiDiemTao()));
-        lblGio.setFont(new java.awt.Font(ThemeFlatLaf.TEN_FONT, java.awt.Font.PLAIN, 10));
+        lblGio.setFont(new Font(ThemeFlatLaf.TEN_FONT, Font.PLAIN, 10));
         lblGio.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
 
         pnlTop.add(lblTd, BorderLayout.CENTER);

@@ -3,14 +3,15 @@ package ui.component;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.FlatLightLaf;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Font;
-import javax.swing.BorderFactory;
+import java.awt.Insets;
 import javax.swing.JButton;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
+import javax.swing.JFrame;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.UIManager;
+import utils.BieuTuongUtil;
 
 /**
  * He thong mau sac & kieu dang FlatLaf bam sat 100% Figma Trang 6 (00.1).
@@ -21,6 +22,7 @@ public class ThemeFlatLaf {
     // Khung ung dung & Sidebar toi (Figma 00.1, 00.3, 01.1)
     public static final Color MAU_TITLE_BAR = new Color(13, 30, 31);        // #0D1E1F
     public static final Color MAU_SIDEBAR = new Color(20, 45, 46);          // #142D2E
+    public static final Color MAU_SIDEBAR_HOVER = new Color(28, 56, 57);    // Hover nhe
     public static final Color MAU_SIDEBAR_ACTIVE = new Color(35, 69, 70);   // #234546
     public static final Color MAU_SIDEBAR_CHU = new Color(220, 232, 229);   // #DCE8E5
     public static final Color MAU_SIDEBAR_PHU = new Color(137, 164, 163);   // #89A4A3
@@ -61,7 +63,7 @@ public class ThemeFlatLaf {
     public static final Color MAU_XANH_HUONG_DAN_VIEN = new Color(186, 230, 253); // #BAE6FD
     public static final Color MAU_XANH_HUONG_DAN_CHU = new Color(7, 89, 133);     // #075985
 
-    // Font chu chuan Desktop (uu tien Segoe UI / Noto Sans ho tro day du dau Tieng Viet)
+    // Font chu chuan Desktop (ho tro day du dau Tieng Viet)
     public static final String TEN_FONT = "Segoe UI";
     public static final Font FONT_TIEU_DE_LON = new Font(TEN_FONT, Font.BOLD, 19);
     public static final Font FONT_TIEU_DE_VUA = new Font(TEN_FONT, Font.BOLD, 14);
@@ -74,21 +76,51 @@ public class ThemeFlatLaf {
     }
 
     public static void caiDat() {
+        System.setProperty("flatlaf.useWindowDecorations", "true");
         FlatLightLaf.setup();
+
         UIManager.put("defaultFont", FONT_CHU_THUONG);
-        UIManager.put("Button.arc", 6);
-        UIManager.put("Component.arc", 6);
-        UIManager.put("TextComponent.arc", 5);
+        UIManager.put("Button.arc", 10);
+        UIManager.put("Component.arc", 10);
+        UIManager.put("TextComponent.arc", 10);
+        UIManager.put("ComboBox.arc", 10);
         UIManager.put("Component.focusWidth", 1);
+        UIManager.put("Component.innerFocusWidth", 0);
         UIManager.put("Component.focusColor", MAU_CHINH);
         UIManager.put("Component.borderColor", MAU_VIEN);
+
+        // Thanh cuon manh, muot kieu hien dai
+        UIManager.put("ScrollBar.width", 8);
+        UIManager.put("ScrollBar.thumbArc", 999);
+        UIManager.put("ScrollBar.trackArc", 999);
+        UIManager.put("ScrollBar.thumbInsets", new Insets(2, 2, 2, 2));
+        UIManager.put("ScrollBar.track", MAU_NEN_APP);
+        UIManager.put("ScrollBar.thumb", new Color(185, 204, 200));
+        UIManager.put("ScrollBar.hoverThumbColor", MAU_VIEN_DAM);
+        UIManager.put("ScrollBar.pressedThumbColor", MAU_CHU_PHU);
+
+        // Bang JTable sac net
         UIManager.put("Table.showHorizontalLines", true);
         UIManager.put("Table.showVerticalLines", false);
         UIManager.put("Table.gridColor", MAU_VIEN);
         UIManager.put("Table.rowHeight", 40);
+        UIManager.put("Table.cellMargins", new Insets(6, 12, 6, 12));
         UIManager.put("TableHeader.font", FONT_CHU_NHO_DAM);
         UIManager.put("TableHeader.background", MAU_NEN_CHI_DOC);
         UIManager.put("TableHeader.foreground", MAU_CHU_PHU);
+        UIManager.put("TableHeader.height", 36);
+        UIManager.put("TableHeader.separatorColor", MAU_VIEN);
+        UIManager.put("TableHeader.bottomSeparatorColor", MAU_VIEN);
+    }
+
+    /**
+     * Doi mau thanh tieu de cua so Windows sang xanh den #0D1E1F dong bo Figma Trang 6.
+     */
+    public static void apDungThanhTieuDeToi(JFrame frame) {
+        if (frame != null && frame.getRootPane() != null) {
+            frame.getRootPane().putClientProperty("JRootPane.titleBarBackground", MAU_TITLE_BAR);
+            frame.getRootPane().putClientProperty("JRootPane.titleBarForeground", MAU_SIDEBAR_CHU);
+        }
     }
 
     public static JButton taoNutChinh(String nhan) {
@@ -98,7 +130,9 @@ public class ThemeFlatLaf {
         btn.setForeground(Color.WHITE);
         btn.setFocusPainted(false);
         btn.setBorderPainted(false);
-        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 7,14,7,14");
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btn.putClientProperty(FlatClientProperties.STYLE,
+                "arc: 10; margin: 7,14,7,14; hoverBackground: #0D5242; pressedBackground: #093F33");
         return btn;
     }
 
@@ -108,8 +142,9 @@ public class ThemeFlatLaf {
         btn.setBackground(Color.WHITE);
         btn.setForeground(MAU_CHU_CHINH);
         btn.setFocusPainted(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btn.putClientProperty(FlatClientProperties.STYLE,
-                "arc: 6; margin: 7,13,7,13; borderColor: #D1DFDC; hoverBackground: #F2F5F4");
+                "arc: 10; margin: 7,13,7,13; borderColor: #D1DFDC; hoverBackground: #F2F5F4; pressedBackground: #E6EEEC");
         return btn;
     }
 
@@ -119,8 +154,9 @@ public class ThemeFlatLaf {
         btn.setBackground(MAU_DO_NEN);
         btn.setForeground(MAU_DO_CHU);
         btn.setFocusPainted(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btn.putClientProperty(FlatClientProperties.STYLE,
-                "arc: 6; margin: 7,13,7,13; borderColor: #FCA5A5");
+                "arc: 10; margin: 7,13,7,13; borderColor: #FCA5A5; hoverBackground: #FECACA");
         return btn;
     }
 
@@ -130,38 +166,27 @@ public class ThemeFlatLaf {
         tf.setForeground(MAU_CHU_CHINH);
         tf.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, placeholder);
         tf.putClientProperty(FlatClientProperties.STYLE,
-                "arc: 5; borderColor: #D1DFDC; focusedBorderColor: #116653; margin: 4,8,4,8");
+                "arc: 10; borderColor: #D1DFDC; focusedBorderColor: #116653; margin: 4,10,4,10");
         return tf;
     }
 
-    public static JPanel taoTheTrang() {
-        JPanel panel = new JPanel();
-        panel.setBackground(MAU_NEN_THE);
-        panel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(MAU_VIEN, 1),
-                BorderFactory.createEmptyBorder(14, 16, 14, 16)
-        ));
-        return panel;
+    public static JTextField taoOTimKiem(String placeholder, int cot) {
+        JTextField tf = taoOThongTin(placeholder, cot);
+        tf.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON,
+                BieuTuongUtil.iconKinhLup(13, MAU_PLACEHOLDER));
+        tf.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
+        return tf;
     }
 
-    public static JLabel taoNhanTrangThai(String chu, Color mauNen, Color mauChu) {
-        JLabel lbl = new JLabel(chu);
+    public static NhanBoGocLabel taoNhanTrangThai(String chu, Color mauNen, Color mauChu) {
+        NhanBoGocLabel lbl = new NhanBoGocLabel(chu, 5, mauNen, mauChu, null, 3, 8);
         lbl.setFont(new Font(TEN_FONT, Font.BOLD, 10));
-        lbl.setOpaque(true);
-        lbl.setBackground(mauNen);
-        lbl.setForeground(mauChu);
-        lbl.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
         return lbl;
     }
 
-    public static JLabel taoChamDoDem(int soLuong) {
-        JLabel lbl = new JLabel(String.valueOf(soLuong));
+    public static NhanBoGocLabel taoChamDoDem(int soLuong) {
+        NhanBoGocLabel lbl = new NhanBoGocLabel(String.valueOf(soLuong), 999, MAU_DO_DAM, Color.WHITE, null, 1, 7);
         lbl.setFont(new Font(TEN_FONT, Font.BOLD, 10));
-        lbl.setOpaque(true);
-        lbl.setBackground(MAU_DO_DAM);
-        lbl.setForeground(Color.WHITE);
-        lbl.setBorder(BorderFactory.createEmptyBorder(1, 6, 1, 6));
-        lbl.putClientProperty(FlatClientProperties.STYLE, "arc: 999");
         lbl.setVisible(soLuong > 0);
         return lbl;
     }
@@ -175,6 +200,7 @@ public class ThemeFlatLaf {
         bang.setGridColor(MAU_VIEN);
         bang.setSelectionBackground(MAU_CHINH_NHE);
         bang.setSelectionForeground(MAU_CHU_CHINH);
+        bang.setIntercellSpacing(new java.awt.Dimension(0, 1));
         bang.getTableHeader().setBackground(MAU_NEN_CHI_DOC);
         bang.getTableHeader().setForeground(MAU_CHU_PHU);
         bang.getTableHeader().setFont(FONT_CHU_NHO_DAM);

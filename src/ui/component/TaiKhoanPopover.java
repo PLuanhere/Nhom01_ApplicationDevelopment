@@ -6,6 +6,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import javax.swing.BorderFactory;
@@ -16,7 +17,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 
 /**
- * Popover Tai khoan chuan Figma Trang 6 (06.8): Ho so & Doi MK, Chuyen nhanh vai tro (Demo), Dang xuat.
+ * Popover Tai khoan bo goc muot chuan Figma Trang 6 (06.8).
  */
 public class TaiKhoanPopover extends JPopupMenu {
 
@@ -33,10 +34,9 @@ public class TaiKhoanPopover extends JPopupMenu {
         setBackground(Color.WHITE);
 
         JPanel pnlKhung = new JPanel(new BorderLayout());
-        pnlKhung.setPreferredSize(new Dimension(265, 290));
+        pnlKhung.setPreferredSize(new Dimension(270, 296));
         pnlKhung.setBackground(Color.WHITE);
 
-        // Header thong tin dang nhap (#F2F5F4)
         JPanel pnlDau = new JPanel();
         pnlDau.setLayout(new BoxLayout(pnlDau, BoxLayout.Y_AXIS));
         pnlDau.setBackground(ThemeFlatLaf.MAU_NEN_APP);
@@ -60,7 +60,6 @@ public class TaiKhoanPopover extends JPopupMenu {
         pnlDau.add(lblTen);
         pnlKhung.add(pnlDau, BorderLayout.NORTH);
 
-        // Danh sach nut hanh dong
         JPanel pnlBody = new JPanel();
         pnlBody.setLayout(new BoxLayout(pnlBody, BoxLayout.Y_AXIS));
         pnlBody.setBackground(Color.WHITE);
@@ -77,7 +76,7 @@ public class TaiKhoanPopover extends JPopupMenu {
         }));
 
         JLabel lblDemo = new JLabel("— Chuyển nhanh vai trò (Demo) —");
-        lblDemo.setFont(new java.awt.Font(ThemeFlatLaf.TEN_FONT, java.awt.Font.BOLD, 10));
+        lblDemo.setFont(new Font(ThemeFlatLaf.TEN_FONT, Font.BOLD, 10));
         lblDemo.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
         lblDemo.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
         lblDemo.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -107,7 +106,7 @@ public class TaiKhoanPopover extends JPopupMenu {
         add(pnlKhung);
     }
 
-    private JPanel taoNutChuyenVaiTro(String nhan, final String userDemo, final SuKienTaiKhoan suKien) {
+    private TheBoGocPanel taoNutChuyenVaiTro(String nhan, final String userDemo, final SuKienTaiKhoan suKien) {
         return taoNutItem(nhan, ThemeFlatLaf.MAU_NEN_APP, ThemeFlatLaf.MAU_CHU_CHINH, false, new Runnable() {
             @Override
             public void run() {
@@ -119,9 +118,9 @@ public class TaiKhoanPopover extends JPopupMenu {
         });
     }
 
-    private JPanel taoNutItem(String nhan, final Color nenGoc, Color mauChu, boolean dam, final Runnable hanhDong) {
-        final JPanel item = new JPanel(new BorderLayout());
-        item.setBackground(nenGoc);
+    private TheBoGocPanel taoNutItem(String nhan, final Color nenGoc, Color mauChu, boolean dam,
+                                     final Runnable hanhDong) {
+        final TheBoGocPanel item = new TheBoGocPanel(new BorderLayout(), 5, nenGoc, null);
         item.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
         item.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
         item.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -140,14 +139,14 @@ public class TaiKhoanPopover extends JPopupMenu {
 
             @Override
             public void mouseEntered(MouseEvent e) {
-                item.setBackground(nenGoc.equals(ThemeFlatLaf.MAU_DO_NEN)
+                item.setMauNenBoGoc(nenGoc.equals(ThemeFlatLaf.MAU_DO_NEN)
                         ? new Color(254, 202, 202)
                         : ThemeFlatLaf.MAU_CHINH_NHE);
             }
 
             @Override
             public void mouseExited(MouseEvent e) {
-                item.setBackground(nenGoc);
+                item.setMauNenBoGoc(nenGoc);
             }
         });
         return item;

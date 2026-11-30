@@ -1,7 +1,6 @@
 package ui.component;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -11,7 +10,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 
 /**
- * Component phan trang chuan Figma Trang 6 (01.4) - co dinh 10 dong/trang.
+ * Component phan trang chuan Figma Trang 6 (01.4) - co dinh 10 dong/trang, pill bo goc muot.
  */
 public class PhanTrangPanel extends JPanel {
 
@@ -24,7 +23,7 @@ public class PhanTrangPanel extends JPanel {
 
     private final JLabel lblThongTin;
     private final JButton btnTruoc;
-    private final JLabel lblTrang;
+    private final NhanBoGocLabel lblTrang;
     private final JButton btnSau;
 
     private int trangHienTai = 1;
@@ -34,7 +33,7 @@ public class PhanTrangPanel extends JPanel {
 
     public PhanTrangPanel() {
         setLayout(new BorderLayout(8, 0));
-        setBackground(Color.WHITE);
+        setOpaque(false);
         setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeFlatLaf.MAU_VIEN),
                 BorderFactory.createEmptyBorder(10, 14, 10, 14)
@@ -49,15 +48,9 @@ public class PhanTrangPanel extends JPanel {
         pnlDieuKhien.setOpaque(false);
 
         btnTruoc = ThemeFlatLaf.taoNutPhu("‹ Trước");
-        lblTrang = new JLabel("Trang 1 / 1");
+        lblTrang = new NhanBoGocLabel("Trang 1 / 1", 6,
+                ThemeFlatLaf.MAU_CHINH_NHE, ThemeFlatLaf.MAU_CHINH, ThemeFlatLaf.MAU_CHINH_VIEN, 5, 11);
         lblTrang.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
-        lblTrang.setOpaque(true);
-        lblTrang.setBackground(ThemeFlatLaf.MAU_CHINH_NHE);
-        lblTrang.setForeground(ThemeFlatLaf.MAU_CHINH);
-        lblTrang.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeFlatLaf.MAU_CHINH_VIEN, 1),
-                BorderFactory.createEmptyBorder(5, 10, 5, 10)
-        ));
         btnSau = ThemeFlatLaf.taoNutPhu("Sau ›");
 
         pnlDieuKhien.add(btnTruoc);
