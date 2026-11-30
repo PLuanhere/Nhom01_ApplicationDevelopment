@@ -7,15 +7,15 @@ import java.awt.FlowLayout;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import utils.BieuTuongUtil;
 
 /**
- * Thanh trang thai day cua so chuan Figma Trang 6 (cao 28px, nen #E6EEEC).
+ * Thanh trang thai day cua so chuan Figma Trang 6 (cao 28px, nen #E6EEEC, cham tron vector).
  */
 public class StatusBarPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    private final JLabel lblChamSql;
     private final JLabel lblTrangThai;
 
     public StatusBarPanel(TaiKhoan taiKhoan) {
@@ -27,22 +27,19 @@ public class StatusBarPanel extends JPanel {
                 BorderFactory.createEmptyBorder(0, 14, 0, 14)
         ));
 
-        JPanel pnlTrai = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        JPanel pnlTrai = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 5));
         pnlTrai.setOpaque(false);
-
-        lblChamSql = new JLabel("●");
-        lblChamSql.setFont(ThemeFlatLaf.FONT_CHU_NHO);
-        lblChamSql.setForeground(ThemeFlatLaf.MAU_CHINH);
 
         String thongTinNguoiDung = taiKhoan == null
                 ? "Chưa đăng nhập  |  SQL Server: Đang kiểm tra..."
                 : "SQL Server: Đang kiểm tra...  |  " + taiKhoan.getHoTen()
                 + " (" + taiKhoan.getTenVaiTroHienThi() + ")  |  Ca làm: 07:30–17:30";
-        lblTrangThai = new JLabel(thongTinNguoiDung);
+        lblTrangThai = new JLabel(thongTinNguoiDung,
+                BieuTuongUtil.iconChamTron(8, ThemeFlatLaf.MAU_CAM_DAM), JLabel.LEFT);
+        lblTrangThai.setIconTextGap(7);
         lblTrangThai.setFont(ThemeFlatLaf.FONT_CHU_NHO);
         lblTrangThai.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
 
-        pnlTrai.add(lblChamSql);
         pnlTrai.add(lblTrangThai);
         add(pnlTrai, BorderLayout.WEST);
 
@@ -53,7 +50,8 @@ public class StatusBarPanel extends JPanel {
     }
 
     public void capNhatTrangThaiSql(boolean daKetNoi, TaiKhoan taiKhoan) {
-        lblChamSql.setForeground(daKetNoi ? ThemeFlatLaf.MAU_CHINH : ThemeFlatLaf.MAU_DO_DAM);
+        lblTrangThai.setIcon(BieuTuongUtil.iconChamTron(8,
+                daKetNoi ? ThemeFlatLaf.MAU_CHINH : ThemeFlatLaf.MAU_DO_DAM));
         String trangThaiSql = daKetNoi ? "SQL Server: Đã kết nối" : "SQL Server: Chưa kết nối";
         if (taiKhoan == null) {
             lblTrangThai.setText("Chưa đăng nhập  |  " + trangThaiSql);

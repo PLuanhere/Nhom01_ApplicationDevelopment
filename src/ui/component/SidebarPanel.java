@@ -19,7 +19,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 
 /**
- * Sidebar toi mau xanh thong (#142D2E, rong 224px) chuan Figma Trang 6 (01.1, 02.1, 03.1, 04.1).
+ * Sidebar toi mau xanh thong (#142D2E, rong 224px) bo goc muot chuan Figma Trang 6.
  */
 public class SidebarPanel extends JPanel {
 
@@ -49,10 +49,10 @@ public class SidebarPanel extends JPanel {
         void khiMoGioiThieu();
     }
 
-    private final transient Map<String, JPanel> mapDongMenu = new LinkedHashMap<>();
+    private final transient Map<String, TheBoGocPanel> mapDongMenu = new LinkedHashMap<>();
     private final transient Map<String, JLabel> mapNhanMenu = new LinkedHashMap<>();
     private final transient Map<String, String> mapTenGoc = new LinkedHashMap<>();
-    private final transient Map<String, JLabel> mapChamDo = new LinkedHashMap<>();
+    private final transient Map<String, NhanBoGocLabel> mapChamDo = new LinkedHashMap<>();
     private final transient SuKienSidebar suKien;
 
     private String maDangChon = "";
@@ -64,23 +64,20 @@ public class SidebarPanel extends JPanel {
         setPreferredSize(new Dimension(224, 0));
         setBackground(ThemeFlatLaf.MAU_SIDEBAR);
         setBorder(BorderFactory.createEmptyBorder(14, 12, 14, 12));
+        setDoubleBuffered(true);
 
-        // Phan tren: Logo DD lime + menu vai tro
         JPanel pnlTren = new JPanel();
         pnlTren.setLayout(new BoxLayout(pnlTren, BoxLayout.Y_AXIS));
         pnlTren.setOpaque(false);
 
-        // Logo block (DD lime #D8F38B + DUC DUNG + QUAN LY XUONG)
+        // Logo block bo goc (DD lime #D8F38B + DUC DUNG + QUAN LY XUONG)
         JPanel pnlLogo = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         pnlLogo.setOpaque(false);
         pnlLogo.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblDD = new JLabel("DD");
+        NhanBoGocLabel lblDD = new NhanBoGocLabel("DD", 6, ThemeFlatLaf.MAU_LOGO_LIME,
+                ThemeFlatLaf.MAU_SIDEBAR, null, 6, 8);
         lblDD.setFont(new Font(ThemeFlatLaf.TEN_FONT, Font.BOLD, 13));
-        lblDD.setOpaque(true);
-        lblDD.setBackground(ThemeFlatLaf.MAU_LOGO_LIME);
-        lblDD.setForeground(ThemeFlatLaf.MAU_SIDEBAR);
-        lblDD.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
 
         JPanel pnlChuLogo = new JPanel();
         pnlChuLogo.setLayout(new BoxLayout(pnlChuLogo, BoxLayout.Y_AXIS));
@@ -102,11 +99,10 @@ public class SidebarPanel extends JPanel {
         pnlTren.add(pnlLogo);
         pnlTren.add(Box.createVerticalStrut(18));
 
-        // Tieu de vai tro in hoa
         JLabel lblVaiTro = new JLabel(nhanVaiTroInHoa.toUpperCase());
         lblVaiTro.setFont(new Font(ThemeFlatLaf.TEN_FONT, Font.BOLD, 10));
         lblVaiTro.setForeground(ThemeFlatLaf.MAU_SIDEBAR_PHU);
-        lblVaiTro.setBorder(BorderFactory.createEmptyBorder(0, 6, 6, 6));
+        lblVaiTro.setBorder(BorderFactory.createEmptyBorder(0, 8, 6, 8));
         lblVaiTro.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlTren.add(lblVaiTro);
 
@@ -117,7 +113,7 @@ public class SidebarPanel extends JPanel {
 
         add(pnlTren, BorderLayout.NORTH);
 
-        // Phan day: Huong dan su dung (F1) & Gioi thieu (About)
+        // Chan sidebar
         JPanel pnlDay = new JPanel();
         pnlDay.setLayout(new BoxLayout(pnlDay, BoxLayout.Y_AXIS));
         pnlDay.setOpaque(false);
@@ -143,11 +139,10 @@ public class SidebarPanel extends JPanel {
         add(pnlDay, BorderLayout.SOUTH);
     }
 
-    private JPanel taoDongMenu(final MucMenu muc) {
-        final JPanel dong = new JPanel(new BorderLayout(8, 0));
+    private TheBoGocPanel taoDongMenu(final MucMenu muc) {
+        final TheBoGocPanel dong = new TheBoGocPanel(new BorderLayout(8, 0), 6, ThemeFlatLaf.MAU_SIDEBAR, null);
         dong.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         dong.setPreferredSize(new Dimension(200, 36));
-        dong.setBackground(ThemeFlatLaf.MAU_SIDEBAR);
         dong.setBorder(BorderFactory.createEmptyBorder(7, 10, 7, 8));
         dong.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         dong.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -156,7 +151,7 @@ public class SidebarPanel extends JPanel {
         lblTen.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
         lblTen.setForeground(ThemeFlatLaf.MAU_SIDEBAR_CHU);
 
-        final JLabel lblChamDo = ThemeFlatLaf.taoChamDoDem(0);
+        final NhanBoGocLabel lblChamDo = ThemeFlatLaf.taoChamDoDem(0);
 
         dong.add(lblTen, BorderLayout.CENTER);
         dong.add(lblChamDo, BorderLayout.EAST);
@@ -173,14 +168,14 @@ public class SidebarPanel extends JPanel {
             @Override
             public void mouseEntered(MouseEvent e) {
                 if (!muc.getMaManHinh().equals(maDangChon)) {
-                    dong.setBackground(new Color(28, 56, 57));
+                    dong.setMauNenBoGoc(ThemeFlatLaf.MAU_SIDEBAR_HOVER);
                 }
             }
 
             @Override
             public void mouseExited(MouseEvent e) {
                 if (!muc.getMaManHinh().equals(maDangChon)) {
-                    dong.setBackground(ThemeFlatLaf.MAU_SIDEBAR);
+                    dong.setMauNenBoGoc(ThemeFlatLaf.MAU_SIDEBAR);
                 }
             }
         });
@@ -220,18 +215,18 @@ public class SidebarPanel extends JPanel {
 
     public void chonMenu(String maManHinh) {
         this.maDangChon = maManHinh;
-        for (Map.Entry<String, JPanel> entry : mapDongMenu.entrySet()) {
+        for (Map.Entry<String, TheBoGocPanel> entry : mapDongMenu.entrySet()) {
             String ma = entry.getKey();
-            JPanel dong = entry.getValue();
+            TheBoGocPanel dong = entry.getValue();
             JLabel lbl = mapNhanMenu.get(ma);
             String tenGoc = mapTenGoc.get(ma);
             if (ma.equals(maManHinh)) {
-                dong.setBackground(ThemeFlatLaf.MAU_SIDEBAR_ACTIVE);
+                dong.setMauNenBoGoc(ThemeFlatLaf.MAU_SIDEBAR_ACTIVE);
                 lbl.setText("•  " + tenGoc);
                 lbl.setForeground(Color.WHITE);
                 lbl.setFont(ThemeFlatLaf.FONT_CHU_DAM);
             } else {
-                dong.setBackground(ThemeFlatLaf.MAU_SIDEBAR);
+                dong.setMauNenBoGoc(ThemeFlatLaf.MAU_SIDEBAR);
                 lbl.setText(tenGoc);
                 lbl.setForeground(ThemeFlatLaf.MAU_SIDEBAR_CHU);
                 lbl.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
@@ -240,7 +235,7 @@ public class SidebarPanel extends JPanel {
     }
 
     public void capNhatChamDo(String maManHinh, int soLuong) {
-        JLabel badge = mapChamDo.get(maManHinh);
+        NhanBoGocLabel badge = mapChamDo.get(maManHinh);
         if (badge != null) {
             badge.setText(String.valueOf(soLuong));
             badge.setVisible(soLuong > 0);

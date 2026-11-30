@@ -2,6 +2,7 @@ package ui.component;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
@@ -15,10 +16,10 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
+import utils.BieuTuongUtil;
 
 /**
- * Khung mau man hinh chuan Figma Trang 6 (01.1 / 01.4 / 02.1 / 03.1 / 04.1).
- * 4 thanh vien dung lam chuan giao dien va thay bang Panel nghiep vu that cua minh.
+ * Khung mau man hinh bo goc muot chuan Figma Trang 6 (01.1 / 01.4 / 02.1 / 03.1 / 04.1).
  */
 public class KhungChoManHinhPanel extends JPanel {
 
@@ -29,8 +30,9 @@ public class KhungChoManHinhPanel extends JPanel {
         setLayout(new BorderLayout(0, 14));
         setBackground(Color.WHITE);
         setBorder(BorderFactory.createEmptyBorder(16, 22, 16, 22));
+        setDoubleBuffered(true);
 
-        // 1. Phan dau trang: Tieu de + Mo ta + Nut hanh dong chinh #116653
+        // 1. Dau trang: Tieu de + Mo ta + Nut chinh #116653
         JPanel pnlTren = new JPanel();
         pnlTren.setLayout(new BoxLayout(pnlTren, BoxLayout.Y_AXIS));
         pnlTren.setOpaque(false);
@@ -60,7 +62,7 @@ public class KhungChoManHinhPanel extends JPanel {
         }
         pnlTren.add(pnlHeader);
 
-        // Neu la man Tong quan -> 4 the KPI mau ngu nghia chuan Figma Trang 6
+        // 4 the KPI bo goc ngu nghia (Figma 01.1 / 02.1 / 04.1)
         if (laManTongQuan) {
             pnlTren.add(Box.createVerticalStrut(14));
             JPanel pnlKpi = new JPanel(new GridLayout(1, 4, 12, 0));
@@ -76,15 +78,16 @@ public class KhungChoManHinhPanel extends JPanel {
             pnlTren.add(pnlKpi);
         }
 
-        // Banner xanh duong "Goi y buoc tiep theo" (#E0F2FE)
+        // Banner xanh duong bo goc + icon thong tin vector
         pnlTren.add(Box.createVerticalStrut(12));
-        JPanel pnlGoiY = new JPanel(new BorderLayout());
-        pnlGoiY.setBackground(ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN);
-        pnlGoiY.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeFlatLaf.MAU_XANH_HUONG_DAN_VIEN, 1),
-                BorderFactory.createEmptyBorder(9, 12, 9, 12)
-        ));
-        JLabel lblGoiY = new JLabel("ⓘ  Gợi ý bước tiếp theo: " + goiYBuocTiep);
+        TheBoGocPanel pnlGoiY = new TheBoGocPanel(
+                new BorderLayout(8, 0), 6,
+                ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN, ThemeFlatLaf.MAU_XANH_HUONG_DAN_VIEN);
+        pnlGoiY.setBorder(BorderFactory.createEmptyBorder(9, 12, 9, 12));
+
+        JLabel lblGoiY = new JLabel("Gợi ý bước tiếp theo: " + goiYBuocTiep,
+                BieuTuongUtil.iconThongTin(15, ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU), JLabel.LEFT);
+        lblGoiY.setIconTextGap(8);
         lblGoiY.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
         lblGoiY.setForeground(ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU);
         pnlGoiY.add(lblGoiY, BorderLayout.CENTER);
@@ -92,19 +95,20 @@ public class KhungChoManHinhPanel extends JPanel {
 
         add(pnlTren, BorderLayout.NORTH);
 
-        // 2. The bang danh sach chuan Figma 01.4 (bo loc + JTable header #EAEFEE + PhanTrang 10 dong/trang)
-        JPanel pnlBangCard = new JPanel(new BorderLayout(0, 0));
-        pnlBangCard.setBackground(Color.WHITE);
-        pnlBangCard.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN, 1));
+        // 2. The bang danh sach bo goc muot (Figma 01.4)
+        TheBoGocPanel pnlBangCard = new TheBoGocPanel(
+                new BorderLayout(0, 0), 8, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
+        pnlBangCard.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
 
         JPanel pnlLoc = new JPanel(new BorderLayout(10, 0));
-        pnlLoc.setBackground(Color.WHITE);
+        pnlLoc.setOpaque(false);
         pnlLoc.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeFlatLaf.MAU_VIEN),
                 BorderFactory.createEmptyBorder(10, 14, 10, 14)
         ));
 
-        JTextField txtTim = ThemeFlatLaf.taoOThongTin("Gõ biển số, SĐT hoặc mã phiếu để lọc ngay...", 28);
+        JTextField txtTim = ThemeFlatLaf.taoOTimKiem("Gõ biển số, SĐT hoặc mã phiếu để lọc ngay...", 28);
+        txtTim.setPreferredSize(new Dimension(300, 34));
         pnlLoc.add(txtTim, BorderLayout.WEST);
 
         JPanel pnlCombo = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -137,6 +141,7 @@ public class KhungChoManHinhPanel extends JPanel {
         JScrollPane scroll = new JScrollPane(bang);
         scroll.setBorder(null);
         scroll.getViewport().setBackground(Color.WHITE);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
         pnlBangCard.add(scroll, BorderLayout.CENTER);
 
         PhanTrangPanel phanTrang = new PhanTrangPanel();
@@ -146,15 +151,11 @@ public class KhungChoManHinhPanel extends JPanel {
         add(pnlBangCard, BorderLayout.CENTER);
     }
 
-    private JPanel taoTheKpi(String nhan, String giaTri, String ghiChu,
-                             Color nen, Color vien, Color mauSo, Color mauChu) {
-        JPanel card = new JPanel();
+    private TheBoGocPanel taoTheKpi(String nhan, String giaTri, String ghiChu,
+                                    Color nen, Color vien, Color mauSo, Color mauChu) {
+        TheBoGocPanel card = new TheBoGocPanel(null, 8, nen, vien);
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBackground(nen);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(vien, 1),
-                BorderFactory.createEmptyBorder(14, 16, 14, 16)
-        ));
+        card.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
 
         JLabel lblNhan = new JLabel(nhan);
         lblNhan.setFont(ThemeFlatLaf.FONT_CHU_DAM);

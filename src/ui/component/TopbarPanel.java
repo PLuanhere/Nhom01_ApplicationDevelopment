@@ -1,6 +1,5 @@
 package ui.component;
 
-import com.formdev.flatlaf.FlatClientProperties;
 import entity.TaiKhoan;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -13,10 +12,10 @@ import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import utils.BieuTuongUtil;
 
 /**
- * Topbar cao 50px chuan Figma Trang 6 (01.1):
- * Breadcrumb "Vai tro › Man hinh" + Tim nhanh Ctrl+K + Nut Thong bao [cham do] + Chip Tai khoan.
+ * Topbar cao 50px bo goc muot + bieu tuong vector sac net chuan Figma Trang 6 (01.1).
  */
 public class TopbarPanel extends JPanel {
 
@@ -27,25 +26,25 @@ public class TopbarPanel extends JPanel {
         void khiBamTaiKhoan(JPanel nutTaiKhoan);
     }
 
-    private final JLabel lblVaiTro;
     private final JLabel lblManHinh;
     private final JTextField txtTimNhanh;
-    private final JLabel lblChamDo;
+    private final NhanBoGocLabel lblChamDo;
 
     public TopbarPanel(TaiKhoan taiKhoan, final SuKienTopbar suKien) {
         setLayout(new BorderLayout(12, 0));
-        setPreferredSize(new Dimension(0, 50));
+        setPreferredSize(new Dimension(0, 52));
         setBackground(Color.WHITE);
         setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeFlatLaf.MAU_VIEN),
                 BorderFactory.createEmptyBorder(0, 20, 0, 20)
         ));
+        setDoubleBuffered(true);
 
         // Trai: Breadcrumb "Le tan › Tong quan"
-        JPanel pnlBreadcrumb = new JPanel(new FlowLayout(FlowLayout.LEFT, 7, 15));
+        JPanel pnlBreadcrumb = new JPanel(new FlowLayout(FlowLayout.LEFT, 7, 16));
         pnlBreadcrumb.setOpaque(false);
 
-        lblVaiTro = new JLabel(taiKhoan == null ? "" : taiKhoan.getTenVaiTroHienThi());
+        JLabel lblVaiTro = new JLabel(taiKhoan == null ? "" : taiKhoan.getTenVaiTroHienThi());
         lblVaiTro.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
         lblVaiTro.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
 
@@ -62,28 +61,22 @@ public class TopbarPanel extends JPanel {
         pnlBreadcrumb.add(lblManHinh);
         add(pnlBreadcrumb, BorderLayout.WEST);
 
-        // Phai: Tim nhanh + Thong bao [badge do] + Chip Tai khoan [MA] Ten ⌄
-        JPanel pnlPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 8));
+        // Phai: O tim kiem co kinh lup + Nut Thong bao bo goc co chuong & cham do + Chip Tai khoan
+        JPanel pnlPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 9));
         pnlPhai.setOpaque(false);
 
-        txtTimNhanh = new JTextField();
-        txtTimNhanh.setPreferredSize(new Dimension(280, 32));
-        txtTimNhanh.setFont(ThemeFlatLaf.FONT_CHU_NHO);
+        txtTimNhanh = ThemeFlatLaf.taoOTimKiem("Tìm nhanh biển số, SĐT, mã phiếu... (Ctrl+K)", 24);
+        txtTimNhanh.setPreferredSize(new Dimension(285, 34));
         txtTimNhanh.setBackground(ThemeFlatLaf.MAU_NEN_APP);
-        txtTimNhanh.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
-        txtTimNhanh.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
-                "Tìm nhanh biển số, SĐT, mã phiếu... (Ctrl+K)");
-        txtTimNhanh.putClientProperty(FlatClientProperties.STYLE,
-                "arc: 5; borderColor: #D1DFDC; focusedBorderColor: #116653; margin: 4,10,4,10");
 
-        // Nut Thong bao co cham do nam ben trong giong Figma 01.1
-        final JPanel pnlNutThongBao = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        pnlNutThongBao.setPreferredSize(new Dimension(112, 32));
-        pnlNutThongBao.setBackground(Color.WHITE);
-        pnlNutThongBao.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN, 1));
+        // Nut Thong bao bo goc + icon chuong vector + cham do tron
+        final TheBoGocPanel pnlNutThongBao = new TheBoGocPanel(
+                new FlowLayout(FlowLayout.CENTER, 6, 6), 6, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
+        pnlNutThongBao.setPreferredSize(new Dimension(126, 34));
         pnlNutThongBao.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        JLabel lblChuong = new JLabel("Thông báo");
+        JLabel lblChuong = new JLabel("Thông báo", BieuTuongUtil.iconChuong(14, ThemeFlatLaf.MAU_CHU_CHINH), JLabel.LEFT);
+        lblChuong.setIconTextGap(6);
         lblChuong.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
         lblChuong.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
 
@@ -101,31 +94,34 @@ public class TopbarPanel extends JPanel {
 
             @Override
             public void mouseEntered(MouseEvent e) {
-                pnlNutThongBao.setBackground(ThemeFlatLaf.MAU_NEN_APP);
+                pnlNutThongBao.setMauNenBoGoc(ThemeFlatLaf.MAU_NEN_APP);
             }
 
             @Override
             public void mouseExited(MouseEvent e) {
-                pnlNutThongBao.setBackground(Color.WHITE);
+                pnlNutThongBao.setMauNenBoGoc(Color.WHITE);
             }
         });
 
-        // Chip Tai khoan [VN] Ten ⌄ (mo Popover 06.8)
-        final JPanel pnlTaiKhoan = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        pnlTaiKhoan.setBackground(ThemeFlatLaf.MAU_NEN_APP);
-        pnlTaiKhoan.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN, 1));
+        // Chip Tai khoan bo goc [MA] Ten + icon chevron vector
+        final TheBoGocPanel pnlTaiKhoan = new TheBoGocPanel(
+                new FlowLayout(FlowLayout.CENTER, 6, 5), 6, ThemeFlatLaf.MAU_NEN_APP, ThemeFlatLaf.MAU_VIEN);
+        pnlTaiKhoan.setPreferredSize(new Dimension(148, 34));
         pnlTaiKhoan.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-        String tenNgan = layTenNgan(taiKhoan == null ? "User" : taiKhoan.getHoTen());
-        String vietTat = layChuVietTat(taiKhoan == null ? "NV" : taiKhoan.getHoTen());
+        String hoTen = taiKhoan == null ? "Nhân viên" : taiKhoan.getHoTen();
+        NhanBoGocLabel lblAvatar = ThemeFlatLaf.taoNhanTrangThai(
+                layChuVietTat(hoTen), ThemeFlatLaf.MAU_CHINH_NHE, ThemeFlatLaf.MAU_CHINH);
 
-        JLabel lblAvatar = ThemeFlatLaf.taoNhanTrangThai(vietTat, ThemeFlatLaf.MAU_CHINH_NHE, ThemeFlatLaf.MAU_CHINH);
-        JLabel lblTen = new JLabel(tenNgan + " ⌄");
+        JLabel lblTen = new JLabel(layTenNgan(hoTen));
         lblTen.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
         lblTen.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
 
+        JLabel lblChev = new JLabel(BieuTuongUtil.iconMuiTenXuong(11, ThemeFlatLaf.MAU_CHU_PHU));
+
         pnlTaiKhoan.add(lblAvatar);
         pnlTaiKhoan.add(lblTen);
+        pnlTaiKhoan.add(lblChev);
 
         pnlTaiKhoan.addMouseListener(new MouseAdapter() {
             @Override
@@ -137,12 +133,12 @@ public class TopbarPanel extends JPanel {
 
             @Override
             public void mouseEntered(MouseEvent e) {
-                pnlTaiKhoan.setBackground(ThemeFlatLaf.MAU_CHINH_NHE);
+                pnlTaiKhoan.setMauNenBoGoc(ThemeFlatLaf.MAU_CHINH_NHE);
             }
 
             @Override
             public void mouseExited(MouseEvent e) {
-                pnlTaiKhoan.setBackground(ThemeFlatLaf.MAU_NEN_APP);
+                pnlTaiKhoan.setMauNenBoGoc(ThemeFlatLaf.MAU_NEN_APP);
             }
         });
 

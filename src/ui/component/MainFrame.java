@@ -19,18 +19,20 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import session.SessionNguoiDung;
 
 /**
- * Cua so chinh Desktop 1440x900 chuan Figma Trang 6 (01.1, 02.1, 03.1, 04.1).
- * Sidebar toi #142D2E + Topbar 50px + CardLayout trung tam + StatusBar 28px + Timer cham do 8s.
+ * Cua so chinh Desktop 1440x900 chuan Figma Trang 6.
+ * Toi uu do muot: Title Bar toi #0D1E1F, toan bo truy van SQL/Timer chay tren luong nen khong chan EDT.
  */
 public class MainFrame extends JFrame {
 
@@ -40,6 +42,7 @@ public class MainFrame extends JFrame {
     private final transient TaiKhoan taiKhoan;
     private final transient ThongBaoDAO thongBaoDAO = new ThongBaoDAO();
     private final transient TaiKhoanDAO taiKhoanDAO = new TaiKhoanDAO();
+    private final transient AtomicBoolean dangCapNhatNen = new AtomicBoolean(false);
 
     private final SidebarPanel sidebarPanel;
     private final TopbarPanel topbarPanel;
@@ -59,10 +62,13 @@ public class MainFrame extends JFrame {
         setSize(1440, 900);
         setMinimumSize(new Dimension(1280, 768));
         setLocationRelativeTo(null);
+        setExtendedState(getExtendedState() | JFrame.MAXIMIZED_BOTH);
+        ThemeFlatLaf.apDungThanhTieuDeToi(this);
 
         cardLayout = new CardLayout();
         pnlNoiDung = new JPanel(cardLayout);
         pnlNoiDung.setBackground(ThemeFlatLaf.MAU_NEN_APP);
+        pnlNoiDung.setDoubleBuffered(true);
 
         List<SidebarPanel.MucMenu> menu = khoiTaoMenuChuanFigma(taiKhoan.getVaiTro());
 
@@ -138,6 +144,7 @@ public class MainFrame extends JFrame {
             chuyenManHinh(menu.get(0).getMaManHinh());
         }
 
+        // Timer chay dinh ky goi luong nen -> UI luon muot khong bao gio khuc khich EDT
         timerThongBao = new Timer(CHU_KY_THONG_BAO_MS, new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -146,6 +153,21 @@ public class MainFrame extends JFrame {
         });
         timerThongBao.start();
         lamMoiThongBaoVaTrangThaiSql();
+    }
+
+    @Override
+    public void setVisible(boolean b) {
+        super.setVisible(b);
+        if (b) {
+            SwingUtilities.invokeLater(new Runnable() {
+                @Override
+                public void run() {
+                    if ((getExtendedState() & JFrame.MAXIMIZED_BOTH) != JFrame.MAXIMIZED_BOTH) {
+                        setExtendedState(getExtendedState() | JFrame.MAXIMIZED_BOTH);
+                    }
+                }
+            });
+        }
     }
 
     /**
@@ -162,20 +184,46 @@ public class MainFrame extends JFrame {
     }
 
     public void lamMoiThongBaoVaTrangThaiSql() {
-        boolean daKetNoi = ConnectDB.getInstance().kiemTraKetNoi();
-        statusBarPanel.capNhatTrangThaiSql(daKetNoi, taiKhoan);
-        if (!daKetNoi || taiKhoan == null) {
+        if (taiKhoan == null || !dangCapNhatNen.compareAndSet(false, true)) {
             return;
         }
-        try {
-            int soChuaDoc = thongBaoDAO.demChuaDoc(taiKhoan.getMaNhanVien());
-            topbarPanel.capNhatSoThongBao(soChuaDoc);
-            if (!maMenuGanChamDo.isEmpty()) {
-                sidebarPanel.capNhatChamDo(maMenuGanChamDo, soChuaDoc);
+        Thread luong = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean daKetNoi = false;
+                int soChuaDoc = 0;
+                try {
+                    daKetNoi = ConnectDB.getInstance().kiemTraKetNoi();
+                    if (daKetNoi) {
+                        soChuaDoc = thongBaoDAO.demChuaDoc(taiKhoan.getMaNhanVien());
+                    }
+                } catch (SQLException ex) {
+                    daKetNoi = false;
+                } finally {
+                    dangCapNhatNen.set(false);
+                }
+
+                final boolean ketQuaSql = daKetNoi;
+                final int ketQuaDem = soChuaDoc;
+                SwingUtilities.invokeLater(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isDisplayable()) {
+                            return;
+                        }
+                        statusBarPanel.capNhatTrangThaiSql(ketQuaSql, taiKhoan);
+                        if (ketQuaSql) {
+                            topbarPanel.capNhatSoThongBao(ketQuaDem);
+                            if (!maMenuGanChamDo.isEmpty()) {
+                                sidebarPanel.capNhatChamDo(maMenuGanChamDo, ketQuaDem);
+                            }
+                        }
+                    }
+                });
             }
-        } catch (SQLException ex) {
-            statusBarPanel.capNhatTrangThaiSql(false, taiKhoan);
-        }
+        }, "garage-poll-thongbao");
+        luong.setDaemon(true);
+        luong.start();
     }
 
     private void caiDatPhimTat() {
@@ -202,39 +250,76 @@ public class MainFrame extends JFrame {
         });
     }
 
-    private void moPopoverThongBao(JPanel nutThongBao) {
-        try {
-            List<ThongBao> ds = thongBaoDAO.layDanhSachChuaDoc(taiKhoan.getMaNhanVien());
-            ThongBaoPopover popover = new ThongBaoPopover(
-                    taiKhoan.getHoTen(),
-                    ds,
-                    new ThongBaoPopover.SuKienThongBao() {
+    private void moPopoverThongBao(final JPanel nutThongBao) {
+        Thread luong = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final List<ThongBao> ds = thongBaoDAO.layDanhSachChuaDoc(taiKhoan.getMaNhanVien());
+                    SwingUtilities.invokeLater(new Runnable() {
                         @Override
-                        public void khiChonThongBao(ThongBao tb) {
-                            try {
-                                thongBaoDAO.danhDauDaDoc(tb.getMaThongBao());
-                                lamMoiThongBaoVaTrangThaiSql();
-                            } catch (SQLException ex) {
-                                JOptionPane.showMessageDialog(MainFrame.this, "Lỗi cập nhật thông báo: " + ex.getMessage());
+                        public void run() {
+                            if (!isDisplayable()) {
+                                return;
                             }
-                        }
+                            ThongBaoPopover popover = new ThongBaoPopover(
+                                    taiKhoan.getHoTen(),
+                                    ds,
+                                    new ThongBaoPopover.SuKienThongBao() {
+                                        @Override
+                                        public void khiChonThongBao(final ThongBao tb) {
+                                            danhDauThongBaoTrenLuongNen(tb.getMaThongBao(), false);
+                                        }
 
-                        @Override
-                        public void khiDanhDauTatCaDaDoc() {
-                            try {
-                                thongBaoDAO.danhDauTatCaDaDoc(taiKhoan.getMaNhanVien());
-                                lamMoiThongBaoVaTrangThaiSql();
-                            } catch (SQLException ex) {
-                                JOptionPane.showMessageDialog(MainFrame.this, "Lỗi cập nhật thông báo: " + ex.getMessage());
-                            }
+                                        @Override
+                                        public void khiDanhDauTatCaDaDoc() {
+                                            danhDauThongBaoTrenLuongNen(null, true);
+                                        }
+                                    }
+                            );
+                            popover.show(nutThongBao, nutThongBao.getWidth() - 460, nutThongBao.getHeight() + 6);
                         }
+                    });
+                } catch (final SQLException ex) {
+                    SwingUtilities.invokeLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            JOptionPane.showMessageDialog(MainFrame.this,
+                                    "Không tải được thông báo: " + ex.getMessage(),
+                                    "Lỗi", JOptionPane.ERROR_MESSAGE);
+                        }
+                    });
+                }
+            }
+        }, "garage-load-popover");
+        luong.setDaemon(true);
+        luong.start();
+    }
+
+    private void danhDauThongBaoTrenLuongNen(final String maThongBao, final boolean tatCa) {
+        Thread luong = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (tatCa) {
+                        thongBaoDAO.danhDauTatCaDaDoc(taiKhoan.getMaNhanVien());
+                    } else if (maThongBao != null) {
+                        thongBaoDAO.danhDauDaDoc(maThongBao);
                     }
-            );
-            popover.show(nutThongBao, nutThongBao.getWidth() - 460, nutThongBao.getHeight() + 6);
-        } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this, "Không tải được thông báo: " + ex.getMessage(),
-                    "Lỗi", JOptionPane.ERROR_MESSAGE);
-        }
+                    lamMoiThongBaoVaTrangThaiSql();
+                } catch (final SQLException ex) {
+                    SwingUtilities.invokeLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            JOptionPane.showMessageDialog(MainFrame.this,
+                                    "Lỗi cập nhật thông báo: " + ex.getMessage());
+                        }
+                    });
+                }
+            }
+        }, "garage-mark-read");
+        luong.setDaemon(true);
+        luong.start();
     }
 
     private void moPopoverTaiKhoan(JPanel nutTaiKhoan) {
@@ -256,24 +341,43 @@ public class MainFrame extends JFrame {
                 xuLyDangXuat();
             }
         });
-        popover.show(nutTaiKhoan, nutTaiKhoan.getWidth() - 265, nutTaiKhoan.getHeight() + 6);
+        popover.show(nutTaiKhoan, nutTaiKhoan.getWidth() - 270, nutTaiKhoan.getHeight() + 6);
     }
 
-    private void chuyenNhanhVaiTroDemo(String tenDangNhapDemo) {
-        try {
-            TaiKhoan tkMoi = taiKhoanDAO.dangNhap(tenDangNhapDemo, "Garage@2026!");
-            if (tkMoi == null) {
-                JOptionPane.showMessageDialog(this, "Không tìm thấy tài khoản demo: " + tenDangNhapDemo);
-                return;
+    private void chuyenNhanhVaiTroDemo(final String tenDangNhapDemo) {
+        Thread luong = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final TaiKhoan tkMoi = taiKhoanDAO.dangNhap(tenDangNhapDemo, "Garage@2026!");
+                    SwingUtilities.invokeLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (tkMoi == null) {
+                                JOptionPane.showMessageDialog(MainFrame.this,
+                                        "Không tìm thấy tài khoản demo: " + tenDangNhapDemo);
+                                return;
+                            }
+                            timerThongBao.stop();
+                            SessionNguoiDung.dangNhap(tkMoi);
+                            new MainFrame(tkMoi).setVisible(true);
+                            dispose();
+                        }
+                    });
+                } catch (final SQLException ex) {
+                    SwingUtilities.invokeLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            JOptionPane.showMessageDialog(MainFrame.this,
+                                    "Lỗi chuyển vai trò demo: " + ex.getMessage(),
+                                    "Lỗi SQL", JOptionPane.ERROR_MESSAGE);
+                        }
+                    });
+                }
             }
-            timerThongBao.stop();
-            SessionNguoiDung.dangNhap(tkMoi);
-            new MainFrame(tkMoi).setVisible(true);
-            dispose();
-        } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this, "Lỗi chuyển vai trò demo: " + ex.getMessage(),
-                    "Lỗi SQL", JOptionPane.ERROR_MESSAGE);
-        }
+        }, "garage-switch-role");
+        luong.setDaemon(true);
+        luong.start();
     }
 
     private void xuLyDangXuat() {
