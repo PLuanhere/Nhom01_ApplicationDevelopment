@@ -170,6 +170,34 @@ public class BieuTuongUtil {
         };
     }
 
+    public static Icon iconDong(final int kichThuoc, final Color mau) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = taoG2(g);
+                try {
+                    g2.setColor(mau);
+                    g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    double le = kichThuoc * 0.2;
+                    g2.draw(new Line2D.Double(x + le, y + le, x + kichThuoc - le, y + kichThuoc - le));
+                    g2.draw(new Line2D.Double(x + kichThuoc - le, y + le, x + le, y + kichThuoc - le));
+                } finally {
+                    g2.dispose();
+                }
+            }
+
+            @Override
+            public int getIconWidth() {
+                return kichThuoc;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return kichThuoc;
+            }
+        };
+    }
+
     private static Graphics2D taoG2(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);

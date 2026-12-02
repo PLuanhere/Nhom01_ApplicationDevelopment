@@ -1,7 +1,6 @@
 package ui.component;
 
 import connectDB.ConnectDB;
-import dao.TaiKhoanDAO;
 import dao.ThongBaoDAO;
 import entity.TaiKhoan;
 import entity.ThongBao;
@@ -16,6 +15,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,8 +31,10 @@ import javax.swing.Timer;
 import session.SessionNguoiDung;
 
 /**
- * Cua so chinh Desktop 1440x900 chuan Figma Trang 6.
- * Toi uu do muot: Title Bar toi #0D1E1F, toan bo truy van SQL/Timer chay tren luong nen khong chan EDT.
+ * Cua so chinh Desktop chuan Figma Trang 6 (mo toan man hinh MAXIMIZED_BOTH sau dang nhap).
+ * - Khong co thanh search o Header & khong co phim tat Ctrl+K.
+ * - Nhan vien Fulltime (khong chia ca).
+ * - Dong bo cham do chinh xac tren Topbar va tung muc Sidebar bang ket noi doc ngan han tren luong nen.
  */
 public class MainFrame extends JFrame {
 
@@ -41,7 +43,6 @@ public class MainFrame extends JFrame {
 
     private final transient TaiKhoan taiKhoan;
     private final transient ThongBaoDAO thongBaoDAO = new ThongBaoDAO();
-    private final transient TaiKhoanDAO taiKhoanDAO = new TaiKhoanDAO();
     private final transient AtomicBoolean dangCapNhatNen = new AtomicBoolean(false);
 
     private final SidebarPanel sidebarPanel;
@@ -52,7 +53,6 @@ public class MainFrame extends JFrame {
 
     private final transient Map<String, String> mapTenManHinh = new LinkedHashMap<>();
     private final Timer timerThongBao;
-    private String maMenuGanChamDo = "";
 
     public MainFrame(TaiKhoan taiKhoan) {
         this.taiKhoan = taiKhoan;
@@ -67,7 +67,7 @@ public class MainFrame extends JFrame {
 
         cardLayout = new CardLayout();
         pnlNoiDung = new JPanel(cardLayout);
-        pnlNoiDung.setBackground(ThemeFlatLaf.MAU_NEN_APP);
+        pnlNoiDung.setBackground(ThemeFlatLaf.MAU_NEN_THE);
         pnlNoiDung.setDoubleBuffered(true);
 
         List<SidebarPanel.MucMenu> menu = khoiTaoMenuChuanFigma(taiKhoan.getVaiTro());
@@ -144,7 +144,6 @@ public class MainFrame extends JFrame {
             chuyenManHinh(menu.get(0).getMaManHinh());
         }
 
-        // Timer chay dinh ky goi luong nen -> UI luon muot khong bao gio khuc khich EDT
         timerThongBao = new Timer(CHU_KY_THONG_BAO_MS, new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -191,11 +190,11 @@ public class MainFrame extends JFrame {
             @Override
             public void run() {
                 boolean daKetNoi = false;
-                int soChuaDoc = 0;
+                Map<String, Integer> demTheoLoai = Collections.emptyMap();
                 try {
                     daKetNoi = ConnectDB.getInstance().kiemTraKetNoi();
                     if (daKetNoi) {
-                        soChuaDoc = thongBaoDAO.demChuaDoc(taiKhoan.getMaNhanVien());
+                        demTheoLoai = thongBaoDAO.demChuaDocTheoLoai(taiKhoan.getMaNhanVien());
                     }
                 } catch (SQLException ex) {
                     daKetNoi = false;
@@ -204,7 +203,7 @@ public class MainFrame extends JFrame {
                 }
 
                 final boolean ketQuaSql = daKetNoi;
-                final int ketQuaDem = soChuaDoc;
+                final Map<String, Integer> mapDem = demTheoLoai;
                 SwingUtilities.invokeLater(new Runnable() {
                     @Override
                     public void run() {
@@ -213,10 +212,7 @@ public class MainFrame extends JFrame {
                         }
                         statusBarPanel.capNhatTrangThaiSql(ketQuaSql, taiKhoan);
                         if (ketQuaSql) {
-                            topbarPanel.capNhatSoThongBao(ketQuaDem);
-                            if (!maMenuGanChamDo.isEmpty()) {
-                                sidebarPanel.capNhatChamDo(maMenuGanChamDo, ketQuaDem);
-                            }
+                            capNhatChamDoTheoVaiTro(mapDem);
                         }
                     }
                 });
@@ -224,6 +220,66 @@ public class MainFrame extends JFrame {
         }, "garage-poll-thongbao");
         luong.setDaemon(true);
         luong.start();
+    }
+
+    private void capNhatChamDoTheoVaiTro(Map<String, Integer> mapDem) {
+        int tong = 0;
+        for (Integer val : mapDem.values()) {
+            tong += val;
+        }
+        topbarPanel.capNhatSoThongBao(tong);
+
+        String vaiTro = taiKhoan.getVaiTro();
+        if ("LE_TAN".equals(vaiTro)) {
+            int hoSo = layDem(mapDem, "TIEP_NHAN") + layDem(mapDem, "HANG_CHO");
+            int hoaDon = layDem(mapDem, "THANH_TOAN") + layDem(mapDem, "NGOAI_LE");
+            sidebarPanel.capNhatChamDo("LT_HO_SO", hoSo);
+            sidebarPanel.capNhatChamDo("LT_HOA_DON", hoaDon);
+        } else if ("NHAN_VIEN_KIEM_TRA".equals(vaiTro)) {
+            sidebarPanel.capNhatChamDo("KT_PHIEU", layDem(mapDem, "KIEM_TRA"));
+            sidebarPanel.capNhatChamDo("KT_BAO_GIA", layDem(mapDem, "BAO_GIA") + layDem(mapDem, "PHAT_SINH"));
+            sidebarPanel.capNhatChamDo("KT_NGHIEM_THU", layDem(mapDem, "NGHIEM_THU"));
+        } else if ("NHAN_VIEN_SUA_CHUA".equals(vaiTro)) {
+            sidebarPanel.capNhatChamDo("SC_VIEC", tong);
+        } else {
+            sidebarPanel.capNhatChamDo("QL_XE_XUONG", layDem(mapDem, "SUA_CHUA") + layDem(mapDem, "HANG_CHO"));
+            sidebarPanel.capNhatChamDo("QL_KHO", layDem(mapDem, "KHO"));
+            sidebarPanel.capNhatChamDo("QL_QUAY_LAI", layDem(mapDem, "NGOAI_LE"));
+        }
+    }
+
+    private int layDem(Map<String, Integer> mapDem, String loai) {
+        Integer so = mapDem.get(loai);
+        return so == null ? 0 : so;
+    }
+
+    private String anhXaManHinhTuThongBao(String loai) {
+        String vaiTro = taiKhoan.getVaiTro();
+        if ("LE_TAN".equals(vaiTro)) {
+            if ("THANH_TOAN".equals(loai) || "NGOAI_LE".equals(loai)) {
+                return "LT_HOA_DON";
+            }
+            return "LT_HO_SO";
+        }
+        if ("NHAN_VIEN_KIEM_TRA".equals(vaiTro)) {
+            if ("NGHIEM_THU".equals(loai)) {
+                return "KT_NGHIEM_THU";
+            }
+            if ("BAO_GIA".equals(loai) || "PHAT_SINH".equals(loai)) {
+                return "KT_BAO_GIA";
+            }
+            return "KT_PHIEU";
+        }
+        if ("NHAN_VIEN_SUA_CHUA".equals(vaiTro)) {
+            return "SC_VIEC";
+        }
+        if ("KHO".equals(loai)) {
+            return "QL_KHO";
+        }
+        if ("NGOAI_LE".equals(loai)) {
+            return "QL_QUAY_LAI";
+        }
+        return "QL_XE_XUONG";
     }
 
     private void caiDatPhimTat() {
@@ -238,16 +294,19 @@ public class MainFrame extends JFrame {
             }
         });
 
-        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
-                .put(KeyStroke.getKeyStroke(KeyEvent.VK_K, InputEvent.CTRL_DOWN_MASK), "timNhanhCtrlK");
-        getRootPane().getActionMap().put("timNhanhCtrlK", new AbstractAction() {
-            private static final long serialVersionUID = 1L;
+        // Phim tat Ctrl+N rieng cho Le tan
+        if ("LE_TAN".equals(taiKhoan.getVaiTro())) {
+            getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                    .put(KeyStroke.getKeyStroke(KeyEvent.VK_N, InputEvent.CTRL_DOWN_MASK), "tiepNhanMoiCtrlN");
+            getRootPane().getActionMap().put("tiepNhanMoiCtrlN", new AbstractAction() {
+                private static final long serialVersionUID = 1L;
 
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                topbarPanel.focusTimNhanh();
-            }
-        });
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    chuyenManHinh("LT_HO_SO");
+                }
+            });
+        }
     }
 
     private void moPopoverThongBao(final JPanel nutThongBao) {
@@ -255,7 +314,7 @@ public class MainFrame extends JFrame {
             @Override
             public void run() {
                 try {
-                    final List<ThongBao> ds = thongBaoDAO.layDanhSachChuaDoc(taiKhoan.getMaNhanVien());
+                    final List<ThongBao> ds = thongBaoDAO.layDanhSachGanDay(taiKhoan.getMaNhanVien());
                     SwingUtilities.invokeLater(new Runnable() {
                         @Override
                         public void run() {
@@ -268,7 +327,11 @@ public class MainFrame extends JFrame {
                                     new ThongBaoPopover.SuKienThongBao() {
                                         @Override
                                         public void khiChonThongBao(final ThongBao tb) {
-                                            danhDauThongBaoTrenLuongNen(tb.getMaThongBao(), false);
+                                            String manDich = anhXaManHinhTuThongBao(tb.getLoai());
+                                            chuyenManHinh(manDich);
+                                            if (!tb.isDaDoc()) {
+                                                danhDauThongBaoTrenLuongNen(tb.getMaThongBao(), false);
+                                            }
                                         }
 
                                         @Override
@@ -277,7 +340,11 @@ public class MainFrame extends JFrame {
                                         }
                                     }
                             );
-                            popover.show(nutThongBao, nutThongBao.getWidth() - 460, nutThongBao.getHeight() + 6);
+                            popover.show(
+                                    nutThongBao,
+                                    nutThongBao.getWidth() - ThongBaoPopover.CHIEU_RONG_POPOVER,
+                                    nutThongBao.getHeight() + 6
+                            );
                         }
                     });
                 } catch (final SQLException ex) {
@@ -326,14 +393,8 @@ public class MainFrame extends JFrame {
         TaiKhoanPopover popover = new TaiKhoanPopover(taiKhoan, new TaiKhoanPopover.SuKienTaiKhoan() {
             @Override
             public void khiMoHoSoDoiMatKhau() {
-                JOptionPane.showMessageDialog(MainFrame.this,
-                        "Màn hình Hồ sơ & Đổi mật khẩu (Figma 00.4 — Phụ trách: Luân).",
-                        "Hồ sơ & Đổi mật khẩu", JOptionPane.INFORMATION_MESSAGE);
-            }
-
-            @Override
-            public void khiChuyenVaiTroDemo(String tenDangNhapDemo) {
-                chuyenNhanhVaiTroDemo(tenDangNhapDemo);
+                DoiMatKhauDialog dialog = new DoiMatKhauDialog(MainFrame.this, taiKhoan, false);
+                dialog.setVisible(true);
             }
 
             @Override
@@ -341,43 +402,7 @@ public class MainFrame extends JFrame {
                 xuLyDangXuat();
             }
         });
-        popover.show(nutTaiKhoan, nutTaiKhoan.getWidth() - 270, nutTaiKhoan.getHeight() + 6);
-    }
-
-    private void chuyenNhanhVaiTroDemo(final String tenDangNhapDemo) {
-        Thread luong = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    final TaiKhoan tkMoi = taiKhoanDAO.dangNhap(tenDangNhapDemo, "Garage@2026!");
-                    SwingUtilities.invokeLater(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (tkMoi == null) {
-                                JOptionPane.showMessageDialog(MainFrame.this,
-                                        "Không tìm thấy tài khoản demo: " + tenDangNhapDemo);
-                                return;
-                            }
-                            timerThongBao.stop();
-                            SessionNguoiDung.dangNhap(tkMoi);
-                            new MainFrame(tkMoi).setVisible(true);
-                            dispose();
-                        }
-                    });
-                } catch (final SQLException ex) {
-                    SwingUtilities.invokeLater(new Runnable() {
-                        @Override
-                        public void run() {
-                            JOptionPane.showMessageDialog(MainFrame.this,
-                                    "Lỗi chuyển vai trò demo: " + ex.getMessage(),
-                                    "Lỗi SQL", JOptionPane.ERROR_MESSAGE);
-                        }
-                    });
-                }
-            }
-        }, "garage-switch-role");
-        luong.setDaemon(true);
-        luong.start();
+        popover.show(nutTaiKhoan, nutTaiKhoan.getWidth() - 255, nutTaiKhoan.getHeight() + 6);
     }
 
     private void xuLyDangXuat() {
@@ -401,7 +426,7 @@ public class MainFrame extends JFrame {
                 "QUY TRÌNH 6 BƯỚC GARAGE Ô TÔ ĐỨC DŨNG (F1 · Figma 00.5):\n"
                         + "1. Lễ tân tiếp nhận xe -> Tự động phân NV kiểm tra (hoặc xếp hàng chờ).\n"
                         + "2. NV Kiểm tra kiểm tra đa hạng mục -> Lập & chốt báo giá có hình ảnh.\n"
-                        + "3. Hệ thống tự động phân công thợ theo kỹ năng & ca làm (hoặc hàng chờ xong sớm nhất).\n"
+                        + "3. Hệ thống tự động phân công thợ theo kỹ năng & trạng thái rảnh (hoặc hàng chờ xong sớm nhất).\n"
                         + "4. NV Sửa chữa thực hiện -> Ghi vật tư thực dùng & hoàn kho số lẻ / Báo phát sinh.\n"
                         + "5. NV Kiểm tra nghiệm thu từng hạng mục (chỉ trả lại đúng mục chưa đạt).\n"
                         + "6. Lễ tân lập hóa đơn bất biến -> Tiền mặt đủ 100% / VietQR tự xác nhận -> Bàn giao xe.",
@@ -438,7 +463,6 @@ public class MainFrame extends JFrame {
         List<SidebarPanel.MucMenu> ds = new ArrayList<>();
 
         if ("LE_TAN".equals(vaiTro)) {
-            maMenuGanChamDo = "LT_HO_SO";
             themMuc(ds, "LT_TONG_QUAN", "Tổng quan", "01.1",
                     "Tổng quan quầy Lễ tân",
                     "Xử lý ngay các việc có chấm đỏ và thẻ quá giờ hẹn.",
@@ -465,7 +489,6 @@ public class MainFrame extends JFrame {
                     "Xác nhận bàn giao", "Vũ",
                     "Kiểm tra điều kiện đã thu đủ hoặc miễn thu 0 đ trước khi bàn giao chìa khóa cho khách.", false);
         } else if ("NHAN_VIEN_KIEM_TRA".equals(vaiTro)) {
-            maMenuGanChamDo = "KT_PHIEU";
             themMuc(ds, "KT_TONG_QUAN", "Tổng quan", "02.1",
                     "Tổng quan công việc · " + taiKhoan.getHoTen(),
                     "Chỉ hiển thị hồ sơ bạn phụ trách. Chấm đỏ trên Topbar & Sidebar báo chính xác số phiếu mới cần xử lý.",
@@ -487,19 +510,17 @@ public class MainFrame extends JFrame {
                     "Mở nghiệm thu", "Hậu",
                     "Khi 100% hạng mục Đạt, hồ sơ sẽ tự động chuyển về Lễ tân để lập hóa đơn.", false);
         } else if ("NHAN_VIEN_SUA_CHUA".equals(vaiTro)) {
-            maMenuGanChamDo = "SC_VIEC";
             themMuc(ds, "SC_VIEC", "Việc của tôi", "03.1–03.3",
                     "Danh sách hạng mục được phân công · " + taiKhoan.getHoTen(),
                     "Chỉ hiển thị các hạng mục khách đã duyệt. Ưu tiên xử lý mục Sửa lại (đỏ) và Việc mới (chấm đỏ).",
                     "Cập nhật tiến độ", "Hậu",
-                    "Bấm Bắt đầu sửa để ghi vật tư thực dùng/hoàn kho số lẻ (VD 3,5 lít) hoặc báo hư hỏng phát sinh.", true);
+                    "Bấm Bắt đầu sửa để ghi vật tư thực dùng/hoàn kho số lẻ (VD 3,5 lít) hoặc báo hư hỏng phát sinh.", false);
             themMuc(ds, "SC_LICH_SU", "Lịch sử làm việc", "03.4",
                     "Lịch sử hạng mục đã hoàn thành",
                     "Tra cứu các hạng mục đã sửa xong và kết quả nghiệm thu theo thời gian.",
                     "", "Hậu",
                     "Dùng bộ lọc thời gian để đối chiếu khối lượng công việc đã thực hiện trong tuần/tháng.", false);
         } else {
-            maMenuGanChamDo = "QL_KHO";
             themMuc(ds, "QL_TONG_QUAN", "Tổng quan", "04.1",
                     "Tổng quan vận hành xưởng",
                     "Theo dõi tức thì xe đang xử lý, xe trễ hẹn (màu đỏ), vật tư sắp hết (màu cam) và doanh thu thực thu.",
@@ -511,10 +532,10 @@ public class MainFrame extends JFrame {
                     "", "Luân",
                     "Lọc nhanh xe quá giờ hẹn để điều phối ưu tiên kịp thời.", false);
             themMuc(ds, "QL_NHAN_VIEN", "Nhân viên & kỹ năng", "04.3",
-                    "Quản lý Nhân viên, Kỹ năng & Ca làm",
-                    "Gán kỹ năng chuyên môn cho thợ, xếp ca trực và quản lý tài khoản đăng nhập.",
+                    "Quản lý Nhân viên & Kỹ năng chuyên môn",
+                    "Quản lý nhân viên Fulltime, gán kỹ năng chuyên môn cho thợ và tài khoản đăng nhập.",
                     "+ Thêm nhân viên", "Luân",
-                    "Cập nhật đúng kỹ năng và ca trực để thuật toán tự phân công chọn đúng thợ phù hợp.", false);
+                    "Cập nhật đúng kỹ năng và trạng thái đang làm để thuật toán tự phân công chọn đúng thợ phù hợp.", false);
             themMuc(ds, "QL_DICH_VU", "Dịch vụ & bảng giá", "04.4",
                     "Danh mục Dịch vụ & Bảng giá",
                     "Thiết lập đơn giá công, kỹ năng yêu cầu và thời gian dự kiến hoàn thành từng dịch vụ.",

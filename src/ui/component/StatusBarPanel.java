@@ -3,14 +3,15 @@ package ui.component;
 import entity.TaiKhoan;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
+import java.awt.GridBagLayout;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import utils.BieuTuongUtil;
 
 /**
- * Thanh trang thai day cua so chuan Figma Trang 6 (cao 28px, nen #E6EEEC, cham tron vector).
+ * Thanh trang thai day cua so chuan Figma Trang 6 (cao 28px, nen #E6EEEC).
+ * Khong hien thi ca lam (nhan vien Fulltime) va khong hien thi Ctrl+K (da bo search o header).
  */
 public class StatusBarPanel extends JPanel {
 
@@ -27,23 +28,26 @@ public class StatusBarPanel extends JPanel {
                 BorderFactory.createEmptyBorder(0, 14, 0, 14)
         ));
 
-        JPanel pnlTrai = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 5));
+        JPanel pnlTrai = new JPanel(new GridBagLayout());
         pnlTrai.setOpaque(false);
 
-        String thongTinNguoiDung = taiKhoan == null
+        String chuBanDau = taiKhoan == null
                 ? "Chưa đăng nhập  |  SQL Server: Đang kiểm tra..."
                 : "SQL Server: Đang kiểm tra...  |  " + taiKhoan.getHoTen()
-                + " (" + taiKhoan.getTenVaiTroHienThi() + ")  |  Ca làm: 07:30–17:30";
-        lblTrangThai = new JLabel(thongTinNguoiDung,
+                + " (" + taiKhoan.getMaNhanVien() + " - " + taiKhoan.getTenVaiTroHienThi() + ")";
+        lblTrangThai = new JLabel(chuBanDau,
                 BieuTuongUtil.iconChamTron(8, ThemeFlatLaf.MAU_CAM_DAM), JLabel.LEFT);
-        lblTrangThai.setIconTextGap(7);
+        lblTrangThai.setIconTextGap(8);
         lblTrangThai.setFont(ThemeFlatLaf.FONT_CHU_NHO);
         lblTrangThai.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
 
         pnlTrai.add(lblTrangThai);
         add(pnlTrai, BorderLayout.WEST);
 
-        JLabel lblPhimTat = new JLabel("F1: Hướng dẫn  ·  Ctrl+K: Tìm biển số  ·  Ctrl+N: Tiếp nhận xe");
+        String phimTat = (taiKhoan != null && "LE_TAN".equals(taiKhoan.getVaiTro()))
+                ? "F1: Hướng dẫn  ·  Ctrl+N: Tiếp nhận xe"
+                : "F1: Hướng dẫn";
+        JLabel lblPhimTat = new JLabel(phimTat);
         lblPhimTat.setFont(ThemeFlatLaf.FONT_CHU_NHO);
         lblPhimTat.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
         add(lblPhimTat, BorderLayout.EAST);
@@ -57,7 +61,7 @@ public class StatusBarPanel extends JPanel {
             lblTrangThai.setText("Chưa đăng nhập  |  " + trangThaiSql);
         } else {
             lblTrangThai.setText(trangThaiSql + "  |  " + taiKhoan.getHoTen()
-                    + " (" + taiKhoan.getTenVaiTroHienThi() + ")  |  Ca làm: 07:30–17:30");
+                    + " (" + taiKhoan.getMaNhanVien() + " - " + taiKhoan.getTenVaiTroHienThi() + ")");
         }
     }
 }

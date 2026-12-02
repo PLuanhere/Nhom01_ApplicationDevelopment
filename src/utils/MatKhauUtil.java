@@ -7,8 +7,12 @@ import java.security.SecureRandom;
 
 /**
  * Bam va xac minh mat khau bang SHA-256 + Salt (Core Java, khong can thu vien ngoai).
+ * Mat khau mac dinh cua Garage khi cap moi / dat lai tai khoan: "123456".
  */
 public class MatKhauUtil {
+
+    public static final String MAT_KHAU_MAC_DINH = "123456";
+    public static final int DO_DAI_TOI_THIEU = 6;
 
     private static final char[] KY_TU_HEX = "0123456789abcdef".toCharArray();
 
