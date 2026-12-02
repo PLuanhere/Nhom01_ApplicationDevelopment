@@ -48,6 +48,11 @@ public class ConnectDB {
         return taoKetNoiMoi();
     }
 
+    // Mở kết nối riêng để giao dịch kiểm tra xe không dùng chung với giao diện.
+    public Connection moKetNoiGiaoDich() throws SQLException {
+        return taoKetNoiMoi();
+    }
+
     public boolean kiemTraKetNoi() {
         try (Connection conn = moKetNoiDocNganHan()) {
             return conn != null && !conn.isClosed() && conn.isValid(2);
