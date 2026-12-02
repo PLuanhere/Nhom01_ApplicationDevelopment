@@ -1,5 +1,7 @@
 package entity;
 
+import java.util.Objects;
+
 // Một hạng mục của báo cáo kiểm tra xe.
 public class ChiTietKiemTra {
     public enum TrangThai {
@@ -20,15 +22,18 @@ public class ChiTietKiemTra {
     }
 
     private final String ma;
+    private final BaoCaoKiemTra baoCaoKiemTra;
     private final String khuVuc;
     private final String ten;
     private final boolean yeuCauKhach;
     private final TrangThai trangThai;
     private final String ghiChu;
 
-    public ChiTietKiemTra(String ma, String khuVuc, String ten, boolean yeuCauKhach,
+    public ChiTietKiemTra(String ma, BaoCaoKiemTra baoCaoKiemTra,
+            String khuVuc, String ten, boolean yeuCauKhach,
             TrangThai trangThai, String ghiChu) {
         this.ma = ma;
+        this.baoCaoKiemTra = baoCaoKiemTra;
         this.khuVuc = khuVuc;
         this.ten = ten;
         this.yeuCauKhach = yeuCauKhach;
@@ -38,6 +43,9 @@ public class ChiTietKiemTra {
 
     public String getMa() {
         return ma;
+    }
+    public BaoCaoKiemTra getBaoCaoKiemTra() {
+        return baoCaoKiemTra;
     }
     public String getKhuVuc() {
         return khuVuc;
@@ -58,5 +66,22 @@ public class ChiTietKiemTra {
     // Kiểm tra hạng mục đã có kết quả.
     public boolean daKiemTra() {
         return trangThai != TrangThai.CHUA_KIEM_TRA;
+    }
+
+    @Override
+    public boolean equals(Object doiTuong) {
+        if (this == doiTuong) {
+            return true;
+        }
+        if (!(doiTuong instanceof ChiTietKiemTra)) {
+            return false;
+        }
+        ChiTietKiemTra chiTietKhac = (ChiTietKiemTra) doiTuong;
+        return ma != null && ma.equals(chiTietKhac.ma);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(ma);
     }
 }

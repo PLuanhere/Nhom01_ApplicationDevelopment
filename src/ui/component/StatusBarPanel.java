@@ -34,7 +34,7 @@ public class StatusBarPanel extends JPanel {
         String chuBanDau = taiKhoan == null
                 ? "Chưa đăng nhập  |  SQL Server: Đang kiểm tra..."
                 : "SQL Server: Đang kiểm tra...  |  " + taiKhoan.getHoTen()
-                + " (" + taiKhoan.getMaNhanVien() + " - " + taiKhoan.getTenVaiTroHienThi() + ")";
+                + " (" + taiKhoan.getNhanVien().getMaNhanVien() + " - " + taiKhoan.getTenVaiTroHienThi() + ")";
         lblTrangThai = new JLabel(chuBanDau,
                 BieuTuongUtil.iconChamTron(8, ThemeFlatLaf.MAU_CAM_DAM), JLabel.LEFT);
         lblTrangThai.setIconTextGap(8);
@@ -61,7 +61,7 @@ public class StatusBarPanel extends JPanel {
             lblTrangThai.setText("Chưa đăng nhập  |  " + trangThaiSql);
         } else {
             lblTrangThai.setText(trangThaiSql + "  |  " + taiKhoan.getHoTen()
-                    + " (" + taiKhoan.getMaNhanVien() + " - " + taiKhoan.getTenVaiTroHienThi() + ")");
+                    + " (" + taiKhoan.getNhanVien().getMaNhanVien() + " - " + taiKhoan.getTenVaiTroHienThi() + ")");
         }
     }
 }

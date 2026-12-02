@@ -56,8 +56,8 @@ public class DoiMatKhauDialog extends JDialog {
     public DoiMatKhauDialog(Frame owner, TaiKhoan taiKhoan, boolean batBuocLanDau) {
         super(owner,
                 batBuocLanDau
-                        ? "Bắt buộc đổi mật khẩu lần đầu · " + taiKhoan.getMaNhanVien()
-                        : "Hồ sơ & Đổi mật khẩu · " + taiKhoan.getMaNhanVien(),
+                        ? "Bắt buộc đổi mật khẩu lần đầu · " + taiKhoan.getNhanVien().getMaNhanVien()
+                        : "Hồ sơ & Đổi mật khẩu · " + taiKhoan.getNhanVien().getMaNhanVien(),
                 true);
         this.taiKhoan = taiKhoan;
         this.batBuocLanDau = batBuocLanDau;
@@ -104,7 +104,7 @@ public class DoiMatKhauDialog extends JDialog {
         pnlHoSo.setLayout(new BoxLayout(pnlHoSo, BoxLayout.Y_AXIS));
         pnlHoSo.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
 
-        JLabel lblMa = new JLabel("Mã nhân viên (Tài khoản):  " + taiKhoan.getMaNhanVien());
+        JLabel lblMa = new JLabel("Mã nhân viên (Tài khoản):  " + taiKhoan.getNhanVien().getMaNhanVien());
         lblMa.setFont(ThemeFlatLaf.FONT_CHU_DAM);
         lblMa.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
 

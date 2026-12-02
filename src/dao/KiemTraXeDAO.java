@@ -4,6 +4,7 @@ import connectDB.ConnectDB;
 import entity.BaoCaoKiemTra;
 import entity.ChiTietKiemTra;
 import entity.ChiTietKiemTra.TrangThai;
+import entity.NhanVien;
 import entity.PhieuTiepNhan;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -18,11 +19,13 @@ public class KiemTraXeDAO {
     // Đọc thông tin tiếp nhận và các mục đã lưu mà không thay đổi dữ liệu.
     public BaoCaoKiemTra taiBaoCao(PhieuTiepNhan phieu, String maNhanVien) throws SQLException {
         String sql = """
-                SELECT p.SoKm, p.TinhTrangBanDau, p.TrangThaiHoSo, b.TrangThai,
+                SELECT p.SoKm, p.TinhTrangBanDau, p.TrangThaiHoSo, b.MaBaoCao, b.NguoiKiemTra,
+                       nv.HoTen AS HoTenNguoiKiemTra, b.TrangThai,
                        c.MaChiTietKT, c.NhomKhuVuc, c.TenHangMuc, c.LaYeuCauKhach,
                        c.TrangThaiKiemTra, c.GhiChuDeXuat
                 FROM dbo.PhieuTiepNhan p
                 LEFT JOIN dbo.BaoCaoKiemTra b ON b.MaPhieuTiepNhan = p.MaPhieu
+                LEFT JOIN dbo.NhanVien nv ON nv.MaNhanVien = b.NguoiKiemTra
                 LEFT JOIN dbo.ChiTietKiemTra c ON c.MaBaoCao = b.MaBaoCao
                 WHERE p.MaPhieu = ? AND p.MaNhanVienKiemTra = ?
                 ORDER BY c.LaYeuCauKhach DESC, c.MaChiTietKT
@@ -40,22 +43,32 @@ public class KiemTraXeDAO {
                 String trangThai = kq.getString("TrangThaiHoSo");
                 boolean chiDoc = "HOAN_TAT".equals(kq.getString("TrangThai"))
                         || !("CHO_KIEM_TRA".equals(trangThai) || "DANG_KIEM_TRA".equals(trangThai));
+                String maBaoCao = kq.getString("MaBaoCao");
+                String maNguoiKiemTra = kq.getString("NguoiKiemTra");
+                if (maNguoiKiemTra == null) {
+                    maNguoiKiemTra = maNhanVien;
+                }
+                String hoTenNguoiKiemTra = kq.getString("HoTenNguoiKiemTra");
+                if (hoTenNguoiKiemTra == null || hoTenNguoiKiemTra.isBlank()) {
+                    hoTenNguoiKiemTra = maNguoiKiemTra;
+                }
+                NhanVien nguoiKiemTra = new NhanVien(maNguoiKiemTra, hoTenNguoiKiemTra);
                 List<ChiTietKiemTra> danhSach = new ArrayList<>();
                 do {
                     String ma = kq.getString("MaChiTietKT");
                     if (ma != null) {
-                        danhSach.add(new ChiTietKiemTra(ma, kq.getString("NhomKhuVuc"), kq.getString("TenHangMuc"),
+                        danhSach.add(new ChiTietKiemTra(ma, null, kq.getString("NhomKhuVuc"), kq.getString("TenHangMuc"),
                                 kq.getBoolean("LaYeuCauKhach"), TrangThai.valueOf(kq.getString("TrangThaiKiemTra")),
                                 kq.getString("GhiChuDeXuat")));
                     }
                 } while (kq.next());
                 if (danhSach.isEmpty() && !chiDoc) {
-                    danhSach.add(new ChiTietKiemTra(null, "Yêu cầu khách", "Yêu cầu khách hàng", true,
+                    danhSach.add(new ChiTietKiemTra(null, null, "Yêu cầu khách", "Yêu cầu khách hàng", true,
                             TrangThai.CHUA_KIEM_TRA, ""));
-                    danhSach.add(new ChiTietKiemTra(null, "Tổng quát", "Kiểm tra tổng quát", false,
+                    danhSach.add(new ChiTietKiemTra(null, null, "Tổng quát", "Kiểm tra tổng quát", false,
                             TrangThai.CHUA_KIEM_TRA, ""));
                 }
-                return new BaoCaoKiemTra(phieu, soKm, hienTrang, chiDoc, danhSach);
+                return new BaoCaoKiemTra(maBaoCao, phieu, nguoiKiemTra, soKm, hienTrang, chiDoc, danhSach);
             }
         }
     }

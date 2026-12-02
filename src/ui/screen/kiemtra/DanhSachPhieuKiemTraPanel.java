@@ -276,7 +276,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         String tuKhoa = txtTim.getText().trim();
         Thread luong = new Thread(() -> {
             try {
-                TrangPhieu ketQua = dao.layTrang(taiKhoan.getMaNhanVien(), tuKhoa, muc, trang);
+                TrangPhieu ketQua = dao.layTrang(taiKhoan.getNhanVien().getMaNhanVien(), tuKhoa, muc, trang);
                 SwingUtilities.invokeLater(() -> {
                     if (lan == lanYeuCau) {
                         hienTrang(ketQua);
@@ -366,8 +366,8 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         themCot(dong, ma, 0);
 
         String yeuCau = phieu.getXe().ghepTenXe() + " · " + phieu.getYeuCauKhachHang();
-        if (phieu.isXeQuayLai() && phieu.getMaPhieuGoc() != null) {
-            yeuCau += " (Liên kết " + phieu.getMaPhieuGoc() + ")";
+        if (phieu.isXeQuayLai() && phieu.getPhieuGoc() != null) {
+            yeuCau += " (Liên kết " + phieu.getPhieuGoc().getMaPhieu() + ")";
         }
         themCot(dong, taoOYeuCau(dong, yeuCau), 1);
 
@@ -439,8 +439,8 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
                 12, Font.PLAIN, ThemeFlatLaf.MAU_CHU_CHINH), 8);
         themKhoi(noiDung, taoNhan("Khách hàng: " + phieu.getKhachHang().getHoTen() + " · " + phieu.getKhachHang().getSoDienThoai(),
                 12, Font.PLAIN, ThemeFlatLaf.MAU_CHU_CHINH), 8);
-        if (phieu.getMaPhieuGoc() != null) {
-            themKhoi(noiDung, taoNhan("Phiếu gốc: " + phieu.getMaPhieuGoc(),
+        if (phieu.getPhieuGoc() != null) {
+            themKhoi(noiDung, taoNhan("Phiếu gốc: " + phieu.getPhieuGoc().getMaPhieu(),
                     12, Font.PLAIN, ThemeFlatLaf.MAU_CHU_CHINH), 8);
         }
         themKhoi(noiDung, taoNhan("Yêu cầu khách hàng", 12, Font.BOLD, ThemeFlatLaf.MAU_CHU_CHINH), 4);
@@ -482,7 +482,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     private void danhDauDaXem(PhieuTiepNhan phieu) {
         Thread luong = new Thread(() -> {
             try {
-                dao.danhDauDaXem(taiKhoan.getMaNhanVien(), phieu.getMaPhieu());
+                dao.danhDauDaXem(taiKhoan.getNhanVien().getMaNhanVien(), phieu.getMaPhieu());
                 SwingUtilities.invokeLater(() -> {
                     lamMoiChamDo.run();
                     lamMoi(phanTrang.getTrangHienTai());

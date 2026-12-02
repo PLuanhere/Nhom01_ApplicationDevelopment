@@ -211,7 +211,7 @@ public class MainFrame extends JFrame {
                 try {
                     daKetNoi = ConnectDB.getInstance().kiemTraKetNoi();
                     if (daKetNoi) {
-                        demTheoLoai = thongBaoDAO.demChuaDocTheoLoai(taiKhoan.getMaNhanVien());
+                        demTheoLoai = thongBaoDAO.demChuaDocTheoLoai(taiKhoan.getNhanVien().getMaNhanVien());
                     }
                 } catch (SQLException ex) {
                     daKetNoi = false;
@@ -331,7 +331,7 @@ public class MainFrame extends JFrame {
             @Override
             public void run() {
                 try {
-                    final List<ThongBao> ds = thongBaoDAO.layDanhSachGanDay(taiKhoan.getMaNhanVien());
+                    final List<ThongBao> ds = thongBaoDAO.layDanhSachGanDay(taiKhoan.getNhanVien().getMaNhanVien());
                     SwingUtilities.invokeLater(new Runnable() {
                         @Override
                         public void run() {
@@ -386,7 +386,7 @@ public class MainFrame extends JFrame {
             public void run() {
                 try {
                     if (tatCa) {
-                        thongBaoDAO.danhDauTatCaDaDoc(taiKhoan.getMaNhanVien());
+                        thongBaoDAO.danhDauTatCaDaDoc(taiKhoan.getNhanVien().getMaNhanVien());
                     } else if (maThongBao != null) {
                         thongBaoDAO.danhDauDaDoc(maThongBao);
                     }

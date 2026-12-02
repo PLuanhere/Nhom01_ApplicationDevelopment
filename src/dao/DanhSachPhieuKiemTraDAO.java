@@ -128,10 +128,13 @@ public class DanhSachPhieuKiemTraDAO {
     // Ghép các bảng vào các entity tương ứng.
     private PhieuTiepNhan docPhieu(ResultSet kq) throws SQLException {
         KhachHang khach = new KhachHang(kq.getString("MaKH"), kq.getString("HoTen"), kq.getString("SoDienThoai"));
-        Xe xe = new Xe(kq.getString("MaXe"), kq.getString("BienSo"), kq.getString("HangXe"), kq.getString("Model"));
+        Xe xe = new Xe(kq.getString("MaXe"), khach, kq.getString("BienSo"), kq.getString("HangXe"), kq.getString("Model"));
+        String maPhieuGoc = kq.getString("MaPhieuGoc");
+        PhieuTiepNhan phieuGoc = maPhieuGoc == null ? null : new PhieuTiepNhan(
+                maPhieuGoc, khach, xe, "", null, null, null, false, true, false);
         return new PhieuTiepNhan(kq.getString("MaPhieu"), khach, xe, kq.getString("YeuCauKhachHang"),
                 docThoiDiem(kq, "ThoiGianNhan"), docThoiDiem(kq, "ThoiDiemDuKienKT"),
-                kq.getString("MaPhieuGoc"), "QUAY_LAI".equals(kq.getString("LoaiTiepNhan")),
+                phieuGoc, "QUAY_LAI".equals(kq.getString("LoaiTiepNhan")),
                 kq.getBoolean("DaKiemTra"), kq.getBoolean("PhieuMoi"));
     }
 

@@ -2,9 +2,8 @@ package entity;
 
 public class TaiKhoan {
 
-    private String maNhanVien;
+    private NhanVien nhanVien;
     private String tenDangNhap;
-    private String hoTen;
     private String vaiTro;
     private String matKhauBam;
     private String muoiSalt;
@@ -14,11 +13,10 @@ public class TaiKhoan {
     public TaiKhoan() {
     }
 
-    public TaiKhoan(String maNhanVien, String tenDangNhap, String hoTen, String vaiTro,
+    public TaiKhoan(NhanVien nhanVien, String tenDangNhap, String vaiTro,
                     String matKhauBam, String muoiSalt, boolean buocDoiMatKhau, boolean hoatDong) {
-        this.maNhanVien = maNhanVien;
+        this.nhanVien = nhanVien;
         this.tenDangNhap = tenDangNhap;
-        this.hoTen = hoTen;
         this.vaiTro = vaiTro;
         this.matKhauBam = matKhauBam;
         this.muoiSalt = muoiSalt;
@@ -26,12 +24,12 @@ public class TaiKhoan {
         this.hoatDong = hoatDong;
     }
 
-    public String getMaNhanVien() {
-        return maNhanVien;
+    public NhanVien getNhanVien() {
+        return nhanVien;
     }
 
-    public void setMaNhanVien(String maNhanVien) {
-        this.maNhanVien = maNhanVien;
+    public void setNhanVien(NhanVien nhanVien) {
+        this.nhanVien = nhanVien;
     }
 
     public String getTenDangNhap() {
@@ -43,11 +41,7 @@ public class TaiKhoan {
     }
 
     public String getHoTen() {
-        return hoTen;
-    }
-
-    public void setHoTen(String hoTen) {
-        this.hoTen = hoTen;
+        return nhanVien == null ? "" : nhanVien.getHoTen();
     }
 
     public String getVaiTro() {

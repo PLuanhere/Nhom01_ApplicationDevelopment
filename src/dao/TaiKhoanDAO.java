@@ -2,6 +2,7 @@ package dao;
 
 import connectDB.ConnectDB;
 import entity.TaiKhoan;
+import entity.NhanVien;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -33,9 +34,8 @@ public class TaiKhoanDAO {
                     String salt = rs.getString("MuoiSalt");
                     if (MatKhauUtil.kiemTraMatKhau(matKhau, salt, bam)) {
                         return new TaiKhoan(
-                                rs.getString("MaNhanVien"),
+                                new NhanVien(rs.getString("MaNhanVien"), rs.getString("HoTen")),
                                 rs.getString("TenDangNhap"),
-                                rs.getString("HoTen"),
                                 rs.getString("VaiTro"),
                                 bam,
                                 salt,
@@ -65,7 +65,7 @@ public class TaiKhoanDAO {
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, bamMoi);
                 ps.setString(2, muoiMoi);
-                ps.setString(3, taiKhoan.getMaNhanVien());
+                ps.setString(3, taiKhoan.getNhanVien().getMaNhanVien());
                 int dong = ps.executeUpdate();
                 if (dong > 0) {
                     taiKhoan.setMuoiSalt(muoiMoi);
