@@ -27,7 +27,7 @@ SET QUOTED_IDENTIFIER ON;
 GO
 
 -- ============================================================================
--- NHOM 1: NHAN SU, TAI KHOAN, KY NANG, CA LAM & THONG BAO (6 BANG)
+-- NHOM 1: NHAN SU, TAI KHOAN, KY NANG & THONG BAO (5 BANG - FULLTIME)
 -- ============================================================================
 
 CREATE TABLE dbo.NhanVien (
@@ -48,13 +48,14 @@ CREATE TABLE dbo.NhanVien (
 GO
 
 CREATE TABLE dbo.TaiKhoan (
-    MaNhanVien   VARCHAR(20)  PRIMARY KEY,
-    TenDangNhap  VARCHAR(50)  NOT NULL UNIQUE,
-    MatKhauBam   VARCHAR(128) NOT NULL,
-    MuoiSalt     VARCHAR(64)  NOT NULL,
-    VaiTro       VARCHAR(30)  NOT NULL,
-    HoatDong     BIT          NOT NULL DEFAULT 1,
-    NgayTao      DATETIME2    NOT NULL DEFAULT SYSDATETIME(),
+    MaNhanVien      VARCHAR(20)  PRIMARY KEY,
+    TenDangNhap     VARCHAR(50)  NOT NULL UNIQUE,
+    MatKhauBam      VARCHAR(128) NOT NULL,
+    MuoiSalt        VARCHAR(64)  NOT NULL,
+    VaiTro          VARCHAR(30)  NOT NULL,
+    BuocDoiMatKhau  BIT          NOT NULL DEFAULT 1,
+    HoatDong        BIT          NOT NULL DEFAULT 1,
+    NgayTao         DATETIME2    NOT NULL DEFAULT SYSDATETIME(),
     CONSTRAINT FK_TaiKhoan_NhanVien FOREIGN KEY (MaNhanVien) REFERENCES dbo.NhanVien(MaNhanVien),
     CONSTRAINT CK_TaiKhoan_VaiTro   CHECK (VaiTro IN ('LE_TAN', 'NHAN_VIEN_KIEM_TRA', 'NHAN_VIEN_SUA_CHUA', 'QUAN_LY'))
 );
@@ -75,19 +76,6 @@ CREATE TABLE dbo.NhanVienKyNang (
     CONSTRAINT FK_NVKN_NhanVien FOREIGN KEY (MaNhanVien) REFERENCES dbo.NhanVien(MaNhanVien),
     CONSTRAINT FK_NVKN_KyNang   FOREIGN KEY (MaKyNang)   REFERENCES dbo.KyNang(MaKyNang),
     CONSTRAINT CK_NVKN_CapDo    CHECK (CapDo IN (N'Cơ bản', N'Khá', N'Chuyên sâu'))
-);
-GO
-
-CREATE TABLE dbo.CaLam (
-    MaCaLam    VARCHAR(20) PRIMARY KEY,
-    MaNhanVien VARCHAR(20) NOT NULL,
-    NgayLam    DATE        NOT NULL,
-    GioBatDau  TIME        NOT NULL,
-    GioKetThuc TIME        NOT NULL,
-    TrangThai  VARCHAR(20) NOT NULL DEFAULT 'DANG_TRUC',
-    CONSTRAINT FK_CaLam_NhanVien  FOREIGN KEY (MaNhanVien) REFERENCES dbo.NhanVien(MaNhanVien),
-    CONSTRAINT CK_CaLam_Gio       CHECK (GioBatDau < GioKetThuc),
-    CONSTRAINT CK_CaLam_TrangThai CHECK (TrangThai IN ('DANG_TRUC', 'NGHI_PHEP', 'HET_CA'))
 );
 GO
 

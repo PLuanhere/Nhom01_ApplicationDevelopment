@@ -7,7 +7,6 @@ import entity.TaiKhoan;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -16,26 +15,28 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.awt.event.KeyEvent;
 import java.sql.SQLException;
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import session.SessionNguoiDung;
 import utils.BieuTuongUtil;
 
 /**
- * Man hinh Dang nhap chuan Figma Trang 6 (00.3) - bo goc muot, Title Bar toi #0D1E1F,
- * kiem tra SQL va dang nhap tren luong nen de khong bao gio giat giao dien.
+ * Man hinh Dang nhap chuan Figma Trang 6 (00.3 · Dang nhap he thong).
+ * Ban ung dung that (4 the vai tro chi mo ta, khong tu dien MK; nhan vien Fulltime khong chia ca).
  */
 public class DangNhapFrame extends JFrame {
 
@@ -60,12 +61,12 @@ public class DangNhapFrame extends JFrame {
         pnlGoc.setBackground(ThemeFlatLaf.MAU_NEN_APP);
 
         // ============================================================
-        // TRAI: Brand panel xanh thong dam #142D2E (rong 520px)
+        // TRAI: Brand panel xanh thong dam #142D2E (rong 540px chuan Figma 00.3)
         // ============================================================
         JPanel pnlTrai = new JPanel(new BorderLayout());
-        pnlTrai.setPreferredSize(new Dimension(520, 0));
+        pnlTrai.setPreferredSize(new Dimension(540, 0));
         pnlTrai.setBackground(ThemeFlatLaf.MAU_SIDEBAR);
-        pnlTrai.setBorder(BorderFactory.createEmptyBorder(44, 48, 40, 48));
+        pnlTrai.setBorder(BorderFactory.createEmptyBorder(44, 50, 40, 50));
 
         JPanel pnlLogo = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         pnlLogo.setOpaque(false);
@@ -95,16 +96,16 @@ public class DangNhapFrame extends JFrame {
         JPanel pnlGiuaTrai = new JPanel();
         pnlGiuaTrai.setLayout(new BoxLayout(pnlGiuaTrai, BoxLayout.Y_AXIS));
         pnlGiuaTrai.setOpaque(false);
-        pnlGiuaTrai.setBorder(BorderFactory.createEmptyBorder(48, 0, 24, 0));
+        pnlGiuaTrai.setBorder(BorderFactory.createEmptyBorder(52, 0, 24, 0));
 
         JLabel lblHeadline = new JLabel("<html>Làm việc nhanh gọn,<br>đúng vai trò, đúng quy trình</html>");
         lblHeadline.setFont(new Font(ThemeFlatLaf.TEN_FONT, Font.BOLD, 28));
         lblHeadline.setForeground(Color.WHITE);
         lblHeadline.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblMoTa = new JLabel("<html><body style='width:400px'>"
-                + "Đăng nhập bằng tài khoản được cấp. Hệ thống tự động mở đúng màn hình công việc "
-                + "và hiện chấm đỏ cho các thông báo mới. (Bấm vào thẻ vai trò bên dưới để điền nhanh tài khoản mẫu)"
+        JLabel lblMoTa = new JLabel("<html><body style='width:420px'>"
+                + "Đăng nhập bằng tài khoản nhân viên được cấp. Hệ thống tự động mở đúng màn hình công việc "
+                + "và hiện chấm đỏ cho các thông báo mới."
                 + "</body></html>");
         lblMoTa.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
         lblMoTa.setForeground(ThemeFlatLaf.MAU_SIDEBAR_CHU);
@@ -113,15 +114,15 @@ public class DangNhapFrame extends JFrame {
         pnlGiuaTrai.add(lblHeadline);
         pnlGiuaTrai.add(Box.createVerticalStrut(14));
         pnlGiuaTrai.add(lblMoTa);
-        pnlGiuaTrai.add(Box.createVerticalStrut(20));
+        pnlGiuaTrai.add(Box.createVerticalStrut(22));
 
-        pnlGiuaTrai.add(taoTheVaiTroDemo("Lễ tân", "Tiếp nhận · Lập hóa đơn · Thanh toán · Bàn giao", "letan1"));
+        pnlGiuaTrai.add(taoTheMoTaVaiTro("Lễ tân", "Tiếp nhận · Lập hóa đơn · Thanh toán · Bàn giao"));
         pnlGiuaTrai.add(Box.createVerticalStrut(8));
-        pnlGiuaTrai.add(taoTheVaiTroDemo("NV Kiểm tra", "Kiểm tra xe · Báo giá có hình ảnh · Nghiệm thu", "kiemtra1"));
+        pnlGiuaTrai.add(taoTheMoTaVaiTro("NV Kiểm tra", "Kiểm tra xe · Báo giá có hình ảnh · Nghiệm thu"));
         pnlGiuaTrai.add(Box.createVerticalStrut(8));
-        pnlGiuaTrai.add(taoTheVaiTroDemo("NV Sửa chữa", "Thực hiện hạng mục · Ghi vật tư thực dùng", "suachua1"));
+        pnlGiuaTrai.add(taoTheMoTaVaiTro("NV Sửa chữa", "Thực hiện hạng mục · Ghi vật tư thực dùng"));
         pnlGiuaTrai.add(Box.createVerticalStrut(8));
-        pnlGiuaTrai.add(taoTheVaiTroDemo("Quản lý", "Điều hành xưởng · Nhân sự · Kho · Thống kê", "quanly"));
+        pnlGiuaTrai.add(taoTheMoTaVaiTro("Quản lý", "Điều hành xưởng · Nhân sự · Kho · Thống kê"));
 
         pnlTrai.add(pnlGiuaTrai, BorderLayout.CENTER);
 
@@ -138,7 +139,7 @@ public class DangNhapFrame extends JFrame {
 
         JPanel pnlForm = new JPanel(new GridBagLayout());
         pnlForm.setBackground(Color.WHITE);
-        pnlForm.setPreferredSize(new Dimension(500, 390));
+        pnlForm.setPreferredSize(new Dimension(470, 385));
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridx = 0;
@@ -152,21 +153,21 @@ public class DangNhapFrame extends JFrame {
         gbc.insets = new Insets(0, 0, 4, 0);
         pnlForm.add(lblTieuDeForm, gbc);
 
-        JLabel lblSubForm = new JLabel("Nhập tài khoản nội bộ để bắt đầu ca làm việc.");
+        JLabel lblSubForm = new JLabel("Nhập tài khoản nội bộ để bắt đầu làm việc.");
         lblSubForm.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
         lblSubForm.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
         gbc.gridy = 1;
         gbc.insets = new Insets(0, 0, 20, 0);
         pnlForm.add(lblSubForm, gbc);
 
-        JLabel lblUser = new JLabel("Tên đăng nhập *");
+        JLabel lblUser = new JLabel("Mã nhân viên *");
         lblUser.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
         lblUser.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
         gbc.gridy = 2;
         gbc.insets = new Insets(0, 0, 5, 0);
         pnlForm.add(lblUser, gbc);
 
-        txtTenDangNhap = ThemeFlatLaf.taoOThongTin("Nhập tài khoản (VD: letan1, kiemtra1, suachua1, quanly)", 24);
+        txtTenDangNhap = ThemeFlatLaf.taoOThongTin("Nhập mã nhân viên (VD: NV001, NV002, NV004, NV006)", 24);
         txtTenDangNhap.setPreferredSize(new Dimension(0, 38));
         gbc.gridy = 3;
         gbc.insets = new Insets(0, 0, 14, 0);
@@ -182,7 +183,7 @@ public class DangNhapFrame extends JFrame {
         txtMatKhau = new JPasswordField();
         txtMatKhau.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
         txtMatKhau.setPreferredSize(new Dimension(0, 38));
-        txtMatKhau.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Nhập mật khẩu... (demo: Garage@2026!)");
+        txtMatKhau.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Nhập mật khẩu...");
         txtMatKhau.putClientProperty(FlatClientProperties.STYLE,
                 "arc: 10; borderColor: #D1DFDC; focusedBorderColor: #116653; showRevealButton: true; margin: 4,10,4,10");
         gbc.gridy = 5;
@@ -218,7 +219,7 @@ public class DangNhapFrame extends JFrame {
         pnlBanner.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
 
         JLabel lblIconInfo = new JLabel(BieuTuongUtil.iconThongTin(16, ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU));
-        JLabel lblBanner = new JLabel("<html><body style='width:425px'><b>Bước tiếp theo:</b> "
+        JLabel lblBanner = new JLabel("<html><body style='width:395px'><b>Bước tiếp theo:</b> "
                 + "Sau khi đăng nhập, xem ngay thẻ có chấm đỏ để xử lý việc mới được giao. "
                 + "Quên mật khẩu? Liên hệ Quản lý để đặt lại.</body></html>");
         lblBanner.setFont(ThemeFlatLaf.FONT_CHU_NHO);
@@ -253,20 +254,41 @@ public class DangNhapFrame extends JFrame {
         btnGioiThieu.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
+                hienThiGioiThieu();
+            }
+        });
+
+        // Phim tat F1 ngay o man Dang nhap
+        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0), "moHuongDanF1");
+        getRootPane().getActionMap().put("moHuongDanF1", new AbstractAction() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
                 JOptionPane.showMessageDialog(
                         DangNhapFrame.this,
-                        "HỆ THỐNG QUẢN LÝ GARAGE Ô TÔ ĐỨC DŨNG\n"
-                                + "Phiên bản: 2.0 (Java 17 · Swing FlatLaf · SQL Server)\n"
-                                + "Nhóm 01 - Khoa CNTT - Đại học Công nghiệp TP.HCM (IUH)\n"
-                                + "Thành viên: Phan Hoàng Luân (Leader), Chung Ngô Minh Hoàng, Nguyễn Trung Hậu, Nguyễn Minh Vũ.",
-                        "Giới thiệu phần mềm (About)",
+                        "Nhập tài khoản và mật khẩu nội bộ được Quản lý cấp để vào đúng giao diện vai trò.\n"
+                                + "Nếu quên mật khẩu hoặc tài khoản bị khóa, vui lòng liên hệ Quản lý xưởng.",
+                        "Hướng dẫn đăng nhập (F1)",
                         JOptionPane.INFORMATION_MESSAGE
                 );
             }
         });
 
-        // Kiem tra SQL tren luong nen de cua so dang nhap hien len tuc thi khong bi dung
         kiemTraSqlTrenLuongNen();
+    }
+
+    private void hienThiGioiThieu() {
+        JOptionPane.showMessageDialog(
+                this,
+                "HỆ THỐNG QUẢN LÝ GARAGE Ô TÔ ĐỨC DŨNG\n"
+                        + "Phiên bản: 2.0 (Java 17 · Swing FlatLaf · SQL Server)\n"
+                        + "Nhóm 01 - Khoa CNTT - Đại học Công nghiệp TP.HCM (IUH)\n"
+                        + "Thành viên: Phan Hoàng Luân (Leader), Chung Ngô Minh Hoàng, Nguyễn Trung Hậu, Nguyễn Minh Vũ.",
+                "Giới thiệu phần mềm (About)",
+                JOptionPane.INFORMATION_MESSAGE
+        );
     }
 
     private void kiemTraSqlTrenLuongNen() {
@@ -277,7 +299,9 @@ public class DangNhapFrame extends JFrame {
                 SwingUtilities.invokeLater(new Runnable() {
                     @Override
                     public void run() {
-                        statusBar.capNhatTrangThaiSql(daKetNoi, null);
+                        if (isDisplayable()) {
+                            statusBar.capNhatTrangThaiSql(daKetNoi, null);
+                        }
                     }
                 });
             }
@@ -286,12 +310,11 @@ public class DangNhapFrame extends JFrame {
         luong.start();
     }
 
-    private TheBoGocPanel taoTheVaiTroDemo(String tenVaiTro, String moTa, final String userDemo) {
-        final TheBoGocPanel card = new TheBoGocPanel(
+    private TheBoGocPanel taoTheMoTaVaiTro(String tenVaiTro, String moTa) {
+        TheBoGocPanel card = new TheBoGocPanel(
                 new FlowLayout(FlowLayout.LEFT, 10, 8), 6, ThemeFlatLaf.MAU_SIDEBAR_ACTIVE, null);
         card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
-        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         NhanBoGocLabel lblBadge = ThemeFlatLaf.taoNhanTrangThai(
                 tenVaiTro, ThemeFlatLaf.MAU_LOGO_LIME, ThemeFlatLaf.MAU_SIDEBAR);
@@ -301,25 +324,6 @@ public class DangNhapFrame extends JFrame {
 
         card.add(lblBadge);
         card.add(lblText);
-
-        card.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                txtTenDangNhap.setText(userDemo);
-                txtMatKhau.setText("Garage@2026!");
-                lblLoi.setText(" ");
-            }
-
-            @Override
-            public void mouseEntered(MouseEvent e) {
-                card.setMauNenBoGoc(new Color(44, 86, 88));
-            }
-
-            @Override
-            public void mouseExited(MouseEvent e) {
-                card.setMauNenBoGoc(ThemeFlatLaf.MAU_SIDEBAR_ACTIVE);
-            }
-        });
         return card;
     }
 
@@ -328,7 +332,7 @@ public class DangNhapFrame extends JFrame {
         final String pass = new String(txtMatKhau.getPassword());
 
         if (user.isEmpty() || pass.isEmpty()) {
-            lblLoi.setText("Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.");
+            lblLoi.setText("Vui lòng nhập đầy đủ mã nhân viên và mật khẩu.");
             return;
         }
 
@@ -347,8 +351,17 @@ public class DangNhapFrame extends JFrame {
                             btnDangNhap.setEnabled(true);
                             btnDangNhap.setText("Đăng nhập (Enter)");
                             if (tk == null) {
-                                lblLoi.setText("Sai tên đăng nhập, mật khẩu hoặc tài khoản đang bị khóa.");
+                                lblLoi.setText("Sai mã nhân viên, mật khẩu hoặc tài khoản đang bị khóa.");
                                 return;
+                            }
+                            if (tk.isBuocDoiMatKhau()) {
+                                DoiMatKhauDialog dialog = new DoiMatKhauDialog(DangNhapFrame.this, tk, true);
+                                dialog.setVisible(true);
+                                if (!dialog.isDaDoiThanhCong()) {
+                                    txtMatKhau.setText("");
+                                    lblLoi.setText("Bạn bắt buộc đổi mật khẩu lần đầu trước khi vào hệ thống.");
+                                    return;
+                                }
                             }
                             SessionNguoiDung.dangNhap(tk);
                             MainFrame mainFrame = new MainFrame(tk);

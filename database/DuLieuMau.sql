@@ -3,15 +3,10 @@
 -- File: database/DuLieuMau.sql
 -- Chay SAU KHI chay database/QuanLiGarage.sql.
 --
--- TAI KHOAN DEMO (Mat khau chung: Garage@2026! - bam SHA-256 + Salt):
---   quanly   (NV001 - QUAN_LY)
---   letan1   (NV002 - LE_TAN)
---   letan2   (NV003 - LE_TAN)
---   kiemtra1 (NV004 - NHAN_VIEN_KIEM_TRA)
---   kiemtra2 (NV005 - NHAN_VIEN_KIEM_TRA)
---   suachua1 (NV006 - NHAN_VIEN_SUA_CHUA)
---   suachua2 (NV007 - NHAN_VIEN_SUA_CHUA)
---   suachua3 (NV008 - NHAN_VIEN_SUA_CHUA)
+-- TAI KHOAN DEMO (Dang nhap bang MaNhanVien; Mat khau mac dinh: 123456; BuocDoiMatKhau = 1):
+--   NV001 (QUAN_LY)            | NV002, NV003 (LE_TAN)
+--   NV004, NV005 (NHAN_VIEN_KIEM_TRA)
+--   NV006, NV007, NV008 (NHAN_VIEN_SUA_CHUA)
 -- ============================================================================
 
 USE QuanLiGarage;
@@ -42,19 +37,19 @@ INSERT INTO dbo.NhanVien (MaNhanVien, HoTen, NgaySinh, SoDienThoai, GioiTinh, Di
 ('NV008', N'Võ Văn Đạt',           '1996-12-09', '0901000008', N'Nam', N'Tân Phú, TP.HCM',      5, 'NHAN_VIEN_SUA_CHUA', 'DANG_LAM');
 GO
 
--- 3. Tai khoan (Mat khau chung: Garage@2026! -> SHA-256(salt + ":" + plain))
-INSERT INTO dbo.TaiKhoan (MaNhanVien, TenDangNhap, MatKhauBam, MuoiSalt, VaiTro, HoatDong) VALUES
-('NV001', 'quanly',   '4dede2c42f66b3767914c984feb7a8b973841aa65c493386031bbc9b23f55168', 'garage2026salt01', 'QUAN_LY',            1),
-('NV002', 'letan1',   '3049a896ec83dd69974c0cb7dca1ad6458667135aea3a621e8369c570de2c3e5', 'garage2026salt02', 'LE_TAN',             1),
-('NV003', 'letan2',   '1ee240f751eb175fba63947e26694c286753ac4f42801009a1bb2e636d3080f4', 'garage2026salt03', 'LE_TAN',             1),
-('NV004', 'kiemtra1', 'e520eeebe017322087202cc48495f16f10101033e7b766e43a6b39428fce0682', 'garage2026salt04', 'NHAN_VIEN_KIEM_TRA', 1),
-('NV005', 'kiemtra2', 'fc4fe4bca7c602e003cfdab64dd90c220a19405f2aedf9694c1b1a29b2f6dc87', 'garage2026salt05', 'NHAN_VIEN_KIEM_TRA', 1),
-('NV006', 'suachua1', 'c2485436d8986328230d7ee86805a81c5448615e6957a2a3f2c9a7b8829c9cf7', 'garage2026salt06', 'NHAN_VIEN_SUA_CHUA', 1),
-('NV007', 'suachua2', 'd48b3af78261b5761b6ad238886500ae6fb8c085d5bee903c478dcdfaf7c950a', 'garage2026salt07', 'NHAN_VIEN_SUA_CHUA', 1),
-('NV008', 'suachua3', '8b76d7192e4b64bcab767a9cea1ce651ff7a155eef9b542f4f382ef7e1627a5a', 'garage2026salt08', 'NHAN_VIEN_SUA_CHUA', 1);
+-- 3. Tai khoan (TenDangNhap = MaNhanVien; Mat khau mac dinh: 123456 -> SHA-256(salt + ":123456"); BuocDoiMatKhau = 1)
+INSERT INTO dbo.TaiKhoan (MaNhanVien, TenDangNhap, MatKhauBam, MuoiSalt, VaiTro, BuocDoiMatKhau, HoatDong) VALUES
+('NV001', 'NV001', '645cd689ff90c08d899d5979a49171b63647d5e84a8b226fd550161013adcf8d', 'garage2026salt01', 'QUAN_LY',            1, 1),
+('NV002', 'NV002', '741eaf3df8c3fe8fb713685cb3fd08eed852629acc63425bac671ad6dd6627ce', 'garage2026salt02', 'LE_TAN',             1, 1),
+('NV003', 'NV003', 'a7ae75a13a621a04f787139872514d3fbd0a057e7b21e3d04baf090d35fc16a0', 'garage2026salt03', 'LE_TAN',             1, 1),
+('NV004', 'NV004', '414c99c29ce0dd9ad15192a05a9939ca0845bb5918bb7ca2cc972914dd029c4b', 'garage2026salt04', 'NHAN_VIEN_KIEM_TRA', 1, 1),
+('NV005', 'NV005', '349288f69719ec0ba3343b6dacd56d28fad40b35c88bac7a3838905d0679ef0a', 'garage2026salt05', 'NHAN_VIEN_KIEM_TRA', 1, 1),
+('NV006', 'NV006', 'a0209969352604f227266b0a67417a939d497e2f417c137946714fe1601a69bb', 'garage2026salt06', 'NHAN_VIEN_SUA_CHUA', 1, 1),
+('NV007', 'NV007', '48599dd3499132b7b3f9b9a979f6efd1cacd801e83e3fdbcb5f3a24590c83752', 'garage2026salt07', 'NHAN_VIEN_SUA_CHUA', 1, 1),
+('NV008', 'NV008', 'c8e55cafe171ac54985e4a8c449a471000a5cb316729789426732fb69c80d744', 'garage2026salt08', 'NHAN_VIEN_SUA_CHUA', 1, 1);
 GO
 
--- 4. Ky nang, NhanVienKyNang & Ca lam hom nay
+-- 4. Ky nang & NhanVienKyNang (Nhan vien Fulltime, khong chia ca)
 INSERT INTO dbo.KyNang (MaKyNang, TenKyNang, MoTa) VALUES
 ('KN001', N'Động cơ',          N'Chẩn đoán, đại tu và bảo dưỡng động cơ xăng/dầu'),
 ('KN002', N'Gầm & Phanh',      N'Hệ thống treo, thước lái, má phanh, đĩa phanh'),
@@ -75,18 +70,6 @@ INSERT INTO dbo.NhanVienKyNang (MaNhanVien, MaKyNang, CapDo) VALUES
 ('NV007', 'KN005', N'Khá'),
 ('NV008', 'KN004', N'Chuyên sâu'),
 ('NV008', 'KN002', N'Khá');
-GO
-
-DECLARE @HomNay DATE = CAST(SYSDATETIME() AS DATE);
-INSERT INTO dbo.CaLam (MaCaLam, MaNhanVien, NgayLam, GioBatDau, GioKetThuc, TrangThai) VALUES
-('CL001', 'NV001', @HomNay, '07:30', '17:30', 'DANG_TRUC'),
-('CL002', 'NV002', @HomNay, '07:30', '17:30', 'DANG_TRUC'),
-('CL003', 'NV003', @HomNay, '07:30', '17:30', 'DANG_TRUC'),
-('CL004', 'NV004', @HomNay, '07:30', '17:30', 'DANG_TRUC'),
-('CL005', 'NV005', @HomNay, '07:30', '17:30', 'DANG_TRUC'),
-('CL006', 'NV006', @HomNay, '07:30', '17:30', 'DANG_TRUC'),
-('CL007', 'NV007', @HomNay, '07:30', '17:30', 'DANG_TRUC'),
-('CL008', 'NV008', @HomNay, '07:30', '17:30', 'DANG_TRUC');
 GO
 
 -- 5. Khach hang (12 nguoi de test phan trang 10 dong/trang ngay lap tuc)

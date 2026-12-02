@@ -8,19 +8,21 @@ public class TaiKhoan {
     private String vaiTro;
     private String matKhauBam;
     private String muoiSalt;
+    private boolean buocDoiMatKhau;
     private boolean hoatDong;
 
     public TaiKhoan() {
     }
 
     public TaiKhoan(String maNhanVien, String tenDangNhap, String hoTen, String vaiTro,
-                    String matKhauBam, String muoiSalt, boolean hoatDong) {
+                    String matKhauBam, String muoiSalt, boolean buocDoiMatKhau, boolean hoatDong) {
         this.maNhanVien = maNhanVien;
         this.tenDangNhap = tenDangNhap;
         this.hoTen = hoTen;
         this.vaiTro = vaiTro;
         this.matKhauBam = matKhauBam;
         this.muoiSalt = muoiSalt;
+        this.buocDoiMatKhau = buocDoiMatKhau;
         this.hoatDong = hoatDong;
     }
 
@@ -70,6 +72,14 @@ public class TaiKhoan {
 
     public void setMuoiSalt(String muoiSalt) {
         this.muoiSalt = muoiSalt;
+    }
+
+    public boolean isBuocDoiMatKhau() {
+        return buocDoiMatKhau;
+    }
+
+    public void setBuocDoiMatKhau(boolean buocDoiMatKhau) {
+        this.buocDoiMatKhau = buocDoiMatKhau;
     }
 
     public boolean isHoatDong() {
