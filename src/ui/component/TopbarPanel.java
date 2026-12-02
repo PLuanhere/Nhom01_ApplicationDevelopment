@@ -1,5 +1,7 @@
 package ui.component;
 
+import com.formdev.flatlaf.FlatClientProperties;
+
 import entity.TaiKhoan;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -29,6 +31,9 @@ public class TopbarPanel extends JPanel {
     private final JLabel lblManHinh;
     private final JTextField txtTimNhanh;
     private final NhanBoGocLabel lblChamDo;
+    private final TheBoGocPanel pnlNutThongBao;
+    private final TheBoGocPanel pnlTaiKhoan;
+    private boolean laTongQuanKiemTra;
 
     public TopbarPanel(TaiKhoan taiKhoan, final SuKienTopbar suKien) {
         setLayout(new BorderLayout(12, 0));
@@ -70,7 +75,7 @@ public class TopbarPanel extends JPanel {
         txtTimNhanh.setBackground(ThemeFlatLaf.MAU_NEN_APP);
 
         // Nut Thong bao bo goc + icon chuong vector + cham do tron
-        final TheBoGocPanel pnlNutThongBao = new TheBoGocPanel(
+        pnlNutThongBao = new TheBoGocPanel(
                 new FlowLayout(FlowLayout.CENTER, 6, 6), 6, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
         pnlNutThongBao.setPreferredSize(new Dimension(126, 34));
         pnlNutThongBao.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -104,7 +109,7 @@ public class TopbarPanel extends JPanel {
         });
 
         // Chip Tai khoan bo goc [MA] Ten + icon chevron vector
-        final TheBoGocPanel pnlTaiKhoan = new TheBoGocPanel(
+        pnlTaiKhoan = new TheBoGocPanel(
                 new FlowLayout(FlowLayout.CENTER, 6, 5), 6, ThemeFlatLaf.MAU_NEN_APP, ThemeFlatLaf.MAU_VIEN);
         pnlTaiKhoan.setPreferredSize(new Dimension(148, 34));
         pnlTaiKhoan.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -155,6 +160,33 @@ public class TopbarPanel extends JPanel {
     public void capNhatSoThongBao(int soChuaDoc) {
         lblChamDo.setText(String.valueOf(soChuaDoc));
         lblChamDo.setVisible(soChuaDoc > 0);
+        capNhatVienThongBao();
+    }
+
+    // Áp dụng kích thước và viền header của Figma riêng khi mở 02.1.
+    public void apDungKieuTongQuanKiemTra(boolean apDung) {
+        if (laTongQuanKiemTra == apDung) {
+            return;
+        }
+        laTongQuanKiemTra = apDung;
+        setPreferredSize(new Dimension(0, apDung ? 50 : 52));
+        txtTimNhanh.setPreferredSize(new Dimension(apDung ? 250 : 285, apDung ? 32 : 34));
+        txtTimNhanh.setFont(apDung ? ThemeFlatLaf.FONT_CHU_NHO : ThemeFlatLaf.FONT_CHU_THUONG);
+        txtTimNhanh.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, apDung
+                ? "Tìm biển số, mã phiếu... (Ctrl+K)" : "Tìm nhanh biển số, SĐT, mã phiếu... (Ctrl+K)");
+        txtTimNhanh.putClientProperty(FlatClientProperties.STYLE,
+                "arc: 10; borderColor: #D1DFDC; focusedBorderColor: #116653; margin: 4,10,4,10"
+                + (apDung ? "; focusWidth: 0" : ""));
+        pnlNutThongBao.setPreferredSize(new Dimension(apDung ? 124 : 126, apDung ? 32 : 34));
+        pnlTaiKhoan.setPreferredSize(new Dimension(apDung ? 136 : 148, apDung ? 32 : 34));
+        capNhatVienThongBao();
+        revalidate();
+    }
+
+    // Vẽ viền đỏ quanh nút thông báo nếu có thông báo chưa đọc trên 02.1.
+    private void capNhatVienThongBao() {
+        pnlNutThongBao.setMauVienBoGoc(laTongQuanKiemTra && lblChamDo.isVisible()
+                ? new Color(0xFCA5A5) : ThemeFlatLaf.MAU_VIEN);
     }
 
     public void focusTimNhanh() {

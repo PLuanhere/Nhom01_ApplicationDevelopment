@@ -3,6 +3,8 @@ package ui.component;
 import connectDB.ConnectDB;
 import dao.TaiKhoanDAO;
 import dao.ThongBaoDAO;
+import ui.screen.kiemtra.TongQuanKiemTraPanel;
+import ui.screen.kiemtra.DanhSachPhieuKiemTraPanel;
 import entity.TaiKhoan;
 import entity.ThongBao;
 import java.awt.BorderLayout;
@@ -53,6 +55,9 @@ public class MainFrame extends JFrame {
     private final transient Map<String, String> mapTenManHinh = new LinkedHashMap<>();
     private final Timer timerThongBao;
     private String maMenuGanChamDo = "";
+    // Panel nghiệp vụ của màn 02.1, chỉ tạo với vai trò nhân viên kiểm tra.
+    private TongQuanKiemTraPanel tongQuanKiemTraPanel;
+    private DanhSachPhieuKiemTraPanel danhSachPhieuKiemTraPanel;
 
     public MainFrame(TaiKhoan taiKhoan) {
         this.taiKhoan = taiKhoan;
@@ -149,6 +154,9 @@ public class MainFrame extends JFrame {
             @Override
             public void actionPerformed(ActionEvent e) {
                 lamMoiThongBaoVaTrangThaiSql();
+                if (tongQuanKiemTraPanel != null && tongQuanKiemTraPanel.isShowing()) {
+                    tongQuanKiemTraPanel.lamMoi();
+                }
             }
         });
         timerThongBao.start();
@@ -178,9 +186,20 @@ public class MainFrame extends JFrame {
     }
 
     public void chuyenManHinh(String maManHinh) {
+        // Bảo vệ nội dung nhập ở 02.3 khi chuyển mục từ Sidebar hoặc thông báo.
+        if (danhSachPhieuKiemTraPanel != null && !danhSachPhieuKiemTraPanel.coTheDoiMuc()) {
+            sidebarPanel.chonMenu("KT_PHIEU");
+            return;
+        }
         cardLayout.show(pnlNoiDung, maManHinh);
         sidebarPanel.chonMenu(maManHinh);
         topbarPanel.capNhatBreadcrumb(mapTenManHinh.getOrDefault(maManHinh, maManHinh));
+        topbarPanel.apDungKieuTongQuanKiemTra("KT_TONG_QUAN".equals(maManHinh) || "KT_PHIEU".equals(maManHinh));
+        if ("KT_TONG_QUAN".equals(maManHinh) && tongQuanKiemTraPanel != null) {
+            tongQuanKiemTraPanel.lamMoi();
+        } else if ("KT_PHIEU".equals(maManHinh) && danhSachPhieuKiemTraPanel != null) {
+            danhSachPhieuKiemTraPanel.moDanhSach();
+        }
     }
 
     public void lamMoiThongBaoVaTrangThaiSql() {
@@ -192,10 +211,16 @@ public class MainFrame extends JFrame {
             public void run() {
                 boolean daKetNoi = false;
                 int soChuaDoc = 0;
+                int soPhieuMoi = 0;
+                int soNghiemThuMoi = 0;
                 try {
                     daKetNoi = ConnectDB.getInstance().kiemTraKetNoi();
                     if (daKetNoi) {
                         soChuaDoc = thongBaoDAO.demChuaDoc(taiKhoan.getMaNhanVien());
+                        if (tongQuanKiemTraPanel != null) {
+                            soPhieuMoi = thongBaoDAO.demChuaDocTheoLoai(taiKhoan.getMaNhanVien(), "KIEM_TRA");
+                            soNghiemThuMoi = thongBaoDAO.demChuaDocTheoLoai(taiKhoan.getMaNhanVien(), "NGHIEM_THU");
+                        }
                     }
                 } catch (SQLException ex) {
                     daKetNoi = false;
@@ -205,6 +230,8 @@ public class MainFrame extends JFrame {
 
                 final boolean ketQuaSql = daKetNoi;
                 final int ketQuaDem = soChuaDoc;
+                final int ketQuaPhieuMoi = soPhieuMoi;
+                final int ketQuaNghiemThu = soNghiemThuMoi;
                 SwingUtilities.invokeLater(new Runnable() {
                     @Override
                     public void run() {
@@ -214,7 +241,11 @@ public class MainFrame extends JFrame {
                         statusBarPanel.capNhatTrangThaiSql(ketQuaSql, taiKhoan);
                         if (ketQuaSql) {
                             topbarPanel.capNhatSoThongBao(ketQuaDem);
-                            if (!maMenuGanChamDo.isEmpty()) {
+                            // Tổng trên Topbar, số thông báo theo nghiệp vụ trên Sidebar.
+                            if (tongQuanKiemTraPanel != null) {
+                                sidebarPanel.capNhatChamDo("KT_PHIEU", ketQuaPhieuMoi);
+                                sidebarPanel.capNhatChamDo("KT_NGHIEM_THU", ketQuaNghiemThu);
+                            } else if (!maMenuGanChamDo.isEmpty()) {
                                 sidebarPanel.capNhatChamDo(maMenuGanChamDo, ketQuaDem);
                             }
                         }
@@ -245,7 +276,11 @@ public class MainFrame extends JFrame {
 
             @Override
             public void actionPerformed(ActionEvent e) {
-                topbarPanel.focusTimNhanh();
+                if (danhSachPhieuKiemTraPanel != null && danhSachPhieuKiemTraPanel.isShowing()) {
+                    danhSachPhieuKiemTraPanel.focusTimKiem();
+                } else {
+                    topbarPanel.focusTimNhanh();
+                }
             }
         });
     }
@@ -545,6 +580,18 @@ public class MainFrame extends JFrame {
                          String goiY, boolean laTongQuan) {
         ds.add(new SidebarPanel.MucMenu(ma, tenMenu));
         mapTenManHinh.put(ma, tenMenu);
-        pnlNoiDung.add(new KhungChoManHinhPanel(maFigma, tieuDeTrang, moTa, nutChinh, phuTrach, goiY, laTongQuan), ma);
+        // Gắn panel nghiệp vụ cho 02.1, các mục khác dùng cách đăng ký hiện có.
+        if ("KT_TONG_QUAN".equals(ma)) {
+            tongQuanKiemTraPanel = new TongQuanKiemTraPanel(taiKhoan, this::chuyenManHinh,
+                    this::lamMoiThongBaoVaTrangThaiSql);
+            dangKyManHinh(ma, tongQuanKiemTraPanel);
+        } else if ("KT_PHIEU".equals(ma)) {
+            // Gắn danh sách 02.2 vào mục Phiếu kiểm tra.
+            danhSachPhieuKiemTraPanel = new DanhSachPhieuKiemTraPanel(taiKhoan, this::lamMoiThongBaoVaTrangThaiSql,
+                    () -> chuyenManHinh("KT_BAO_GIA"), ten -> topbarPanel.capNhatBreadcrumb(ten));
+            dangKyManHinh(ma, danhSachPhieuKiemTraPanel);
+        } else {
+            pnlNoiDung.add(new KhungChoManHinhPanel(maFigma, tieuDeTrang, moTa, nutChinh, phuTrach, goiY, laTongQuan), ma);
+        }
     }
 }

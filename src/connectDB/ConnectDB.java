@@ -30,12 +30,17 @@ public class ConnectDB {
 
     public synchronized Connection getConnection() throws SQLException {
         if (connection == null || connection.isClosed()) {
-            String url = docBienMoiTruong("GARAGE_DB_URL", URL_MAC_DINH);
-            String user = docBienMoiTruong("GARAGE_DB_USER", USER_MAC_DINH);
-            String pass = docBienMoiTruong("GARAGE_DB_PASSWORD", PASS_MAC_DINH);
-            connection = DriverManager.getConnection(url, user, pass);
+            connection = moKetNoiGiaoDich();
         }
         return connection;
+    }
+
+    // Mở kết nối riêng để giao dịch lưu phiếu không dùng chung với luồng thông báo.
+    public Connection moKetNoiGiaoDich() throws SQLException {
+        String url = docBienMoiTruong("GARAGE_DB_URL", URL_MAC_DINH);
+        String user = docBienMoiTruong("GARAGE_DB_USER", USER_MAC_DINH);
+        String pass = docBienMoiTruong("GARAGE_DB_PASSWORD", PASS_MAC_DINH);
+        return DriverManager.getConnection(url, user, pass);
     }
 
     public boolean kiemTraKetNoi() {

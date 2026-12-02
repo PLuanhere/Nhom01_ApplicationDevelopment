@@ -26,6 +26,19 @@ public class ThongBaoDAO {
         return 0;
     }
 
+    // Đếm riêng thông báo của một nghiệp vụ cho chấm đỏ trên Sidebar.
+    public int demChuaDocTheoLoai(String maNhanVien, String loai) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM dbo.ThongBao WHERE NguoiNhan = ? AND DaDoc = 0 AND Loai = ?";
+        Connection conn = ConnectDB.getInstance().getConnection();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maNhanVien);
+            ps.setString(2, loai);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
     public List<ThongBao> layDanhSachChuaDoc(String maNhanVien) throws SQLException {
         List<ThongBao> danhSach = new ArrayList<>();
         String sql = "SELECT TOP 10 MaThongBao, NguoiNhan, TieuDe, NoiDung, Loai, MaLienKet, DaDoc, ThoiDiemTao "

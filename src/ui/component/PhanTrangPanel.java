@@ -21,6 +21,8 @@ public class PhanTrangPanel extends JPanel {
         void khiChuyenTrang(int trangMoi);
     }
 
+    private final boolean gon;
+    private final JPanel pnlDieuKhien;
     private final JLabel lblThongTin;
     private final JButton btnTruoc;
     private final NhanBoGocLabel lblTrang;
@@ -32,6 +34,11 @@ public class PhanTrangPanel extends JPanel {
     private transient SuKienChuyenTrang suKien;
 
     public PhanTrangPanel() {
+        this(false);
+    }
+
+    public PhanTrangPanel(boolean gon) {
+        this.gon = gon;
         setLayout(new BorderLayout(8, 0));
         setOpaque(false);
         setBorder(BorderFactory.createCompoundBorder(
@@ -39,12 +46,16 @@ public class PhanTrangPanel extends JPanel {
                 BorderFactory.createEmptyBorder(10, 14, 10, 14)
         ));
 
+        if (gon) {
+            setBorder(BorderFactory.createEmptyBorder());
+        }
+
         lblThongTin = new JLabel("Hiển thị 0 trên tổng 0 hồ sơ · Giới hạn: 10 dòng / trang (Truy vấn phân trang SQL)");
         lblThongTin.setFont(ThemeFlatLaf.FONT_CHU_NHO);
         lblThongTin.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
         add(lblThongTin, BorderLayout.WEST);
 
-        JPanel pnlDieuKhien = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        pnlDieuKhien = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         pnlDieuKhien.setOpaque(false);
 
         btnTruoc = ThemeFlatLaf.taoNutPhu("‹ Trước");
@@ -78,6 +89,7 @@ public class PhanTrangPanel extends JPanel {
         this.suKien = suKien;
     }
 
+    // Đồng bộ số trang và dải bản ghi đang hiển thị.
     public void capNhatDuLieu(int trangHienTai, int tongBanGhi) {
         this.tongBanGhi = Math.max(0, tongBanGhi);
         this.tongSoTrang = Math.max(1, (int) Math.ceil((double) this.tongBanGhi / SO_DONG_MOI_TRANG));
@@ -88,6 +100,11 @@ public class PhanTrangPanel extends JPanel {
 
         lblThongTin.setText("Hiển thị " + batDau + "–" + ketThuc + " trên tổng " + this.tongBanGhi
                 + " hồ sơ · Giới hạn: " + SO_DONG_MOI_TRANG + " dòng / trang (Truy vấn phân trang SQL)");
+        if (gon) {
+            lblThongTin.setText("Hiển thị " + batDau + "–" + ketThuc + " / " + this.tongBanGhi
+                    + " phiếu · Giới hạn: " + SO_DONG_MOI_TRANG + " dòng / trang · Trang "
+                    + this.trangHienTai + " / " + this.tongSoTrang);
+        }
         lblTrang.setText("Trang " + this.trangHienTai + " / " + this.tongSoTrang);
         capNhatTrangThaiNut();
     }
@@ -108,6 +125,7 @@ public class PhanTrangPanel extends JPanel {
     }
 
     private void capNhatTrangThaiNut() {
+        pnlDieuKhien.setVisible(!gon || tongSoTrang > 1);
         btnTruoc.setEnabled(trangHienTai > 1);
         btnSau.setEnabled(trangHienTai < tongSoTrang);
     }
