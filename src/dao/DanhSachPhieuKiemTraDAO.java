@@ -82,38 +82,39 @@ public class DanhSachPhieuKiemTraDAO {
 
     // Lấy tối đa 10 phiếu từ SQL Server, ưu tiên phiếu trễ rồi đến phiếu mới.
     public TrangPhieu layTrang(String maNhanVien, String tuKhoa, BoLoc boLoc, int trang) throws SQLException {
-        Connection ketNoi = ConnectDB.getInstance().getConnection();
-        int[] soLuong = new int[BoLoc.values().length];
-        String sqlDem = SQL_NGUON + "SELECT SUM(ChoKiemTra), SUM(TreHan), "
-                + "SUM(ChuaKiemTraDu), SUM(DaKiemTra) FROM PhanLoai";
-        try (PreparedStatement lenh = ketNoi.prepareStatement(sqlDem)) {
-            ganThamSoTimKiem(lenh, maNhanVien, tuKhoa);
-            try (ResultSet kq = lenh.executeQuery()) {
-                if (kq.next()) {
-                    for (int i = 0; i < soLuong.length; i++) {
-                        soLuong[i] = kq.getInt(i + 1);
+        try (Connection ketNoi = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            int[] soLuong = new int[BoLoc.values().length];
+            String sqlDem = SQL_NGUON + "SELECT SUM(ChoKiemTra), SUM(TreHan), "
+                    + "SUM(ChuaKiemTraDu), SUM(DaKiemTra) FROM PhanLoai";
+            try (PreparedStatement lenh = ketNoi.prepareStatement(sqlDem)) {
+                ganThamSoTimKiem(lenh, maNhanVien, tuKhoa);
+                try (ResultSet kq = lenh.executeQuery()) {
+                    if (kq.next()) {
+                        for (int i = 0; i < soLuong.length; i++) {
+                            soLuong[i] = kq.getInt(i + 1);
+                        }
                     }
                 }
             }
-        }
 
-        int tongTrang = Math.max(1, (soLuong[boLoc.ordinal()] + SO_DONG_MOI_TRANG - 1) / SO_DONG_MOI_TRANG);
-        int trangHienTai = Math.max(1, Math.min(trang, tongTrang));
-        String sqlTrang = SQL_NGUON + "SELECT * FROM PhanLoai WHERE " + boLoc.cot + " = 1 "
-                + "ORDER BY TreHan DESC, PhieuMoi DESC, ThoiGianNhan ASC, MaPhieu "
-                + "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
-        List<PhieuTiepNhan> danhSach = new ArrayList<>();
-        try (PreparedStatement lenh = ketNoi.prepareStatement(sqlTrang)) {
-            ganThamSoTimKiem(lenh, maNhanVien, tuKhoa);
-            lenh.setInt(6, (trangHienTai - 1) * SO_DONG_MOI_TRANG);
-            lenh.setInt(7, SO_DONG_MOI_TRANG);
-            try (ResultSet kq = lenh.executeQuery()) {
-                while (kq.next()) {
-                    danhSach.add(docPhieu(kq));
+            int tongTrang = Math.max(1, (soLuong[boLoc.ordinal()] + SO_DONG_MOI_TRANG - 1) / SO_DONG_MOI_TRANG);
+            int trangHienTai = Math.max(1, Math.min(trang, tongTrang));
+            String sqlTrang = SQL_NGUON + "SELECT * FROM PhanLoai WHERE " + boLoc.cot + " = 1 "
+                    + "ORDER BY TreHan DESC, PhieuMoi DESC, ThoiGianNhan ASC, MaPhieu "
+                    + "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+            List<PhieuTiepNhan> danhSach = new ArrayList<>();
+            try (PreparedStatement lenh = ketNoi.prepareStatement(sqlTrang)) {
+                ganThamSoTimKiem(lenh, maNhanVien, tuKhoa);
+                lenh.setInt(6, (trangHienTai - 1) * SO_DONG_MOI_TRANG);
+                lenh.setInt(7, SO_DONG_MOI_TRANG);
+                try (ResultSet kq = lenh.executeQuery()) {
+                    while (kq.next()) {
+                        danhSach.add(docPhieu(kq));
+                    }
                 }
             }
+            return new TrangPhieu(soLuong, trangHienTai, danhSach);
         }
-        return new TrangPhieu(soLuong, trangHienTai, danhSach);
     }
 
     // Dùng tham số JDBC để tìm mã phiếu, biển số hoặc số điện thoại.
@@ -146,7 +147,8 @@ public class DanhSachPhieuKiemTraDAO {
                 UPDATE dbo.ThongBao SET DaDoc = 1
                 WHERE NguoiNhan = ? AND MaLienKet = ? AND Loai = 'KIEM_TRA' AND DaDoc = 0
                 """;
-        try (PreparedStatement lenh = ConnectDB.getInstance().getConnection().prepareStatement(sql)) {
+        try (Connection ketNoi = ConnectDB.getInstance().moKetNoiGiaoDich();
+             PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
             lenh.setString(1, maNhanVien);
             lenh.setString(2, maPhieu);
             lenh.executeUpdate();

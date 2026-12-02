@@ -12,12 +12,11 @@ public class TongQuanKiemTra {
     private final int soDaKiemTra;
     private final int soDaDuyetGia;
     private final int soDaNghiemThu;
-    private final String caLam;
     private final int soChuaDoc;
     private final List<ThongBao> danhSachThongBao;
 
     public TongQuanKiemTra(int soChoKiemTra, int soTreHan, int soChoChotGia, int soChoNghiemThu,
-                           int soDaKiemTra, int soDaDuyetGia, int soDaNghiemThu, String caLam,
+                           int soDaKiemTra, int soDaDuyetGia, int soDaNghiemThu,
                            int soChuaDoc, List<ThongBao> danhSachThongBao) {
         this.soChoKiemTra = soChoKiemTra;
         this.soTreHan = soTreHan;
@@ -26,7 +25,6 @@ public class TongQuanKiemTra {
         this.soDaKiemTra = soDaKiemTra;
         this.soDaDuyetGia = soDaDuyetGia;
         this.soDaNghiemThu = soDaNghiemThu;
-        this.caLam = caLam;
         this.soChuaDoc = soChuaDoc;
         this.danhSachThongBao = danhSachThongBao;
     }
@@ -51,9 +49,6 @@ public class TongQuanKiemTra {
     }
     public int getSoDaNghiemThu() {
         return soDaNghiemThu;
-    }
-    public String getCaLam() {
-        return caLam;
     }
     public int getSoChuaDoc() {
         return soChuaDoc;

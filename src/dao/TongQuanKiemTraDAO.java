@@ -7,7 +7,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-// Đọc hồ sơ được giao, kết quả trong ngày và ca làm của nhân viên kiểm tra.
+// Đọc hồ sơ được giao, kết quả trong ngày của nhân viên kiểm tra.
 public class TongQuanKiemTraDAO {
 
     private final ThongBaoDAO thongBaoDAO = new ThongBaoDAO();
@@ -35,17 +35,12 @@ public class TongQuanKiemTraDAO {
                 (SELECT COUNT(DISTINCT MaPhieuTiepNhan) FROM dbo.PhieuSuaChua AS sc JOIN HoSo AS hs
                     ON hs.MaPhieu = sc.MaPhieuTiepNhan
                     WHERE sc.TrangThai IN ('DA_NGHIEM_THU', 'DA_THANH_TOAN', 'DA_BAN_GIAO')
-                    AND ThoiDiemHoanTat >= HomNay AND ThoiDiemHoanTat <= HienTai) AS DaNghiemThu,
-                (SELECT TOP 1 LEFT(CONVERT(char(8), GioBatDau, 108), 5) + N' – ' + LEFT(CONVERT(char(8), GioKetThuc, 108), 5)
-                    FROM dbo.CaLam WHERE MaNhanVien = ? AND NgayLam = HomNay AND TrangThai <> 'NGHI_PHEP'
-                    ORDER BY CASE WHEN CAST(HienTai AS time) >= GioBatDau
-                        AND CAST(HienTai AS time) < GioKetThuc THEN 0 ELSE 1 END, GioBatDau, MaCaLam) AS CaLam
+                    AND ThoiDiemHoanTat >= HomNay AND ThoiDiemHoanTat <= HienTai) AS DaNghiemThu
             FROM MocGio
             """;
 
-    // Đóng tài nguyên truy vấn sau khi đọc xong, giữ kết nối chung cho ứng dụng.
+    // Đọc số liệu trên kết nối ngắn hạn và đóng kết nối sau khi truy vấn.
     public TongQuanKiemTra layTongQuan(String maNhanVien) throws SQLException {
-        Connection ketNoi = ConnectDB.getInstance().getConnection();
         int soChoKiemTra;
         int soTreHan;
         int soChoChotGia;
@@ -53,11 +48,10 @@ public class TongQuanKiemTraDAO {
         int soDaKiemTra;
         int soDaDuyetGia;
         int soDaNghiemThu;
-        String caLam;
-        try (PreparedStatement lenh = ketNoi.prepareStatement(SQL_TONG_QUAN)) {
+        try (Connection ketNoi = ConnectDB.getInstance().moKetNoiDocNganHan();
+                PreparedStatement lenh = ketNoi.prepareStatement(SQL_TONG_QUAN)) {
             lenh.setString(1, maNhanVien);
             lenh.setString(2, maNhanVien);
-            lenh.setString(3, maNhanVien);
             try (ResultSet ketQua = lenh.executeQuery()) {
                 if (!ketQua.next()) {
                     throw new SQLException("Không đọc được dữ liệu tổng quan kiểm tra.");
@@ -69,11 +63,10 @@ public class TongQuanKiemTraDAO {
                 soDaKiemTra = ketQua.getInt("DaKiemTra");
                 soDaDuyetGia = ketQua.getInt("DaDuyetGia");
                 soDaNghiemThu = ketQua.getInt("DaNghiemThu");
-                caLam = ketQua.getString("CaLam");
             }
         }
         return new TongQuanKiemTra(soChoKiemTra, soTreHan, soChoChotGia, soChoNghiemThu,
-                soDaKiemTra, soDaDuyetGia, soDaNghiemThu, caLam, thongBaoDAO.demChuaDoc(maNhanVien),
-                thongBaoDAO.layDanhSachChuaDoc(maNhanVien));
+                soDaKiemTra, soDaDuyetGia, soDaNghiemThu, thongBaoDAO.demChuaDoc(maNhanVien),
+                thongBaoDAO.layDanhSachGanDay(maNhanVien).stream().filter(thongBao -> !thongBao.isDaDoc()).toList());
     }
 }

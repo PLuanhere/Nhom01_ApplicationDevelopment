@@ -6,7 +6,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import javax.swing.BorderFactory;
@@ -15,9 +14,10 @@ import javax.swing.BoxLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JSeparator;
 
 /**
- * Popover Tai khoan bo goc muot chuan Figma Trang 6 (06.8).
+ * Popover Tai khoan chuan Figma Trang 6 (06.8 - phien ban ung dung that, khong co demo switch & khong chia ca).
  */
 public class TaiKhoanPopover extends JPopupMenu {
 
@@ -25,7 +25,6 @@ public class TaiKhoanPopover extends JPopupMenu {
 
     public interface SuKienTaiKhoan {
         void khiMoHoSoDoiMatKhau();
-        void khiChuyenVaiTroDemo(String tenDangNhapDemo);
         void khiDangXuat();
     }
 
@@ -34,9 +33,10 @@ public class TaiKhoanPopover extends JPopupMenu {
         setBackground(Color.WHITE);
 
         JPanel pnlKhung = new JPanel(new BorderLayout());
-        pnlKhung.setPreferredSize(new Dimension(270, 296));
+        pnlKhung.setPreferredSize(new Dimension(255, 162));
         pnlKhung.setBackground(Color.WHITE);
 
+        // Header thong tin dang nhap (#F2F5F4)
         JPanel pnlDau = new JPanel();
         pnlDau.setLayout(new BoxLayout(pnlDau, BoxLayout.Y_AXIS));
         pnlDau.setBackground(ThemeFlatLaf.MAU_NEN_APP);
@@ -50,16 +50,25 @@ public class TaiKhoanPopover extends JPopupMenu {
         lblSub.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
 
         String ten = taiKhoan == null ? "Garage Ô tô Đức Dũng"
-                : taiKhoan.getHoTen() + " · " + taiKhoan.getTenVaiTroHienThi();
+                : taiKhoan.getHoTen() + " (" + taiKhoan.getMaNhanVien() + ")";
         JLabel lblTen = new JLabel(ten);
-        lblTen.setFont(ThemeFlatLaf.FONT_CHU_NHO);
+        lblTen.setFont(ThemeFlatLaf.FONT_CHU_DAM);
         lblTen.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
 
+        String vaiTro = taiKhoan == null ? "Toàn thời gian"
+                : taiKhoan.getTenVaiTroHienThi() + " · Garage Ô tô Đức Dũng";
+        JLabel lblVaiTro = new JLabel(vaiTro);
+        lblVaiTro.setFont(ThemeFlatLaf.FONT_CHU_NHO);
+        lblVaiTro.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
+
         pnlDau.add(lblSub);
-        pnlDau.add(Box.createVerticalStrut(2));
+        pnlDau.add(Box.createVerticalStrut(3));
         pnlDau.add(lblTen);
+        pnlDau.add(Box.createVerticalStrut(1));
+        pnlDau.add(lblVaiTro);
         pnlKhung.add(pnlDau, BorderLayout.NORTH);
 
+        // Noi dung hanh dong that
         JPanel pnlBody = new JPanel();
         pnlBody.setLayout(new BoxLayout(pnlBody, BoxLayout.Y_AXIS));
         pnlBody.setBackground(Color.WHITE);
@@ -74,22 +83,13 @@ public class TaiKhoanPopover extends JPopupMenu {
                 }
             }
         }));
+        pnlBody.add(Box.createVerticalStrut(6));
 
-        JLabel lblDemo = new JLabel("— Chuyển nhanh vai trò (Demo) —");
-        lblDemo.setFont(new Font(ThemeFlatLaf.TEN_FONT, Font.BOLD, 10));
-        lblDemo.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
-        lblDemo.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
-        lblDemo.setAlignmentX(Component.LEFT_ALIGNMENT);
-        pnlBody.add(lblDemo);
-
-        pnlBody.add(taoNutChuyenVaiTro("Vào vai trò: Lễ tân (letan1)", "letan1", suKien));
-        pnlBody.add(Box.createVerticalStrut(4));
-        pnlBody.add(taoNutChuyenVaiTro("Vào vai trò: NV Kiểm tra (kiemtra1)", "kiemtra1", suKien));
-        pnlBody.add(Box.createVerticalStrut(4));
-        pnlBody.add(taoNutChuyenVaiTro("Vào vai trò: NV Sửa chữa (suachua1)", "suachua1", suKien));
-        pnlBody.add(Box.createVerticalStrut(4));
-        pnlBody.add(taoNutChuyenVaiTro("Vào vai trò: Quản lý (quanly)", "quanly", suKien));
-        pnlBody.add(Box.createVerticalStrut(8));
+        JSeparator sep = new JSeparator();
+        sep.setForeground(ThemeFlatLaf.MAU_VIEN);
+        sep.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        pnlBody.add(sep);
+        pnlBody.add(Box.createVerticalStrut(6));
 
         pnlBody.add(taoNutItem("Đăng xuất tài khoản", ThemeFlatLaf.MAU_DO_NEN, ThemeFlatLaf.MAU_DO_CHU, true,
                 new Runnable() {
@@ -106,23 +106,11 @@ public class TaiKhoanPopover extends JPopupMenu {
         add(pnlKhung);
     }
 
-    private TheBoGocPanel taoNutChuyenVaiTro(String nhan, final String userDemo, final SuKienTaiKhoan suKien) {
-        return taoNutItem(nhan, ThemeFlatLaf.MAU_NEN_APP, ThemeFlatLaf.MAU_CHU_CHINH, false, new Runnable() {
-            @Override
-            public void run() {
-                setVisible(false);
-                if (suKien != null) {
-                    suKien.khiChuyenVaiTroDemo(userDemo);
-                }
-            }
-        });
-    }
-
     private TheBoGocPanel taoNutItem(String nhan, final Color nenGoc, Color mauChu, boolean dam,
                                      final Runnable hanhDong) {
         final TheBoGocPanel item = new TheBoGocPanel(new BorderLayout(), 5, nenGoc, null);
-        item.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
-        item.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+        item.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        item.setBorder(BorderFactory.createEmptyBorder(7, 10, 7, 10));
         item.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         item.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -141,7 +129,7 @@ public class TaiKhoanPopover extends JPopupMenu {
             public void mouseEntered(MouseEvent e) {
                 item.setMauNenBoGoc(nenGoc.equals(ThemeFlatLaf.MAU_DO_NEN)
                         ? new Color(254, 202, 202)
-                        : ThemeFlatLaf.MAU_CHINH_NHE);
+                        : ThemeFlatLaf.MAU_NEN_APP);
             }
 
             @Override

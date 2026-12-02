@@ -27,8 +27,8 @@ public class KiemTraXeDAO {
                 WHERE p.MaPhieu = ? AND p.MaNhanVienKiemTra = ?
                 ORDER BY c.LaYeuCauKhach DESC, c.MaChiTietKT
                 """;
-        Connection ketNoi = ConnectDB.getInstance().getConnection();
-        try (PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
+        try (Connection ketNoi = ConnectDB.getInstance().moKetNoiDocNganHan();
+             PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
             lenh.setString(1, phieu.getMaPhieu());
             lenh.setString(2, maNhanVien);
             try (ResultSet kq = lenh.executeQuery()) {
@@ -180,9 +180,8 @@ public class KiemTraXeDAO {
             }
         }
         if (ma != null) {
-            thucThi(ketNoi, "INSERT INTO dbo.ThongBao (MaThongBao, NguoiNhan, TieuDe, NoiDung, Loai, MaLienKet) "
-                    + "VALUES (?, ?, ?, ?, 'KIEM_TRA', ?)", sinhMa("TB"), maNhanVien,
-                    "Phiếu kiểm tra mới " + ma, "Phiếu từ hàng chờ đã được phân công cho bạn.", ma);
+            new ThongBaoDAO().taoThongBao(ketNoi, sinhMa("TB"), maNhanVien,
+                    "Phiếu kiểm tra mới " + ma, "Phiếu từ hàng chờ đã được phân công cho bạn.", "KIEM_TRA", ma);
         }
     }
 

@@ -5,10 +5,15 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 
 /**
- * Quan ly 1 ket noi JDBC duy nhat (Singleton) den SQL Server QuanLiGarage.
- * Quy tac: Cac lop DAO chi dong PreparedStatement va ResultSet, KHONG dong Connection nay.
+ * Quan ly ket noi JDBC den SQL Server QuanLiGarage theo hop dong chung:
+ * 1. getConnection(): 1 Connection chinh (Singleton) cho nghiep vu & Transaction
+ *    (boc synchronized(ConnectDB.KHOA_GIAO_DICH) khi chay Transaction, KHONG dong Connection nay trong DAO).
+ * 2. moKetNoiDocNganHan(): mo 1 Connection doc rieng ngan han cho Timer cham do / kiem tra SQL nen
+ *    (bat buoc dong ngay bang try-with-resources) de tuyet doi khong xung dot voi Transaction chinh.
  */
 public class ConnectDB {
+
+    public static final Object KHOA_GIAO_DICH = new Object();
 
     private static final String URL_MAC_DINH =
             "jdbc:sqlserver://localhost:1433;databaseName=QuanLiGarage;encrypt=true;trustServerCertificate=true;";
@@ -30,22 +35,26 @@ public class ConnectDB {
 
     public synchronized Connection getConnection() throws SQLException {
         if (connection == null || connection.isClosed()) {
-            connection = moKetNoiGiaoDich();
+            connection = taoKetNoiMoi();
         }
         return connection;
     }
 
-    // Mở kết nối riêng để giao dịch lưu phiếu không dùng chung với luồng thông báo.
+    /**
+     * Mo ket noi doc ngan han doc lap danh cho luong nen (Timer thong bao, kiem tra ket noi SQL).
+     * Nguoi goi bat buoc dong ket noi ngay trong khoi try-with-resources.
+     */
+    public Connection moKetNoiDocNganHan() throws SQLException {
+        return taoKetNoiMoi();
+    }
+
+    // Mở kết nối riêng để giao dịch kiểm tra xe không dùng chung với giao diện.
     public Connection moKetNoiGiaoDich() throws SQLException {
-        String url = docBienMoiTruong("GARAGE_DB_URL", URL_MAC_DINH);
-        String user = docBienMoiTruong("GARAGE_DB_USER", USER_MAC_DINH);
-        String pass = docBienMoiTruong("GARAGE_DB_PASSWORD", PASS_MAC_DINH);
-        return DriverManager.getConnection(url, user, pass);
+        return taoKetNoiMoi();
     }
 
     public boolean kiemTraKetNoi() {
-        try {
-            Connection conn = getConnection();
+        try (Connection conn = moKetNoiDocNganHan()) {
             return conn != null && !conn.isClosed() && conn.isValid(2);
         } catch (SQLException ex) {
             return false;
@@ -64,6 +73,13 @@ public class ConnectDB {
                 connection = null;
             }
         }
+    }
+
+    private Connection taoKetNoiMoi() throws SQLException {
+        String url = docBienMoiTruong("GARAGE_DB_URL", URL_MAC_DINH);
+        String user = docBienMoiTruong("GARAGE_DB_USER", USER_MAC_DINH);
+        String pass = docBienMoiTruong("GARAGE_DB_PASSWORD", PASS_MAC_DINH);
+        return DriverManager.getConnection(url, user, pass);
     }
 
     private String docBienMoiTruong(String tenBien, String giaTriMacDinh) {
