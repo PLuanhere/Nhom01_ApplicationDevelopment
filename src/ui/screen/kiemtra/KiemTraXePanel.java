@@ -15,13 +15,20 @@ import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.awt.AWTEvent;
 import java.awt.BasicStroke;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import javax.swing.Scrollable;
+import java.awt.event.AWTEventListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.MouseEvent;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -46,6 +53,7 @@ import javax.swing.SwingUtilities;
 import utils.BieuTuongUtil;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.JTextComponent;
 import ui.component.NhanBoGocLabel;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
@@ -76,10 +84,12 @@ public class KiemTraXePanel extends JPanel {
     private BaoCaoKiemTra baoCao;
     private boolean daSua;
     private boolean dangXuLy;
+    private final AWTEventListener ngheBamNgoaiO = this::boFocusKhiBamNgoaiO;
 
     public KiemTraXePanel(TaiKhoan taiKhoan, PhieuTiepNhan phieu, Runnable quayLai, Runnable sangBaoGia,
             Runnable capNhatThongBao) {
         super(new BorderLayout());
+        setFocusable(true);
         this.taiKhoan = taiKhoan;
         this.phieu = phieu;
         this.quayLai = quayLai;
@@ -112,6 +122,38 @@ public class KiemTraXePanel extends JPanel {
         locChuaKiemTra.addActionListener(e -> locDanhSach());
         hienTrangThaiTai("Đang tải kết quả kiểm tra…");
         taiBaoCao();
+    }
+
+    // Theo dõi chuột trong thời gian màn kiểm tra được gắn vào cửa sổ.
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        Toolkit.getDefaultToolkit().addAWTEventListener(ngheBamNgoaiO, AWTEvent.MOUSE_EVENT_MASK);
+    }
+
+    @Override
+    public void removeNotify() {
+        Toolkit.getDefaultToolkit().removeAWTEventListener(ngheBamNgoaiO);
+        super.removeNotify();
+    }
+
+    // Chuyển focus sang vùng màn hình khi bấm ngoài ô đang nhập.
+    private void boFocusKhiBamNgoaiO(AWTEvent suKien) {
+        if (!(suKien instanceof MouseEvent chuot) || chuot.getID() != MouseEvent.MOUSE_PRESSED || !isShowing()) {
+            return;
+        }
+        Component dich = chuot.getComponent();
+        Component dangNhap = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        if (!(dangNhap instanceof JTextComponent) || !SwingUtilities.isDescendingFrom(dangNhap, this)
+                || !SwingUtilities.isDescendingFrom(dich, this) || dich instanceof JTextComponent) {
+            return;
+        }
+        JScrollPane cuonO = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, dangNhap);
+        if (cuonO != null && cuonO.getViewport().getView() == dangNhap
+                && SwingUtilities.isDescendingFrom(dich, cuonO)) {
+            return;
+        }
+        requestFocusInWindow();
     }
 
     // Cho màn cha xác nhận trước khi đổi trang khi còn dữ liệu chưa lưu.
@@ -606,7 +648,32 @@ public class KiemTraXePanel extends JPanel {
             ten = ThemeFlatLaf.taoOThongTin("Nhập tên hạng mục", 12);
             ten.setText(muc.getTen());
             ten.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
-            ketQua = taoVanBan(muc.getGhiChu(), true);
+            ketQua = new JTextArea(muc.getGhiChu()) {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                protected void paintComponent(Graphics g) {
+                    super.paintComponent(g);
+                    if (isEditable() && getDocument().getLength() == 0 && !hasFocus()) {
+                        Graphics chu = g.create();
+                        try {
+                            chu.setFont(getFont());
+                            chu.setColor(ThemeFlatLaf.MAU_CHU_PHU);
+                            String goiY = layTrangThai() == TrangThai.CHUA_KIEM_TRA
+                                    ? "Nhập lý do chưa kiểm tra…" : "Nhập kết quả kiểm tra…";
+                            chu.drawString(goiY, getInsets().left, getInsets().top + chu.getFontMetrics().getAscent());
+                        } finally {
+                            chu.dispose();
+                        }
+                    }
+                }
+            };
+            ketQua.setFont(ThemeFlatLaf.FONT_CHU_NHO);
+            ketQua.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
+            ketQua.setOpaque(false);
+            ketQua.setLineWrap(true);
+            ketQua.setWrapStyleWord(true);
+            ketQua.setBorder(BorderFactory.createEmptyBorder(4, 7, 4, 7));
             trangThai = muc.getTrangThai();
             nutTrangThai.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
             nutTrangThai.setHorizontalTextPosition(JLabel.LEFT);
@@ -625,10 +692,30 @@ public class KiemTraXePanel extends JPanel {
             viTri.setOpaque(false);
             viTri.add(nutTrangThai);
             themCot(panel, viTri, 1);
-            themCot(panel, bocVanBan(ketQua, 2), 2);
+            themCot(panel, taoKhungKetQua(), 2);
             panel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeFlatLaf.MAU_VIEN));
             theoDoiVanBan(ten);
             theoDoiVanBan(ketQua);
+        }
+
+        // Viền và nền riêng giúp nhận ra ô có thể nhập ngay cả khi đang trống.
+        private JPanel taoKhungKetQua() {
+            TheBoGocPanel khung = taoThe(new BorderLayout(), 1);
+            khung.add(bocVanBan(ketQua, 2));
+            ketQua.addFocusListener(new FocusAdapter() {
+                @Override
+                public void focusGained(FocusEvent e) {
+                    khung.setMauVienBoGoc(ThemeFlatLaf.MAU_CHINH);
+                    ketQua.repaint();
+                }
+
+                @Override
+                public void focusLost(FocusEvent e) {
+                    khung.setMauVienBoGoc(ThemeFlatLaf.MAU_VIEN);
+                    ketQua.repaint();
+                }
+            });
+            return khung;
         }
 
         // Hộp chọn dùng cùng màu cho toàn bộ ô, với độ rộng theo nhãn.
@@ -683,8 +770,7 @@ public class KiemTraXePanel extends JPanel {
             String nen = chuaKiemTra ? "#D97706" : "#E2F3EB";
             nutTrangThai.putClientProperty(FlatClientProperties.STYLE, "arc: 8; focusWidth: 0; borderWidth: 0;"
                     + " margin: 3,8,3,8; hoverBackground: " + nen + "; pressedBackground: " + nen);
-            ketQua.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
-                    chuaKiemTra ? "Nhập lý do chưa kiểm tra…" : "Nhập kết quả kiểm tra…");
+            ketQua.repaint();
             ketQua.setToolTipText(chuaKiemTra ? "Lý do chưa kiểm tra" : "Kết quả kiểm tra");
         }
 
