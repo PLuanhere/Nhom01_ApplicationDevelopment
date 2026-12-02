@@ -29,7 +29,7 @@ public class SessionNguoiDung {
     }
 
     public static String getMaNhanVien() {
-        return taiKhoanHienTai == null ? "" : taiKhoanHienTai.getMaNhanVien();
+        return taiKhoanHienTai == null ? "" : taiKhoanHienTai.getNhanVien().getMaNhanVien();
     }
 
     public static String getVaiTro() {

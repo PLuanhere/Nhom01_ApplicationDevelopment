@@ -2,6 +2,7 @@ package dao;
 
 import connectDB.ConnectDB;
 import entity.ThongBao;
+import entity.NhanVien;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -71,7 +72,7 @@ public class ThongBaoDAO {
                     Timestamp ts = rs.getTimestamp("ThoiDiemTao");
                     ThongBao tb = new ThongBao(
                             rs.getString("MaThongBao"),
-                            rs.getString("NguoiNhan"),
+                            new NhanVien(rs.getString("NguoiNhan"), rs.getString("NguoiNhan")),
                             rs.getString("TieuDe"),
                             rs.getString("NoiDung"),
                             rs.getString("Loai"),

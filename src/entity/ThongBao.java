@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 public class ThongBao {
 
     private String maThongBao;
-    private String nguoiNhan;
+    private NhanVien nguoiNhan;
     private String tieuDe;
     private String noiDung;
     private String loai;
@@ -16,7 +16,7 @@ public class ThongBao {
     public ThongBao() {
     }
 
-    public ThongBao(String maThongBao, String nguoiNhan, String tieuDe, String noiDung,
+    public ThongBao(String maThongBao, NhanVien nguoiNhan, String tieuDe, String noiDung,
                     String loai, String maLienKet, boolean daDoc, LocalDateTime thoiDiemTao) {
         this.maThongBao = maThongBao;
         this.nguoiNhan = nguoiNhan;
@@ -36,11 +36,11 @@ public class ThongBao {
         this.maThongBao = maThongBao;
     }
 
-    public String getNguoiNhan() {
+    public NhanVien getNguoiNhan() {
         return nguoiNhan;
     }
 
-    public void setNguoiNhan(String nguoiNhan) {
+    public void setNguoiNhan(NhanVien nguoiNhan) {
         this.nguoiNhan = nguoiNhan;
     }
 

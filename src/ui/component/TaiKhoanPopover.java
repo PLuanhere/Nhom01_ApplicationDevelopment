@@ -50,7 +50,7 @@ public class TaiKhoanPopover extends JPopupMenu {
         lblSub.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
 
         String ten = taiKhoan == null ? "Garage Ô tô Đức Dũng"
-                : taiKhoan.getHoTen() + " (" + taiKhoan.getMaNhanVien() + ")";
+                : taiKhoan.getHoTen() + " (" + taiKhoan.getNhanVien().getMaNhanVien() + ")";
         JLabel lblTen = new JLabel(ten);
         lblTen.setFont(ThemeFlatLaf.FONT_CHU_DAM);
         lblTen.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);

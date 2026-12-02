@@ -38,6 +38,7 @@ replay_pid*
 # 4. Internal Docs, AI Agent Config & Archives (Do Not Push)
 # ==========================================
 /.agents/
+/docs/
 /PHAN_CONG_CONG_VIEC.md
 *.docx
 *.doc

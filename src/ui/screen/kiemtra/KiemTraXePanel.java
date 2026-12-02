@@ -176,7 +176,7 @@ public class KiemTraXePanel extends JPanel {
     private void taiBaoCao() {
         Thread luongTai = new Thread(() -> {
             try {
-                BaoCaoKiemTra ketQua = dao.taiBaoCao(phieu, taiKhoan.getMaNhanVien());
+                BaoCaoKiemTra ketQua = dao.taiBaoCao(phieu, taiKhoan.getNhanVien().getMaNhanVien());
                 SwingUtilities.invokeLater(() -> dungManHinh(ketQua));
             } catch (SQLException ex) {
                 SwingUtilities.invokeLater(() -> hienTrangThaiTai("Không tải được phiếu: " + ex.getMessage()));
@@ -364,7 +364,7 @@ public class KiemTraXePanel extends JPanel {
 
     // Thêm một mục tổng quát ngay dưới các mục hiện có.
     private void themHangMuc() {
-        DongHangMuc dong = new DongHangMuc(new ChiTietKiemTra(null, "Tổng quát", "", false,
+        DongHangMuc dong = new DongHangMuc(new ChiTietKiemTra(null, baoCao, "Tổng quát", "", false,
                 TrangThai.CHUA_KIEM_TRA, ""));
         cacDong.add(dong);
         daSua = true;
@@ -425,7 +425,8 @@ public class KiemTraXePanel extends JPanel {
         for (DongHangMuc dong : cacDong) {
             ketQua.add(dong.docDuLieu());
         }
-        BaoCaoKiemTra banLuu = new BaoCaoKiemTra(phieu, baoCao.getSoKm(), baoCao.getHienTrang(), false, ketQua);
+        BaoCaoKiemTra banLuu = new BaoCaoKiemTra(baoCao.getMaBaoCao(), phieu,
+                baoCao.getNguoiKiemTra(), baoCao.getSoKm(), baoCao.getHienTrang(), false, ketQua);
         if (hoanTat && !banLuu.duKetQuaDeHoanTat()) {
             JOptionPane.showMessageDialog(this, "Nhập kết quả cho tất cả mục khách yêu cầu và mục tổng quát trước khi hoàn tất.");
             return;
@@ -434,7 +435,7 @@ public class KiemTraXePanel extends JPanel {
         capNhatDieuKhien();
         new Thread(() -> {
             try {
-                dao.luuBaoCao(banLuu, taiKhoan.getMaNhanVien(), hoanTat);
+                dao.luuBaoCao(banLuu, taiKhoan.getNhanVien().getMaNhanVien(), hoanTat);
                 SwingUtilities.invokeLater(() -> sauKhiLuu(hoanTat));
             } catch (SQLException ex) {
                 SwingUtilities.invokeLater(() -> {
@@ -780,7 +781,7 @@ public class KiemTraXePanel extends JPanel {
 
         // Tạo đối tượng hạng mục từ dữ liệu nhập trên dòng.
         private ChiTietKiemTra docDuLieu() {
-            return new ChiTietKiemTra(muc.getMa(), muc.getKhuVuc(), ten.getText().trim(), muc.isYeuCauKhach(),
+            return new ChiTietKiemTra(muc.getMa(), baoCao, muc.getKhuVuc(), ten.getText().trim(), muc.isYeuCauKhach(),
                     layTrangThai(), ketQua.getText().trim());
         }
     }

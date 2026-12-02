@@ -223,9 +223,9 @@ public class TongQuanKiemTraPanel extends JPanel {
         Thread luong = new Thread(() -> {
             try {
                 if (danhDauTatCa) {
-                    thongBaoDAO.danhDauTatCaDaDoc(taiKhoan.getMaNhanVien());
+                    thongBaoDAO.danhDauTatCaDaDoc(taiKhoan.getNhanVien().getMaNhanVien());
                 }
-                TongQuanKiemTra duLieu = tongQuanDAO.layTongQuan(taiKhoan.getMaNhanVien());
+                TongQuanKiemTra duLieu = tongQuanDAO.layTongQuan(taiKhoan.getNhanVien().getMaNhanVien());
                 SwingUtilities.invokeLater(() -> {
                     dangTai = false;
                     hienDuLieu(duLieu);
