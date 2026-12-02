@@ -6,7 +6,7 @@ import java.util.Objects;
 /** Phiên bản báo giá được lập từ kết quả kiểm tra của một phiếu tiếp nhận. */
 public class BaoGia {
     private String maBaoGia;
-    private String maNhomBaoGia;
+    private String maBaoGiaGoc;
     private int phienBan;
     private BaoCaoKiemTra baoCaoKiemTra;
     private PhieuTiepNhan phieuTiepNhan;
@@ -19,10 +19,10 @@ public class BaoGia {
 
     public BaoGia() { }
 
-    public BaoGia(String maBaoGia, String maNhomBaoGia, int phienBan, BaoCaoKiemTra baoCaoKiemTra,
+    public BaoGia(String maBaoGia, String maBaoGiaGoc, int phienBan, BaoCaoKiemTra baoCaoKiemTra,
                   PhieuTiepNhan phieuTiepNhan, NhanVien nguoiLap, int thoiGianDuKienPhut,
                   LocalDateTime ngayLap, String trangThai, LocalDateTime thoiDiemChot, String ghiChuKhach) {
-        setMaBaoGia(maBaoGia); setMaNhomBaoGia(maNhomBaoGia); setPhienBan(phienBan);
+        setMaBaoGia(maBaoGia); setMaBaoGiaGoc(maBaoGiaGoc); setPhienBan(phienBan);
         setBaoCaoKiemTra(baoCaoKiemTra); setPhieuTiepNhan(phieuTiepNhan); setNguoiLap(nguoiLap);
         setThoiGianDuKienPhut(thoiGianDuKienPhut); setNgayLap(ngayLap); setTrangThai(trangThai);
         setThoiDiemChot(thoiDiemChot); setGhiChuKhach(ghiChuKhach);
@@ -30,9 +30,9 @@ public class BaoGia {
 
     public String getMaBaoGia() { return maBaoGia; }
     public void setMaBaoGia(String v) { maBaoGia = batBuoc(v, "Mã báo giá"); }
-    /** Mã nhóm dùng để gom các phiên bản V1, V2... của cùng một báo giá. */
-    public String getMaNhomBaoGia() { return maNhomBaoGia; }
-    public void setMaNhomBaoGia(String v) { maNhomBaoGia = batBuoc(v, "Mã nhóm báo giá"); }
+    /** Mã báo giá gốc dùng chung cho các phiên bản V1, V2... theo nghiệp vụ đã chốt. */
+    public String getMaBaoGiaGoc() { return maBaoGiaGoc; }
+    public void setMaBaoGiaGoc(String v) { maBaoGiaGoc = batBuoc(v, "Mã báo giá gốc"); }
     public int getPhienBan() { return phienBan; }
     public void setPhienBan(int v) { if (v <= 0) throw new IllegalArgumentException("Phiên bản phải lớn hơn 0."); phienBan = v; }
     public BaoCaoKiemTra getBaoCaoKiemTra() { return baoCaoKiemTra; }
