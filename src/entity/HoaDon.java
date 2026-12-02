@@ -3,17 +3,21 @@ package entity;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
+/**
+ * Hóa đơn bất biến về nội dung, hỗ trợ hóa đơn chính, bổ sung và miễn thu 0 đồng.
+ */
 public class HoaDon {
 
     private String maHoaDon;
-    private String maPhieuSC;
-    private String maHoaDonGoc;
+    private PhieuSuaChua phieuSuaChua;
+    private HoaDon hoaDonGoc;
     private KhachHang khachHang;
     private Xe xe;
     private LoaiHoaDon loaiHoaDon;
     private TrangThaiHoaDon trangThai;
-    private String nguoiLap;
+    private NhanVien nguoiLap;
     private LocalDateTime thoiDiemLap;
     private String ghiChu;
     private List<ChiTietHoaDon> danhSachChiTiet = new ArrayList<>();
@@ -21,17 +25,17 @@ public class HoaDon {
     public HoaDon() {
     }
 
-    public HoaDon(String maHoaDon, String maPhieuSC, String maHoaDonGoc, KhachHang khachHang, Xe xe,
-                  LoaiHoaDon loaiHoaDon, TrangThaiHoaDon trangThai, String nguoiLap, LocalDateTime thoiDiemLap,
+    public HoaDon(String maHoaDon, PhieuSuaChua phieuSuaChua, HoaDon hoaDonGoc, KhachHang khachHang, Xe xe,
+                  LoaiHoaDon loaiHoaDon, TrangThaiHoaDon trangThai, NhanVien nguoiLap, LocalDateTime thoiDiemLap,
                   String ghiChu, List<ChiTietHoaDon> danhSachChiTiet) {
         this.maHoaDon = batBuocCoNoiDung(maHoaDon, "Mã hóa đơn");
-        this.maPhieuSC = batBuocCoNoiDung(maPhieuSC, "Mã phiếu sửa chữa");
-        this.maHoaDonGoc = chuanHoaKhongBatBuoc(maHoaDonGoc);
+        this.phieuSuaChua = batBuocCoPhieuSuaChua(phieuSuaChua);
+        this.hoaDonGoc = hoaDonGoc;
         this.khachHang = batBuocCoKhachHang(khachHang);
         this.xe = batBuocCoXe(xe);
         this.loaiHoaDon = batBuocCoLoaiHoaDon(loaiHoaDon);
         this.trangThai = batBuocCoTrangThai(trangThai);
-        this.nguoiLap = batBuocCoNoiDung(nguoiLap, "Người lập");
+        this.nguoiLap = batBuocCoNhanVien(nguoiLap, "Người lập");
         if (thoiDiemLap == null) {
             throw new IllegalArgumentException("Thời điểm lập không được để trống.");
         }
@@ -42,16 +46,42 @@ public class HoaDon {
         this.danhSachChiTiet = saoChepDanhSachChiTiet(danhSachChiTiet);
     }
 
+    /**
+     * Lập hóa đơn cùng toàn bộ chi tiết trong một lần, bảo đảm mỗi chi tiết tham chiếu
+     * đúng object hóa đơn cha mà không cần khóa ngoại dạng String hoặc setter nội dung.
+     */
+    public static HoaDon lapHoaDon(String maHoaDon, PhieuSuaChua phieuSuaChua, HoaDon hoaDonGoc,
+            KhachHang khachHang, Xe xe, LoaiHoaDon loaiHoaDon, TrangThaiHoaDon trangThai,
+            NhanVien nguoiLap, LocalDateTime thoiDiemLap, String ghiChu,
+            List<DuLieuChiTietHoaDon> duLieuChiTiet) {
+        if (duLieuChiTiet == null) {
+            throw new IllegalArgumentException("Dữ liệu chi tiết hóa đơn không được để trống.");
+        }
+        HoaDon hoaDon = new HoaDon(maHoaDon, phieuSuaChua, hoaDonGoc, khachHang, xe,
+                loaiHoaDon, trangThai, nguoiLap, thoiDiemLap, ghiChu, List.of());
+        List<ChiTietHoaDon> chiTietDaLap = new ArrayList<>();
+        for (DuLieuChiTietHoaDon duLieu : duLieuChiTiet) {
+            if (duLieu == null) {
+                throw new IllegalArgumentException("Dữ liệu một dòng hóa đơn không được là null.");
+            }
+            chiTietDaLap.add(new ChiTietHoaDon(duLieu.maChiTietHD(), hoaDon, duLieu.loaiDong(),
+                    duLieu.dichVu(), duLieu.phuTung(), duLieu.tenHangMuc(), duLieu.donViTinh(),
+                    duLieu.soLuong(), duLieu.donGia()));
+        }
+        hoaDon.danhSachChiTiet = chiTietDaLap;
+        return hoaDon;
+    }
+
     public String getMaHoaDon() {
         return maHoaDon;
     }
 
-    public String getMaPhieuSC() {
-        return maPhieuSC;
+    public PhieuSuaChua getPhieuSuaChua() {
+        return phieuSuaChua;
     }
 
-    public String getMaHoaDonGoc() {
-        return maHoaDonGoc;
+    public HoaDon getHoaDonGoc() {
+        return hoaDonGoc;
     }
 
     public KhachHang getKhachHang() {
@@ -70,7 +100,7 @@ public class HoaDon {
         return trangThai;
     }
 
-    public String getNguoiLap() {
+    public NhanVien getNguoiLap() {
         return nguoiLap;
     }
 
@@ -103,6 +133,23 @@ public class HoaDon {
         trangThai = TrangThaiHoaDon.DA_THANH_TOAN;
     }
 
+    @Override
+    public boolean equals(Object doiTuong) {
+        if (this == doiTuong) {
+            return true;
+        }
+        if (!(doiTuong instanceof HoaDon)) {
+            return false;
+        }
+        HoaDon hoaDonKhac = (HoaDon) doiTuong;
+        return maHoaDon != null && maHoaDon.equals(hoaDonKhac.maHoaDon);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(maHoaDon);
+    }
+
     private List<ChiTietHoaDon> saoChepDanhSachChiTiet(List<ChiTietHoaDon> danhSachNguon) {
         List<ChiTietHoaDon> banSao = new ArrayList<>();
         if (danhSachNguon == null) {
@@ -113,13 +160,15 @@ public class HoaDon {
             if (chiTiet == null) {
                 throw new IllegalArgumentException("Chi tiết hóa đơn không được là null.");
             }
-            if (!maHoaDon.equals(chiTiet.getMaHoaDon())) {
+            if (chiTiet.getHoaDon() == null || !maHoaDon.equals(chiTiet.getHoaDon().getMaHoaDon())) {
                 throw new IllegalArgumentException("Chi tiết hóa đơn phải thuộc đúng mã hóa đơn " + maHoaDon + ".");
             }
             banSao.add(new ChiTietHoaDon(
                     chiTiet.getMaChiTietHD(),
-                    chiTiet.getMaHoaDon(),
+                    this,
                     chiTiet.getLoaiDong(),
+                    chiTiet.getDichVu(),
+                    chiTiet.getPhuTung(),
                     chiTiet.getTenHangMuc(),
                     chiTiet.getDonViTinh(),
                     chiTiet.getSoLuong(),
@@ -140,13 +189,13 @@ public class HoaDon {
     }
 
     private void kiemTraQuanHeHoaDonGoc() {
-        if (loaiHoaDon == LoaiHoaDon.BO_SUNG && maHoaDonGoc == null) {
+        if (loaiHoaDon == LoaiHoaDon.BO_SUNG && hoaDonGoc == null) {
             throw new IllegalArgumentException("Hóa đơn bổ sung phải tham chiếu hóa đơn gốc.");
         }
-        if (loaiHoaDon == LoaiHoaDon.CHINH && maHoaDonGoc != null) {
+        if (loaiHoaDon == LoaiHoaDon.CHINH && hoaDonGoc != null) {
             throw new IllegalArgumentException("Hóa đơn chính không được tham chiếu hóa đơn gốc.");
         }
-        if (maHoaDon.equals(maHoaDonGoc)) {
+        if (hoaDonGoc != null && maHoaDon.equals(hoaDonGoc.getMaHoaDon())) {
             throw new IllegalArgumentException("Hóa đơn không được tham chiếu chính nó làm hóa đơn gốc.");
         }
     }
@@ -156,10 +205,6 @@ public class HoaDon {
             throw new IllegalArgumentException(tenTruong + " không được để trống.");
         }
         return giaTri.trim();
-    }
-
-    private String chuanHoaKhongBatBuoc(String giaTri) {
-        return giaTri == null || giaTri.isBlank() ? null : giaTri.trim();
     }
 
     private KhachHang batBuocCoKhachHang(KhachHang giaTri) {
@@ -172,6 +217,20 @@ public class HoaDon {
     private Xe batBuocCoXe(Xe giaTri) {
         if (giaTri == null || giaTri.getMaXe() == null || giaTri.getMaXe().isBlank()) {
             throw new IllegalArgumentException("Xe của hóa đơn không hợp lệ.");
+        }
+        return giaTri;
+    }
+
+    private PhieuSuaChua batBuocCoPhieuSuaChua(PhieuSuaChua giaTri) {
+        if (giaTri == null || giaTri.getMaPhieuSC() == null || giaTri.getMaPhieuSC().isBlank()) {
+            throw new IllegalArgumentException("Phiếu sửa chữa của hóa đơn không hợp lệ.");
+        }
+        return giaTri;
+    }
+
+    private NhanVien batBuocCoNhanVien(NhanVien giaTri, String tenTruong) {
+        if (giaTri == null || giaTri.getMaNhanVien() == null || giaTri.getMaNhanVien().isBlank()) {
+            throw new IllegalArgumentException(tenTruong + " không hợp lệ.");
         }
         return giaTri;
     }

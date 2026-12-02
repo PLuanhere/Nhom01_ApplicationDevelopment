@@ -1,35 +1,39 @@
 package entity;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 
+/**
+ * Giao dịch thanh toán của hóa đơn, hỗ trợ tiền mặt, chuyển khoản và miễn thu 0 đồng.
+ */
 public class GiaoDichThanhToan {
 
     private String maGiaoDich;
-    private String maHoaDon;
+    private HoaDon hoaDon;
     private HinhThucThanhToan hinhThuc;
     private long soTienPhaiThu;
     private long soTienKhachDua;
     private String noiDungChuyenKhoan;
     private String maThamChieuGateway;
     private TrangThaiGiaoDich trangThai;
-    private String nguoiThucHien;
+    private NhanVien nguoiThucHien;
     private LocalDateTime thoiDiemThanhToan;
 
     public GiaoDichThanhToan() {
     }
 
-    public GiaoDichThanhToan(String maGiaoDich, String maHoaDon, HinhThucThanhToan hinhThuc, long soTienPhaiThu,
+    public GiaoDichThanhToan(String maGiaoDich, HoaDon hoaDon, HinhThucThanhToan hinhThuc, long soTienPhaiThu,
                              long soTienKhachDua, String noiDungChuyenKhoan, String maThamChieuGateway,
-                             TrangThaiGiaoDich trangThai, String nguoiThucHien, LocalDateTime thoiDiemThanhToan) {
+                             TrangThaiGiaoDich trangThai, NhanVien nguoiThucHien, LocalDateTime thoiDiemThanhToan) {
         this.maGiaoDich = batBuocCoNoiDung(maGiaoDich, "Mã giao dịch");
-        this.maHoaDon = batBuocCoNoiDung(maHoaDon, "Mã hóa đơn");
+        this.hoaDon = batBuocCoHoaDon(hoaDon);
         this.hinhThuc = batBuocCoHinhThuc(hinhThuc);
         this.soTienPhaiThu = kiemTraTienKhongAm(soTienPhaiThu, "Số tiền phải thu");
         this.soTienKhachDua = kiemTraTienKhongAm(soTienKhachDua, "Số tiền khách đưa");
         this.noiDungChuyenKhoan = chuanHoaChuoi(noiDungChuyenKhoan);
         this.maThamChieuGateway = chuanHoaChuoi(maThamChieuGateway);
         this.trangThai = batBuocCoTrangThai(trangThai);
-        this.nguoiThucHien = batBuocCoNoiDung(nguoiThucHien, "Người thực hiện");
+        this.nguoiThucHien = batBuocCoNhanVien(nguoiThucHien);
         if (thoiDiemThanhToan == null) {
             throw new IllegalArgumentException("Thời điểm thanh toán không được để trống.");
         }
@@ -46,13 +50,13 @@ public class GiaoDichThanhToan {
         this.maGiaoDich = batBuocCoNoiDung(maGiaoDich, "Mã giao dịch");
     }
 
-    public String getMaHoaDon() {
-        return maHoaDon;
+    public HoaDon getHoaDon() {
+        return hoaDon;
     }
 
-    public void setMaHoaDon(String maHoaDon) {
+    public void setHoaDon(HoaDon hoaDon) {
         kiemTraChoPhepChinhSua();
-        this.maHoaDon = batBuocCoNoiDung(maHoaDon, "Mã hóa đơn");
+        this.hoaDon = batBuocCoHoaDon(hoaDon);
     }
 
     public HinhThucThanhToan getHinhThuc() {
@@ -126,13 +130,13 @@ public class GiaoDichThanhToan {
         trangThai = TrangThaiGiaoDich.THAT_BAI;
     }
 
-    public String getNguoiThucHien() {
+    public NhanVien getNguoiThucHien() {
         return nguoiThucHien;
     }
 
-    public void setNguoiThucHien(String nguoiThucHien) {
+    public void setNguoiThucHien(NhanVien nguoiThucHien) {
         kiemTraChoPhepChinhSua();
-        this.nguoiThucHien = batBuocCoNoiDung(nguoiThucHien, "Người thực hiện");
+        this.nguoiThucHien = batBuocCoNhanVien(nguoiThucHien);
     }
 
     public LocalDateTime getThoiDiemThanhToan() {
@@ -145,6 +149,23 @@ public class GiaoDichThanhToan {
             throw new IllegalArgumentException("Thời điểm thanh toán không được để trống.");
         }
         this.thoiDiemThanhToan = thoiDiemThanhToan;
+    }
+
+    @Override
+    public boolean equals(Object doiTuong) {
+        if (this == doiTuong) {
+            return true;
+        }
+        if (!(doiTuong instanceof GiaoDichThanhToan)) {
+            return false;
+        }
+        GiaoDichThanhToan giaoDichKhac = (GiaoDichThanhToan) doiTuong;
+        return maGiaoDich != null && maGiaoDich.equals(giaoDichKhac.maGiaoDich);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(maGiaoDich);
     }
 
     private void kiemTraDuLieuTheoHinhThuc() {
@@ -193,6 +214,20 @@ public class GiaoDichThanhToan {
     private TrangThaiGiaoDich batBuocCoTrangThai(TrangThaiGiaoDich giaTri) {
         if (giaTri == null) {
             throw new IllegalArgumentException("Trạng thái giao dịch không được để trống.");
+        }
+        return giaTri;
+    }
+
+    private HoaDon batBuocCoHoaDon(HoaDon giaTri) {
+        if (giaTri == null || giaTri.getMaHoaDon() == null || giaTri.getMaHoaDon().isBlank()) {
+            throw new IllegalArgumentException("Hóa đơn không hợp lệ.");
+        }
+        return giaTri;
+    }
+
+    private NhanVien batBuocCoNhanVien(NhanVien giaTri) {
+        if (giaTri == null || giaTri.getMaNhanVien() == null || giaTri.getMaNhanVien().isBlank()) {
+            throw new IllegalArgumentException("Người thực hiện không hợp lệ.");
         }
         return giaTri;
     }

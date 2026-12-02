@@ -1,5 +1,10 @@
 package entity;
 
+import java.util.Objects;
+
+/**
+ * Cấu hình thông tin garage và tài khoản ngân hàng dùng khi hiển thị chứng từ thanh toán.
+ */
 public class ThongTinGarage {
 
     private int maCauHinh;
@@ -78,5 +83,22 @@ public class ThongTinGarage {
 
     public void setChuTaiKhoan(String chuTaiKhoan) {
         this.chuTaiKhoan = chuTaiKhoan;
+    }
+
+    @Override
+    public boolean equals(Object doiTuong) {
+        if (this == doiTuong) {
+            return true;
+        }
+        if (!(doiTuong instanceof ThongTinGarage)) {
+            return false;
+        }
+        ThongTinGarage thongTinKhac = (ThongTinGarage) doiTuong;
+        return maCauHinh > 0 && maCauHinh == thongTinKhac.maCauHinh;
+    }
+
+    @Override
+    public int hashCode() {
+        return maCauHinh > 0 ? Objects.hash(maCauHinh) : 0;
     }
 }

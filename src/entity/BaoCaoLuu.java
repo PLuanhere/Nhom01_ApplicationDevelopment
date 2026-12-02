@@ -2,7 +2,11 @@ package entity;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
+/**
+ * Bản chụp báo cáo doanh thu đã lưu để có thể mở lại đúng dữ liệu tại thời điểm lập.
+ */
 public class BaoCaoLuu {
 
     private String maBaoCao;
@@ -15,7 +19,7 @@ public class BaoCaoLuu {
     private int soHoaDon;
     private int soXeHoanThanh;
     private String duLieuChiTiet;
-    private String nguoiLap;
+    private NhanVien nguoiLap;
     private LocalDateTime thoiDiemLap;
 
     public BaoCaoLuu() {
@@ -23,20 +27,13 @@ public class BaoCaoLuu {
 
     public BaoCaoLuu(String maBaoCao, String tieuDe, LocalDate tuNgay, LocalDate denNgay,
                      long tongDoanhThu, long doanhThuTienMat, long doanhThuChuyenKhoan, int soHoaDon,
-                     int soXeHoanThanh, String duLieuChiTiet, String nguoiLap,
+                     int soXeHoanThanh, String duLieuChiTiet, NhanVien nguoiLap,
                      LocalDateTime thoiDiemLap) {
-        this.maBaoCao = maBaoCao;
-        this.tieuDe = tieuDe;
-        this.tuNgay = tuNgay;
-        this.denNgay = denNgay;
-        this.tongDoanhThu = tongDoanhThu;
-        this.doanhThuTienMat = doanhThuTienMat;
-        this.doanhThuChuyenKhoan = doanhThuChuyenKhoan;
-        this.soHoaDon = soHoaDon;
-        this.soXeHoanThanh = soXeHoanThanh;
-        this.duLieuChiTiet = duLieuChiTiet;
-        this.nguoiLap = nguoiLap;
-        this.thoiDiemLap = thoiDiemLap;
+        setMaBaoCao(maBaoCao); setTieuDe(tieuDe); setTuNgay(tuNgay); setDenNgay(denNgay);
+        setTongDoanhThu(tongDoanhThu); setDoanhThuTienMat(doanhThuTienMat);
+        setDoanhThuChuyenKhoan(doanhThuChuyenKhoan); setSoHoaDon(soHoaDon);
+        setSoXeHoanThanh(soXeHoanThanh); setDuLieuChiTiet(duLieuChiTiet);
+        setNguoiLap(nguoiLap); setThoiDiemLap(thoiDiemLap);
     }
 
     public String getMaBaoCao() {
@@ -44,7 +41,7 @@ public class BaoCaoLuu {
     }
 
     public void setMaBaoCao(String maBaoCao) {
-        this.maBaoCao = maBaoCao;
+        this.maBaoCao = batBuoc(maBaoCao, "Mã báo cáo");
     }
 
     public String getTieuDe() {
@@ -52,7 +49,7 @@ public class BaoCaoLuu {
     }
 
     public void setTieuDe(String tieuDe) {
-        this.tieuDe = tieuDe;
+        this.tieuDe = batBuoc(tieuDe, "Tiêu đề");
     }
 
     public LocalDate getTuNgay() {
@@ -60,7 +57,7 @@ public class BaoCaoLuu {
     }
 
     public void setTuNgay(LocalDate tuNgay) {
-        this.tuNgay = tuNgay;
+        if (tuNgay == null) throw new IllegalArgumentException("Từ ngày không được trống."); this.tuNgay = tuNgay;
     }
 
     public LocalDate getDenNgay() {
@@ -68,7 +65,7 @@ public class BaoCaoLuu {
     }
 
     public void setDenNgay(LocalDate denNgay) {
-        this.denNgay = denNgay;
+        if (denNgay == null || tuNgay != null && denNgay.isBefore(tuNgay)) throw new IllegalArgumentException("Khoảng ngày báo cáo không hợp lệ."); this.denNgay = denNgay;
     }
 
     public long getTongDoanhThu() {
@@ -76,7 +73,7 @@ public class BaoCaoLuu {
     }
 
     public void setTongDoanhThu(long tongDoanhThu) {
-        this.tongDoanhThu = tongDoanhThu;
+        this.tongDoanhThu = tienKhongAm(tongDoanhThu);
     }
 
     public long getDoanhThuTienMat() {
@@ -84,7 +81,7 @@ public class BaoCaoLuu {
     }
 
     public void setDoanhThuTienMat(long doanhThuTienMat) {
-        this.doanhThuTienMat = doanhThuTienMat;
+        this.doanhThuTienMat = tienKhongAm(doanhThuTienMat);
     }
 
     public long getDoanhThuChuyenKhoan() {
@@ -92,7 +89,7 @@ public class BaoCaoLuu {
     }
 
     public void setDoanhThuChuyenKhoan(long doanhThuChuyenKhoan) {
-        this.doanhThuChuyenKhoan = doanhThuChuyenKhoan;
+        this.doanhThuChuyenKhoan = tienKhongAm(doanhThuChuyenKhoan);
     }
 
     public int getSoHoaDon() {
@@ -100,7 +97,7 @@ public class BaoCaoLuu {
     }
 
     public void setSoHoaDon(int soHoaDon) {
-        this.soHoaDon = soHoaDon;
+        if (soHoaDon < 0) throw new IllegalArgumentException("Số hóa đơn không được âm."); this.soHoaDon = soHoaDon;
     }
 
     public int getSoXeHoanThanh() {
@@ -108,7 +105,7 @@ public class BaoCaoLuu {
     }
 
     public void setSoXeHoanThanh(int soXeHoanThanh) {
-        this.soXeHoanThanh = soXeHoanThanh;
+        if (soXeHoanThanh < 0) throw new IllegalArgumentException("Số xe hoàn thành không được âm."); this.soXeHoanThanh = soXeHoanThanh;
     }
 
     public String getDuLieuChiTiet() {
@@ -116,15 +113,15 @@ public class BaoCaoLuu {
     }
 
     public void setDuLieuChiTiet(String duLieuChiTiet) {
-        this.duLieuChiTiet = duLieuChiTiet;
+        this.duLieuChiTiet = duLieuChiTiet == null ? "" : duLieuChiTiet;
     }
 
-    public String getNguoiLap() {
+    public NhanVien getNguoiLap() {
         return nguoiLap;
     }
 
-    public void setNguoiLap(String nguoiLap) {
-        this.nguoiLap = nguoiLap;
+    public void setNguoiLap(NhanVien nguoiLap) {
+        if (nguoiLap == null) throw new IllegalArgumentException("Người lập không được trống."); this.nguoiLap = nguoiLap;
     }
 
     public LocalDateTime getThoiDiemLap() {
@@ -132,6 +129,26 @@ public class BaoCaoLuu {
     }
 
     public void setThoiDiemLap(LocalDateTime thoiDiemLap) {
-        this.thoiDiemLap = thoiDiemLap;
+        if (thoiDiemLap == null) throw new IllegalArgumentException("Thời điểm lập không được trống."); this.thoiDiemLap = thoiDiemLap;
     }
+
+    @Override
+    public boolean equals(Object doiTuong) {
+        if (this == doiTuong) {
+            return true;
+        }
+        if (!(doiTuong instanceof BaoCaoLuu)) {
+            return false;
+        }
+        BaoCaoLuu baoCaoKhac = (BaoCaoLuu) doiTuong;
+        return maBaoCao != null && maBaoCao.equals(baoCaoKhac.maBaoCao);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(maBaoCao);
+    }
+
+    private String batBuoc(String value, String field) { if (value == null || value.isBlank()) throw new IllegalArgumentException(field + " không được để trống."); return value.trim(); }
+    private long tienKhongAm(long value) { if (value < 0) throw new IllegalArgumentException("Doanh thu không được âm."); return value; }
 }

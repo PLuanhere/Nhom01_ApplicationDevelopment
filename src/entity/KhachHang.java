@@ -1,5 +1,7 @@
 package entity;
 
+import java.util.Objects;
+
 // Thông tin khách hàng liên kết với phiếu tiếp nhận.
 public class KhachHang {
     private final String maKhachHang;
@@ -21,4 +23,7 @@ public class KhachHang {
     public String getSoDienThoai() {
         return soDienThoai;
     }
+
+    @Override public boolean equals(Object o) { return this == o || o instanceof KhachHang && maKhachHang != null && maKhachHang.equals(((KhachHang) o).maKhachHang); }
+    @Override public int hashCode() { return Objects.hashCode(maKhachHang); }
 }
