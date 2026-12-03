@@ -7,6 +7,8 @@ import ui.screen.kiemtra.DanhSachPhieuKiemTraPanel;
 import ui.screen.kiemtra.NghiemThuXePanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel.DichDenKpi;
+import ui.screen.quanly.DichVuPanel;
+import ui.screen.quanly.NhanVienPanel;
 import ui.screen.suachua.ViecCuaToiPanel;
 import ui.screen.suachua.ThucHienHangMucPanel;
 import entity.TaiKhoan;
@@ -62,6 +64,8 @@ public class MainFrame extends JFrame {
     private TongQuanKiemTraPanel tongQuanKiemTraPanel;
     private DanhSachPhieuKiemTraPanel danhSachPhieuKiemTraPanel;
     private NghiemThuXePanel nghiemThuXePanel;
+    private NhanVienPanel nhanVienPanel;
+    private DichVuPanel dichVuPanel;
     private ViecCuaToiPanel viecCuaToiPanel;
     private ThucHienHangMucPanel thucHienHangMucPanel;
 
@@ -232,6 +236,10 @@ public class MainFrame extends JFrame {
             } else {
                 nghiemThuXePanel.moPhieu(maPhieuNghiemThu);
             }
+        } else if ("QL_NHAN_VIEN".equals(maManHinh) && nhanVienPanel != null) {
+            nhanVienPanel.lamMoi();
+        } else if ("QL_DICH_VU".equals(maManHinh) && dichVuPanel != null) {
+            dichVuPanel.lamMoi();
         }
         return true;
     }
@@ -667,6 +675,12 @@ public class MainFrame extends JFrame {
             nghiemThuXePanel = new NghiemThuXePanel(ten -> topbarPanel.capNhatBreadcrumb(ten),
                     this::lamMoiThongBaoVaTrangThaiSql);
             dangKyManHinh(ma, nghiemThuXePanel);
+        } else if ("QL_NHAN_VIEN".equals(ma)) {
+            nhanVienPanel = new NhanVienPanel();
+            dangKyManHinh(ma, nhanVienPanel);
+        } else if ("QL_DICH_VU".equals(ma)) {
+            dichVuPanel = new DichVuPanel();
+            dangKyManHinh(ma, dichVuPanel);
         } else if ("SC_VIEC".equals(ma)) {
             viecCuaToiPanel = new ViecCuaToiPanel(taiKhoan, this::lamMoiThongBaoVaTrangThaiSql, this::moThucHienHangMuc);
             dangKyManHinh(ma, viecCuaToiPanel);
