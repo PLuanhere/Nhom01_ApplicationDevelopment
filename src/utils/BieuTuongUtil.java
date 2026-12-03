@@ -145,6 +145,70 @@ public class BieuTuongUtil {
         };
     }
 
+    // Dùng cho nút Quay lại, với kích thước vùng vẽ theo thiết kế.
+    public static Icon iconMuiTenTrai(final int kichThuoc, final Color mau) {
+        return new Icon() {
+            // Vẽ chevron quay lại trong vùng icon của nút.
+            @Override
+            public void paintIcon(Component thanhPhan, Graphics net, int x, int y) {
+                Graphics2D ve = taoG2(net);
+                try {
+                    ve.setColor(mau);
+                    ve.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    Path2D.Double duong = new Path2D.Double();
+                    duong.moveTo(x + kichThuoc * 0.65, y + kichThuoc * 0.25);
+                    duong.lineTo(x + kichThuoc * 0.35, y + kichThuoc * 0.50);
+                    duong.lineTo(x + kichThuoc * 0.65, y + kichThuoc * 0.75);
+                    ve.draw(duong);
+                } finally {
+                    ve.dispose();
+                }
+            }
+
+            @Override
+            public int getIconWidth() {
+                return kichThuoc;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return kichThuoc;
+            }
+        };
+    }
+
+    // Dùng cho ô nhắc ngoại lệ, canh cùng trục với nội dung bên cạnh.
+    public static Icon iconCanhBao(final int kichThuoc, final Color mau) {
+        return new Icon() {
+            // Vẽ dấu chấm than trong tam giác cảnh báo.
+            @Override
+            public void paintIcon(Component thanhPhan, Graphics net, int x, int y) {
+                Graphics2D ve = taoG2(net);
+                try {
+                    ve.translate(x, y);
+                    ve.scale(kichThuoc / 15.0, kichThuoc / 15.0);
+                    ve.setColor(mau);
+                    ve.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    ve.drawPolygon(new int[]{7, 14, 1}, new int[]{2, 13, 13}, 3);
+                    ve.drawLine(7, 6, 7, 8);
+                    ve.fillOval(7, 10, 1, 1);
+                } finally {
+                    ve.dispose();
+                }
+            }
+
+            @Override
+            public int getIconWidth() {
+                return kichThuoc;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return kichThuoc;
+            }
+        };
+    }
+
     public static Icon iconChamTron(final int kichThuoc, final Color mau) {
         return new Icon() {
             @Override
@@ -155,6 +219,35 @@ public class BieuTuongUtil {
                     g2.fill(new Ellipse2D.Double(x, y, kichThuoc, kichThuoc));
                 } finally {
                     g2.dispose();
+                }
+            }
+
+            @Override
+            public int getIconWidth() {
+                return kichThuoc;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return kichThuoc;
+            }
+        };
+    }
+
+    // Vẽ dấu tích cho trạng thái đã hoàn tất, độc lập với font giao diện.
+    public static Icon iconDauTich(final int kichThuoc, final Color mau) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component thanhPhan, Graphics g, int x, int y) {
+                Graphics2D net = taoG2(g);
+                try {
+                    net.translate(x, y);
+                    net.scale(kichThuoc / 12.0, kichThuoc / 12.0);
+                    net.setColor(mau);
+                    net.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    net.drawPolyline(new int[]{2, 5, 10}, new int[]{6, 9, 3}, 3);
+                } finally {
+                    net.dispose();
                 }
             }
 

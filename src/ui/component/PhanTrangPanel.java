@@ -1,7 +1,7 @@
 package ui.component;
 
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import javax.swing.BorderFactory;
@@ -38,12 +38,21 @@ public class PhanTrangPanel extends JPanel {
     }
 
     public PhanTrangPanel(boolean gon) {
+        this(gon, 14);
+    }
+
+    // Cho phép bỏ đệm ngang khi thẻ chứa bảng cũng đã có đệm.
+    public PhanTrangPanel(int demNgang) {
+        this(false, demNgang);
+    }
+
+    private PhanTrangPanel(boolean gon, int demNgang) {
         this.gon = gon;
         setLayout(new BorderLayout(8, 0));
         setOpaque(false);
         setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeFlatLaf.MAU_VIEN),
-                BorderFactory.createEmptyBorder(10, 14, 10, 14)
+                BorderFactory.createEmptyBorder(10, demNgang, 10, demNgang)
         ));
 
         if (gon) {
@@ -55,13 +64,14 @@ public class PhanTrangPanel extends JPanel {
         lblThongTin.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
         add(lblThongTin, BorderLayout.WEST);
 
-        pnlDieuKhien = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        pnlDieuKhien = new JPanel(new GridLayout(1, 3, 6, 0));
         pnlDieuKhien.setOpaque(false);
 
         btnTruoc = ThemeFlatLaf.taoNutPhu("‹ Trước");
         lblTrang = new NhanBoGocLabel("Trang 1 / 1", 6,
                 ThemeFlatLaf.MAU_CHINH_NHE, ThemeFlatLaf.MAU_CHINH, ThemeFlatLaf.MAU_CHINH_VIEN, 5, 11);
         lblTrang.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
+        lblTrang.setHorizontalAlignment(JLabel.CENTER);
         btnSau = ThemeFlatLaf.taoNutPhu("Sau ›");
 
         pnlDieuKhien.add(btnTruoc);

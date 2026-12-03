@@ -55,11 +55,15 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     private static final Color MAU_DONG_MOI = new Color(0xF5FBF8);
     private static final String[] TEN_TAB = {"Chờ kiểm tra", "Trễ hẹn", "Chưa kiểm tra đủ", "Đã kiểm tra"};
 
+    private static final int DEM_VIEN_BANG = 1;
+    private static final int DEM_NGANG_DONG = 12;
+
     private final transient TaiKhoan taiKhoan;
     private final transient Runnable lamMoiChamDo;
     private final transient Runnable sangBaoGia;
     private final transient Consumer<String> capNhatTieuDe;
     private KiemTraXePanel kiemTraXePanel;
+    private KiemTraXeQuayLaiPanel xeQuayLaiPanel;
     private final transient DanhSachPhieuKiemTraDAO dao = new DanhSachPhieuKiemTraDAO();
 
     // Khung danh sách và phần xem thông tin phiếu nằm trong cùng màn.
@@ -67,7 +71,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     private final JPanel pnlCacTrang = new JPanel(boCuc);
     private final JPanel pnlChiTiet = new JPanel(new BorderLayout());
     private final JPanel pnlDong = taoCotDoc();
-    private final PhanTrangPanel phanTrang = new PhanTrangPanel(true);
+    private final PhanTrangPanel phanTrang = new PhanTrangPanel(DEM_VIEN_BANG + DEM_NGANG_DONG);
     private final JTextField txtTim = ThemeFlatLaf.taoOTimKiem("Gõ biển số hoặc mã phiếu để lọc tức thì...", 25);
     private final JToggleButton[] nutTab = new JToggleButton[BoLoc.values().length];
     private final NhanBoGocLabel[] demTab = new NhanBoGocLabel[BoLoc.values().length];
@@ -118,7 +122,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         themKhoi(benTrong, taoThanhTimKiem(), 14);
 
         JPanel bang = new TheBoGocPanel(new BorderLayout(), 5, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
-        bang.setBorder(BorderFactory.createEmptyBorder(2, 1, 1, 1));
+        bang.setBorder(BorderFactory.createEmptyBorder(2, DEM_VIEN_BANG, 1, DEM_VIEN_BANG));
         JPanel ruotBang = taoCotDoc();
         bang.add(ruotBang);
         themKhoi(ruotBang, taoDauBang(), 0);
@@ -210,22 +214,6 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
             }
         });
         thanh.add(txtTim, BorderLayout.WEST);
-
-        // Phạm vi được cố định theo tài khoản, trình bày hai nhãn như Figma.
-        TheBoGocPanel phamVi = new TheBoGocPanel(new FlowLayout(FlowLayout.LEFT, 6, 6),
-                5, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
-        phamVi.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
-        phamVi.add(taoNhan("Lọc:", 11, Font.PLAIN, ThemeFlatLaf.MAU_CHU_PHU));
-        JLabel tenNguoi = taoNhan("Phiếu của " + taiKhoan.getHoTen(), 11, Font.BOLD, ThemeFlatLaf.MAU_CHU_CHINH);
-        tenNguoi.setIcon(BieuTuongUtil.iconMuiTenXuong(12, ThemeFlatLaf.MAU_CHU_PHU));
-        tenNguoi.setHorizontalTextPosition(JLabel.LEFT);
-        tenNguoi.setIconTextGap(6);
-        phamVi.add(tenNguoi);
-        phamVi.setToolTipText("Chỉ hiển thị phiếu được phân công cho tài khoản hiện tại.");
-        JPanel viTriLoc = new JPanel(new GridBagLayout());
-        viTriLoc.setOpaque(false);
-        viTriLoc.add(phamVi);
-        thanh.add(viTriLoc, BorderLayout.EAST);
         return thanh;
     }
 
@@ -239,14 +227,25 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     // Mở lại danh sách khi chọn Phiếu kiểm tra từ Sidebar.
     public void moDanhSach() {
         kiemTraXePanel = null;
+        xeQuayLaiPanel = null;
         pnlChiTiet.removeAll();
         boCuc.show(pnlCacTrang, "DANH_SACH");
         lamMoi(1);
     }
 
+    // Mở tab tương ứng với thẻ Tổng quan, bắt đầu ở trang đầu.
+    public void moDanhSach(BoLoc muc) {
+        boLoc = muc;
+        nutTab[muc.ordinal()].setSelected(true);
+        capNhatMauTab();
+        txtTim.setText("");
+        moDanhSach();
+    }
+
     // Hỏi trước khi chuyển mục Sidebar nếu đang sửa kết quả.
     public boolean coTheDoiMuc() {
-        return kiemTraXePanel == null || !kiemTraXePanel.isShowing() || kiemTraXePanel.coTheRoiTrang();
+        boolean roiKiemTra = kiemTraXePanel == null || !kiemTraXePanel.isShowing() || kiemTraXePanel.coTheRoiTrang();
+        return roiKiemTra && (xeQuayLaiPanel == null || !xeQuayLaiPanel.isShowing() || xeQuayLaiPanel.coTheRoiTrang());
     }
 
     // Đưa con trỏ vào ô lọc của màn khi nhấn Ctrl+K.
@@ -417,46 +416,30 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         return taoNhanMau(nhan, 4, ThemeFlatLaf.MAU_NEN_APP, ThemeFlatLaf.MAU_CHU_PHU);
     }
 
-    // Mở thông tin phiếu trong vùng nội dung để sẵn điểm nối màn 02.3 hoặc 02.7.
+    // Chọn màn kiểm tra thường hoặc đối chiếu xe quay lại theo loại phiếu.
     private void moPhieu(PhieuTiepNhan phieu) {
         if (!phieu.isXeQuayLai()) {
             moKiemTraXe(phieu);
             return;
         }
         pnlChiTiet.removeAll();
-        pnlChiTiet.setBackground(Color.WHITE);
-        pnlChiTiet.setBorder(BorderFactory.createEmptyBorder(15, 22, 16, 22));
-        JPanel noiDung = taoCotDoc();
-        JButton quayLai = ThemeFlatLaf.taoNutPhu("‹ Danh sách phiếu");
-        quayLai.addActionListener(e -> {
-            boCuc.show(pnlCacTrang, "DANH_SACH");
-            lamMoi(phanTrang.getTrangHienTai());
-        });
-        noiDung.add(quayLai);
-        noiDung.add(Box.createVerticalStrut(12));
-        themKhoi(noiDung, taoNhan("Phiếu " + phieu.getMaPhieu(), 19, Font.BOLD, ThemeFlatLaf.MAU_CHU_CHINH), 12);
-        themKhoi(noiDung, taoNhan("Xe: " + phieu.getXe().ghepTenXe() + " · " + phieu.getXe().getBienSo(),
-                12, Font.PLAIN, ThemeFlatLaf.MAU_CHU_CHINH), 8);
-        themKhoi(noiDung, taoNhan("Khách hàng: " + phieu.getKhachHang().getHoTen() + " · " + phieu.getKhachHang().getSoDienThoai(),
-                12, Font.PLAIN, ThemeFlatLaf.MAU_CHU_CHINH), 8);
-        if (phieu.getPhieuGoc() != null) {
-            themKhoi(noiDung, taoNhan("Phiếu gốc: " + phieu.getPhieuGoc().getMaPhieu(),
-                    12, Font.PLAIN, ThemeFlatLaf.MAU_CHU_CHINH), 8);
-        }
-        themKhoi(noiDung, taoNhan("Yêu cầu khách hàng", 12, Font.BOLD, ThemeFlatLaf.MAU_CHU_CHINH), 4);
-        JTextArea yeuCau = new JTextArea(phieu.getYeuCauKhachHang(), 4, 36);
-        yeuCau.setFont(new Font(TEN_FONT, Font.PLAIN, 12));
-        yeuCau.setEditable(false);
-        yeuCau.setLineWrap(true);
-        yeuCau.setWrapStyleWord(true);
-        noiDung.add(new JScrollPane(yeuCau));
-        pnlChiTiet.add(noiDung, BorderLayout.NORTH);
+        pnlChiTiet.setBorder(BorderFactory.createEmptyBorder());
+        xeQuayLaiPanel = new KiemTraXeQuayLaiPanel(phieu, this::quayLaiTuXeQuayLai, sangBaoGia, lamMoiChamDo);
+        pnlChiTiet.add(xeQuayLaiPanel, BorderLayout.CENTER);
+        capNhatTieuDe.accept("Kiểm tra xe quay lại · " + phieu.getMaPhieu());
         boCuc.show(pnlCacTrang, "CHI_TIET");
-        pnlChiTiet.revalidate();
-        pnlChiTiet.repaint();
         if (phieu.isPhieuMoi()) {
             danhDauDaXem(phieu);
         }
+    }
+
+    // Trở lại danh sách ở đúng trang đã mở phiếu quay lại.
+    private void quayLaiTuXeQuayLai() {
+        xeQuayLaiPanel = null;
+        capNhatTieuDe.accept("Phiếu kiểm tra");
+        pnlChiTiet.removeAll();
+        boCuc.show(pnlCacTrang, "DANH_SACH");
+        lamMoi(phanTrang.getTrangHienTai());
     }
 
     // Truyền đúng phiếu được chọn sang 02.3, giữ trang hiện tại khi quay lại.
@@ -545,7 +528,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         dong.setPreferredSize(new Dimension(1, cao));
         dong.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, keDuoi ? 1 : 0, 0, ThemeFlatLaf.MAU_VIEN),
-                BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+                BorderFactory.createEmptyBorder(0, DEM_NGANG_DONG, 0, DEM_NGANG_DONG)));
         return dong;
     }
 
@@ -567,7 +550,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     private void themDongThongTin(String thongTin) {
         pnlDong.removeAll();
         JLabel nhan = taoNhan(thongTin, 12, Font.PLAIN, ThemeFlatLaf.MAU_CHU_PHU);
-        nhan.setBorder(BorderFactory.createEmptyBorder(14, 12, 14, 12));
+        nhan.setBorder(BorderFactory.createEmptyBorder(14, DEM_NGANG_DONG, 14, DEM_NGANG_DONG));
         themKhoi(pnlDong, nhan, 0);
         pnlDong.revalidate();
         pnlDong.repaint();

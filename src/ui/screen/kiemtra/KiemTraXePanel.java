@@ -79,6 +79,7 @@ public class KiemTraXePanel extends JPanel {
     private final JButton btnLuuTam = ThemeFlatLaf.taoNutPhu("Lưu tạm (Còn mục chưa KT)");
     private final JButton btnHoanTat = ThemeFlatLaf.taoNutChinh("Lưu kết quả & Sang lập báo giá");
     private final JButton btnQuayLai = ThemeFlatLaf.taoNutPhu("Quay lại");
+    private final Icon iconHoanTat = BieuTuongUtil.iconDauTich(12, ThemeFlatLaf.MAU_CHINH);
     private final NhanBoGocLabel lblKiemTra = new NhanBoGocLabel("", 4, ThemeFlatLaf.MAU_CHINH_NHE,
             ThemeFlatLaf.MAU_CHINH, null, 3, 8);
     private BaoCaoKiemTra baoCao;
@@ -245,6 +246,7 @@ public class KiemTraXePanel extends JPanel {
     // Thanh tiến trình gồm sáu bước, tô xanh bước hiện tại.
     private JPanel taoTienTrinh() {
         TheBoGocPanel the = taoThe(new GridLayout(1, 6), 8);
+        the.setBorder(BorderFactory.createEmptyBorder(12, 8, 12, 8));
         String[] buoc = {"1 Tiếp nhận", "2 Kiểm tra & Báo giá", "3 Sửa chữa",
             "4 Nghiệm thu", "5 Hóa đơn & Thu tiền", "6 Bàn giao"};
         for (int i = 0; i < buoc.length; i++) {
@@ -339,7 +341,10 @@ public class KiemTraXePanel extends JPanel {
         TheBoGocPanel goiY = new TheBoGocPanel(new BorderLayout(), 5, ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN,
                 ThemeFlatLaf.MAU_XANH_HUONG_DAN_VIEN);
         goiY.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-        JTextArea chu = taoVanBan("Bước tiếp theo: Lưu kết quả để sang Lập báo giá và chọn hạng mục phù hợp với xe.", false);
+        String huongDan = baoCao.isHoanTat()
+                ? "Bạn đang xem lại phiếu kiểm tra ở chế độ chỉ đọc."
+                : "Bước tiếp theo: Lưu kết quả để sang Lập báo giá và chọn hạng mục phù hợp với xe.";
+        JTextArea chu = taoVanBan(huongDan, false);
         chu.setForeground(new Color(0x075985));
         JLabel bieuTuong = new JLabel(BieuTuongUtil.iconThongTin(13, new Color(0x0284C7)));
         bieuTuong.setBorder(BorderFactory.createEmptyBorder(0, 3, 0, 5));
@@ -381,8 +386,12 @@ public class KiemTraXePanel extends JPanel {
             }
         }
         if (danhSach.getComponentCount() == 0) {
-            themKhoi(danhSach, taoNhan("Không có hạng mục phù hợp.", ThemeFlatLaf.FONT_CHU_THUONG,
-                    ThemeFlatLaf.MAU_CHU_PHU), 0);
+            String thongBao = baoCao.isHoanTat() && cacDong.isEmpty()
+                    ? "Phiếu này không có chi tiết hạng mục đã lưu."
+                    : "Không có hạng mục phù hợp.";
+            JLabel nhanRong = taoNhan(thongBao, ThemeFlatLaf.FONT_CHU_THUONG, ThemeFlatLaf.MAU_CHU_PHU);
+            nhanRong.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 6));
+            themKhoi(danhSach, nhanRong, 0);
         }
         capNhatDieuKhien();
         noiDung.revalidate();
@@ -400,10 +409,21 @@ public class KiemTraXePanel extends JPanel {
             }
         }
         boolean daDu = coMucKhach && duMucKhach;
-        lblKiemTra.setText(daDu ? "✓ Đã hoàn tất mục yêu cầu khách hàng"
-                : "Còn mục yêu cầu khách chưa có kết quả");
-        lblKiemTra.setMauNen(daDu ? ThemeFlatLaf.MAU_CHINH_NHE : ThemeFlatLaf.MAU_CAM_NEN);
-        lblKiemTra.setForeground(daDu ? ThemeFlatLaf.MAU_CHINH : ThemeFlatLaf.MAU_CAM_CHU);
+        boolean chiDoc = baoCao.isHoanTat();
+        if (daDu) {
+            lblKiemTra.setText("Đã hoàn tất mục yêu cầu khách hàng");
+        } else if (chiDoc) {
+            lblKiemTra.setText("Phiếu chỉ đọc");
+        } else {
+            lblKiemTra.setText("Còn mục yêu cầu khách chưa có kết quả");
+        }
+        lblKiemTra.setIcon(daDu ? iconHoanTat : null);
+        lblKiemTra.setIconTextGap(5);
+        lblKiemTra.setMauNen(daDu ? ThemeFlatLaf.MAU_CHINH_NHE
+                : chiDoc ? ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN : ThemeFlatLaf.MAU_CAM_NEN);
+        lblKiemTra.setForeground(daDu ? ThemeFlatLaf.MAU_CHINH
+                : chiDoc ? ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU : ThemeFlatLaf.MAU_CAM_CHU);
+        lblKiemTra.setToolTipText(chiDoc && !daDu ? null : "Tiến độ các mục khách yêu cầu");
         boolean duocSua = !dangXuLy && !baoCao.isHoanTat();
         btnThem.setEnabled(duocSua);
         btnLuuTam.setEnabled(duocSua);
