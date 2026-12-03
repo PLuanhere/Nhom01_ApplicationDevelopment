@@ -1,0 +1,390 @@
+package dao;
+
+import connectDB.ConnectDB;
+import entity.BaoGia;
+import entity.ChiTietSuaChua;
+import entity.HoSoThucHienHangMuc;
+import entity.HoSoThucHienHangMuc.VatTuDaCap;
+import entity.KhachHang;
+import entity.NhanVien;
+import entity.PhieuSuaChua;
+import entity.PhieuTiepNhan;
+import entity.PhuTung;
+import entity.Xe;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import session.SessionNguoiDung;
+
+// Đọc chi tiết 03.2 và lưu hoàn tất hạng mục trong cùng giao dịch với kho.
+public class ThucHienHangMucDAO {
+
+    private static final String SQL_HANG_MUC = """
+            SELECT c.TenHangMuc, c.ThoiDiemDuKienBatDau, c.ThoiDiemDuKienXong, s.MaPhieuSC,
+                   g.MaBaoGia, g.MaBaoGiaGoc, g.PhienBan, p.MaPhieu, p.MaNhanVienKiemTra,
+                   x.MaXe, x.BienSo, x.HangXe, x.Model, k.MaKH, k.HoTen, n.HoTen AS TenTho
+            FROM dbo.ChiTietSuaChua c
+            JOIN dbo.PhieuSuaChua s ON s.MaPhieuSC = c.MaPhieuSC
+            JOIN dbo.BaoGia g ON g.MaBaoGia = s.MaBaoGia
+            JOIN dbo.PhieuTiepNhan p ON p.MaPhieu = s.MaPhieuTiepNhan
+            JOIN dbo.Xe x ON x.MaXe = p.MaXe
+            JOIN dbo.KhachHang k ON k.MaKH = p.MaKH
+            JOIN dbo.NhanVien n ON n.MaNhanVien = c.MaThoThucHien
+            WHERE c.MaChiTietSC = ? AND c.MaThoThucHien = ? AND c.TrangThaiPhanCong = 'DA_GIAO'
+              AND c.TrangThaiSua = 'DANG_SUA' AND p.TrangThaiHoSo = 'DANG_SUA_CHUA'
+              AND s.TrangThai IN ('DANG_SUA', 'CAN_SUA_LAI')
+              AND g.TrangThai IN ('DA_DUYET_TOAN_PHAN', 'DA_DUYET_MOT_PHAN')
+            """;
+    private final ThongBaoDAO thongBaoDAO = new ThongBaoDAO();
+
+    // Dữ liệu nội bộ để định tuyến thông báo sau khi khóa đúng phiếu.
+    private record HangMucDangSua(ChiTietSuaChua hangMuc, String maNguoiKiemTra) { }
+
+    // Mở đúng hạng mục đang sửa của tài khoản hiện tại.
+    public HoSoThucHienHangMuc taiHoSo(String maChiTiet) throws SQLException {
+        String maTho = layMaTho();
+        try (Connection ketNoi = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            ChiTietSuaChua hangMuc = docHangMuc(ketNoi, maChiTiet, maTho).hangMuc();
+            String maPhieu = hangMuc.getPhieuSuaChua().getMaPhieuSC();
+            return new HoSoThucHienHangMuc(hangMuc, docVatTu(ketNoi, maChiTiet, maPhieu),
+                    docHangMucConLai(ketNoi, maPhieu, maChiTiet), coPhatSinhChoDuyet(ketNoi, maPhieu));
+        }
+    }
+
+    // Lưu lượng dùng, hoàn kho, kết quả sửa và chuyển nghiệm thu nếu đủ điều kiện.
+    public boolean hoanTat(String maChiTiet, String maPhieu, Map<String, Double> soLuongDung, String ketQua)
+            throws SQLException {
+        String maTho = layMaTho();
+        String ghiChu = ketQua == null ? "" : ketQua.trim();
+        if (ghiChu.isBlank() || ghiChu.length() > 1000) {
+            throw new SQLException("Nhập kết quả thực hiện từ 1 đến 1.000 ký tự.");
+        }
+        try (Connection ketNoi = ConnectDB.getInstance().moKetNoiGiaoDich()) {
+            ketNoi.setAutoCommit(false);
+            try {
+                khoaNhanVien(ketNoi, maTho);
+                khoaPhieu(ketNoi, maPhieu, maChiTiet, maTho);
+                HangMucDangSua duLieu = docHangMuc(ketNoi, maChiTiet, maTho);
+                boolean hangMucCuoi = docHangMucConLai(ketNoi, maPhieu, maChiTiet).isEmpty();
+                if (hangMucCuoi && coPhatSinhChoDuyet(ketNoi, maPhieu)) {
+                    throw new SQLException("Phiếu còn đề xuất phát sinh chờ khách duyệt. Vui lòng xử lý đề xuất trước.");
+                }
+                kiemTraNguoiNghiemThu(hangMucCuoi, duLieu.maNguoiKiemTra());
+                luuVatTu(ketNoi, maChiTiet, maPhieu, maTho, soLuongDung);
+                ghi(ketNoi, """
+                        UPDATE dbo.ChiTietSuaChua SET TrangThaiSua = 'HOAN_THANH', KetQuaNghiemThu = 'CHUA_NGHIEM_THU'
+                        WHERE MaChiTietSC = ? AND MaThoThucHien = ? AND TrangThaiSua = 'DANG_SUA'
+                        """, maChiTiet, maTho);
+                luuKetQua(ketNoi, maChiTiet, maTho, ghiChu);
+                if (hangMucCuoi) {
+                    chuyenNghiemThu(ketNoi, duLieu, ghiChu);
+                }
+                dayHangCho(ketNoi, maTho);
+                ketNoi.commit();
+                return hangMucCuoi;
+            } catch (SQLException | RuntimeException loi) {
+                try {
+                    ketNoi.rollback();
+                } catch (SQLException loiHoanTac) {
+                    loi.addSuppressed(loiHoanTac);
+                }
+                throw loi;
+            }
+        }
+    }
+
+    // Giữ cùng thứ tự khóa nhân viên với thao tác Bắt đầu sửa ở 03.1.
+    private void khoaNhanVien(Connection ketNoi, String maTho) throws SQLException {
+        try (PreparedStatement lenh = ketNoi.prepareStatement(
+                "SELECT MaNhanVien FROM dbo.NhanVien WITH (UPDLOCK, HOLDLOCK) WHERE MaNhanVien = ?")) {
+            lenh.setString(1, maTho);
+            try (ResultSet dong = lenh.executeQuery()) {
+                if (!dong.next()) {
+                    throw new SQLException("Không tìm thấy nhân viên sửa chữa.");
+                }
+            }
+        }
+    }
+
+    // Khóa phiếu để hai thợ hoàn tất cùng lúc vẫn chỉ chuyển nghiệm thu một lần.
+    private void khoaPhieu(Connection ketNoi, String maPhieu, String maChiTiet, String maTho) throws SQLException {
+        String sql = """
+                SELECT s.MaPhieuSC
+                FROM dbo.PhieuSuaChua s WITH (UPDLOCK, HOLDLOCK)
+                WHERE s.MaPhieuSC = ? AND EXISTS (
+                    SELECT 1 FROM dbo.ChiTietSuaChua c
+                    WHERE c.MaPhieuSC = s.MaPhieuSC AND c.MaChiTietSC = ? AND c.MaThoThucHien = ?
+                )
+                """;
+        try (PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
+            lenh.setString(1, maPhieu);
+            lenh.setString(2, maChiTiet);
+            lenh.setString(3, maTho);
+            try (ResultSet dong = lenh.executeQuery()) {
+                if (!dong.next()) {
+                    throw new SQLException("Hạng mục không thuộc phiếu đã mở hoặc không được giao cho bạn.");
+                }
+            }
+        }
+    }
+
+    // Đọc các thực thể liên quan cho tiêu đề, lịch và thông tin xe.
+    private HangMucDangSua docHangMuc(Connection ketNoi, String maChiTiet, String maTho) throws SQLException {
+        try (PreparedStatement lenh = ketNoi.prepareStatement(SQL_HANG_MUC)) {
+            lenh.setString(1, maChiTiet);
+            lenh.setString(2, maTho);
+            try (ResultSet dong = lenh.executeQuery()) {
+                if (!dong.next()) {
+                    throw new SQLException("Hạng mục không còn ở trạng thái đang sửa hoặc không được giao cho bạn.");
+                }
+                KhachHang khach = new KhachHang(dong.getString("MaKH"), dong.getNString("HoTen"), "");
+                Xe xe = new Xe(dong.getString("MaXe"), khach, dong.getString("BienSo"),
+                        dong.getNString("HangXe"), dong.getNString("Model"));
+                PhieuTiepNhan tiepNhan = new PhieuTiepNhan(dong.getString("MaPhieu"), khach, xe, "",
+                        null, null, null, false, true, false);
+                BaoGia baoGia = new BaoGia();
+                baoGia.setMaBaoGia(dong.getString("MaBaoGia"));
+                baoGia.setMaBaoGiaGoc(dong.getString("MaBaoGiaGoc"));
+                baoGia.setPhienBan(dong.getInt("PhienBan"));
+                PhieuSuaChua phieu = new PhieuSuaChua();
+                phieu.setMaPhieuSC(dong.getString("MaPhieuSC"));
+                phieu.setPhieuTiepNhan(tiepNhan);
+                phieu.setBaoGia(baoGia);
+                ChiTietSuaChua hangMuc = new ChiTietSuaChua();
+                hangMuc.setPhieuSuaChua(phieu);
+                hangMuc.setMaChiTietSC(maChiTiet);
+                hangMuc.setTenHangMuc(dong.getNString("TenHangMuc"));
+                hangMuc.setThoThucHien(new NhanVien(maTho, dong.getNString("TenTho")));
+                hangMuc.setThoiDiemDuKienBatDau(docThoiDiem(dong, "ThoiDiemDuKienBatDau"));
+                hangMuc.setThoiDiemDuKienXong(docThoiDiem(dong, "ThoiDiemDuKienXong"));
+                return new HangMucDangSua(hangMuc, dong.getString("MaNhanVienKiemTra"));
+            }
+        }
+    }
+
+    // Chỉ đưa vào bảng những vật tư đã xuất cho đúng hạng mục.
+    private List<VatTuDaCap> docVatTu(Connection ketNoi, String maChiTiet, String maPhieu) throws SQLException {
+        String sql = """
+                SELECT v.MaCapVatTu, p.MaPhuTung, p.TenPhuTung, p.DonViTinh, v.SoLuongCap, v.SoLuongThucDung,
+                    COALESCE((SELECT SUM(h.SoLuongHoan) FROM dbo.PhieuHoanVatTu h
+                              WHERE h.MaCapVatTu = v.MaCapVatTu), 0) AS DaHoan
+                FROM dbo.PhuTungSuDung v JOIN dbo.PhuTung p ON p.MaPhuTung = v.MaPhuTung
+                WHERE v.MaChiTietSC = ? AND v.MaPhieuSC = ?
+                ORDER BY p.MaPhuTung, v.ThoiDiem, v.MaCapVatTu
+                """;
+        List<VatTuDaCap> vatTu = new ArrayList<>();
+        try (PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
+            lenh.setString(1, maChiTiet);
+            lenh.setString(2, maPhieu);
+            try (ResultSet dong = lenh.executeQuery()) {
+                while (dong.next()) {
+                    PhuTung phuTung = new PhuTung();
+                    phuTung.setMaPhuTung(dong.getString("MaPhuTung"));
+                    phuTung.setTenPhuTung(dong.getNString("TenPhuTung"));
+                    phuTung.setDonViTinh(dong.getNString("DonViTinh"));
+                    vatTu.add(new VatTuDaCap(dong.getString("MaCapVatTu"), phuTung, dong.getDouble("SoLuongCap"),
+                            dong.getDouble("SoLuongThucDung"), dong.getDouble("DaHoan")));
+                }
+            }
+        }
+        return vatTu;
+    }
+
+    // Lấy các mục còn mở trong cùng hồ sơ để trình bày cảnh báo đa hạng mục.
+    private List<ChiTietSuaChua> docHangMucConLai(Connection ketNoi, String maPhieu, String maChiTiet)
+            throws SQLException {
+        String sql = """
+                SELECT c.MaChiTietSC, c.TenHangMuc, c.MaThoThucHien, n.HoTen
+                FROM dbo.ChiTietSuaChua c LEFT JOIN dbo.NhanVien n ON n.MaNhanVien = c.MaThoThucHien
+                WHERE c.MaPhieuSC = ? AND c.MaChiTietSC <> ? AND c.TrangThaiSua <> 'HOAN_THANH'
+                ORDER BY c.MaChiTietSC
+                """;
+        List<ChiTietSuaChua> conLai = new ArrayList<>();
+        try (PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
+            lenh.setString(1, maPhieu);
+            lenh.setString(2, maChiTiet);
+            try (ResultSet dong = lenh.executeQuery()) {
+                while (dong.next()) {
+                    ChiTietSuaChua muc = new ChiTietSuaChua();
+                    muc.setMaChiTietSC(dong.getString("MaChiTietSC"));
+                    muc.setTenHangMuc(dong.getNString("TenHangMuc"));
+                    String maTho = dong.getString("MaThoThucHien");
+                    if (maTho != null) {
+                        muc.setThoThucHien(new NhanVien(maTho, dong.getNString("HoTen")));
+                    }
+                    conLai.add(muc);
+                }
+            }
+        }
+        return conLai;
+    }
+
+    // Kiểm tra phát sinh chưa có quyết định trước khi chuyển hồ sơ.
+    private boolean coPhatSinhChoDuyet(Connection ketNoi, String maPhieu) throws SQLException {
+        String sql = """
+                SELECT TOP (1) MaPhatSinh FROM dbo.DeXuatPhatSinh WITH (HOLDLOCK)
+                WHERE MaPhieuSC = ? AND TrangThai = 'CHO_KHACH_DUYET'
+                """;
+        try (PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
+            lenh.setString(1, maPhieu);
+            try (ResultSet dong = lenh.executeQuery()) {
+                return dong.next();
+            }
+        }
+    }
+
+    // Kiểm tra lần cuối dựa trên số liệu trong giao dịch, tránh hoàn hai lần.
+    private void luuVatTu(Connection ketNoi, String maChiTiet, String maPhieu, String maTho,
+            Map<String, Double> soLuongDung) throws SQLException {
+        List<VatTuDaCap> daCap = docVatTu(ketNoi, maChiTiet, maPhieu);
+        if (soLuongDung.size() != daCap.size()) {
+            throw new SQLException("Danh sách vật tư đã thay đổi. Hãy mở lại hạng mục rồi kiểm tra.");
+        }
+        for (VatTuDaCap vatTu : daCap) {
+            Double thucDung = soLuongDung.get(vatTu.maCap());
+            if (thucDung == null || !vatTu.hopLe(thucDung)) {
+                throw new SQLException("Số lượng thực dùng không hợp lệ cho " + vatTu.phuTung().getTenPhuTung() + ".");
+            }
+            ghi(ketNoi, "UPDATE dbo.PhuTungSuDung SET SoLuongThucDung = ? WHERE MaCapVatTu = ?",
+                    thucDung, vatTu.maCap());
+            double canHoan = vatTu.tinhCanHoan(thucDung);
+            if (canHoan > 0) {
+                hoanKho(ketNoi, vatTu, canHoan, maTho);
+            }
+        }
+    }
+
+    // Cộng tồn và lấy số trước/sau từ cùng lệnh UPDATE để ghi biến động chính xác.
+    private void hoanKho(Connection ketNoi, VatTuDaCap vatTu, double soLuong, String maTho) throws SQLException {
+        String maVatTu = vatTu.phuTung().getMaPhuTung();
+        String lyDo = "Hoàn vật tư dư khi báo hoàn tất hạng mục";
+        String maHoan = sinhMa("HVT");
+        String sql = """
+                UPDATE dbo.PhuTung SET SoLuongTon = SoLuongTon + ?
+                OUTPUT deleted.SoLuongTon, inserted.SoLuongTon WHERE MaPhuTung = ?
+                """;
+        double tonTruoc;
+        double tonSau;
+        try (PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
+            lenh.setDouble(1, soLuong);
+            lenh.setString(2, maVatTu);
+            try (ResultSet dong = lenh.executeQuery()) {
+                if (!dong.next()) {
+                    throw new SQLException("Vật tư " + maVatTu + " không còn trong kho.");
+                }
+                tonTruoc = dong.getDouble(1);
+                tonSau = dong.getDouble(2);
+            }
+        }
+        ghi(ketNoi, """
+                INSERT INTO dbo.PhieuHoanVatTu (MaPhieuHoan, MaCapVatTu, MaPhuTung, SoLuongHoan, LyDo, NguoiHoan)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, maHoan, vatTu.maCap(), maVatTu, soLuong, lyDo, maTho);
+        ghi(ketNoi, """
+                INSERT INTO dbo.BienDongKho
+                    (MaBienDong, MaPhuTung, LoaiBienDong, SoLuongThayDoi, TonTruoc, TonSau, MaChungTu, NguoiThucHien, LyDo)
+                VALUES (?, ?, 'HOAN_KHO', ?, ?, ?, ?, ?, ?)
+                """, sinhMa("BDK"), maVatTu, soLuong, tonTruoc, tonSau, maHoan, maTho, lyDo);
+    }
+
+    // Lưu ghi nhận theo mã hạng mục trong lịch sử thông báo của thợ, tránh đổi cấu trúc SQL.
+    private void luuKetQua(Connection ketNoi, String maChiTiet, String maTho, String ketQua) throws SQLException {
+        ghi(ketNoi, """
+                INSERT INTO dbo.ThongBao (MaThongBao, NguoiNhan, TieuDe, NoiDung, Loai, MaLienKet, DaDoc)
+                VALUES (?, ?, N'Kết quả thực hiện hạng mục', ?, 'SUA_CHUA', ?, 1)
+                """, sinhMa("TB"), maTho, ketQua, maChiTiet);
+    }
+
+    // Phiếu sắp chuyển nghiệm thu phải có người kiểm tra nhận được việc.
+    private void kiemTraNguoiNghiemThu(boolean hangMucCuoi, String maNguoiKiemTra) throws SQLException {
+        if (hangMucCuoi && (maNguoiKiemTra == null || maNguoiKiemTra.isBlank())) {
+            throw new SQLException("Phiếu chưa được phân công nhân viên kiểm tra để nghiệm thu.");
+        }
+    }
+
+    // Đồng bộ lệnh sửa, phiếu tiếp nhận và thông báo vào đúng hàng chờ 02.6.
+    private void chuyenNghiemThu(Connection ketNoi, HangMucDangSua duLieu, String ketQua) throws SQLException {
+        PhieuSuaChua phieu = duLieu.hangMuc().getPhieuSuaChua();
+        String maPhieu = phieu.getPhieuTiepNhan().getMaPhieu();
+        ghi(ketNoi, """
+                UPDATE dbo.PhieuSuaChua SET TrangThai = 'CHO_NGHIEM_THU', ThoiDiemHoanTat = SYSDATETIME()
+                WHERE MaPhieuSC = ?
+                """, phieu.getMaPhieuSC());
+        ghi(ketNoi, """
+                UPDATE dbo.PhieuTiepNhan SET TrangThaiHoSo = 'CHO_NGHIEM_THU' WHERE MaPhieu = ?
+                """, maPhieu);
+        String noiDung = "Phiếu " + maPhieu + " đã hoàn tất các hạng mục. Kết quả mục cuối: " + ketQua;
+        thongBaoDAO.taoThongBao(ketNoi, sinhMa("TB"), duLieu.maNguoiKiemTra(), "Xe chờ nghiệm thu",
+                noiDung.substring(0, Math.min(noiDung.length(), 1000)), "NGHIEM_THU", phieu.getMaPhieuSC());
+    }
+
+    // Đẩy việc chờ sớm nhất của chính thợ lên hàng đã giao khi thợ vừa rảnh.
+    private void dayHangCho(Connection ketNoi, String maTho) throws SQLException {
+        String sql = """
+                ;WITH ViecKeTiep AS (
+                    SELECT TOP (1) c.MaChiTietSC
+                    FROM dbo.ChiTietSuaChua c
+                    JOIN dbo.PhieuSuaChua s ON s.MaPhieuSC = c.MaPhieuSC
+                    JOIN dbo.PhieuTiepNhan p ON p.MaPhieu = s.MaPhieuTiepNhan
+                    WHERE c.MaThoThucHien = ? AND c.TrangThaiPhanCong = 'HANG_CHO'
+                      AND c.TrangThaiSua = 'CHO_SUA' AND p.TrangThaiHoSo = 'DANG_SUA_CHUA'
+                      AND s.TrangThai IN ('CHO_SUA', 'DANG_SUA', 'CAN_SUA_LAI')
+                    ORDER BY COALESCE(c.ThoiDiemDuKienBatDau, s.ThoiDiemPhatHanh), c.MaChiTietSC
+                )
+                UPDATE c SET TrangThaiPhanCong = 'DA_GIAO'
+                OUTPUT inserted.MaChiTietSC
+                FROM dbo.ChiTietSuaChua c JOIN ViecKeTiep v ON v.MaChiTietSC = c.MaChiTietSC
+                """;
+        try (PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
+            lenh.setString(1, maTho);
+            String maViec = null;
+            try (ResultSet dong = lenh.executeQuery()) {
+                if (dong.next()) {
+                    maViec = dong.getString(1);
+                }
+            }
+            if (maViec != null) {
+                thongBaoDAO.taoThongBao(ketNoi, sinhMa("TB"), maTho, "Có hạng mục mới được giao",
+                        "Hạng mục " + maViec + " đã được đưa ra khỏi hàng chờ.", "SUA_CHUA", maViec);
+            }
+        }
+    }
+
+    // Ghi dữ liệu với tham số JDBC và xác nhận đúng một dòng thay đổi.
+    private void ghi(Connection ketNoi, String sql, Object... giaTri) throws SQLException {
+        try (PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
+            for (int i = 0; i < giaTri.length; i++) {
+                lenh.setObject(i + 1, giaTri[i]);
+            }
+            if (lenh.executeUpdate() != 1) {
+                throw new SQLException("Dữ liệu đã thay đổi. Vui lòng tải lại hạng mục.");
+            }
+        }
+    }
+
+    // Ràng buộc vai trò và mã nhân viên tại tầng dữ liệu.
+    private String layMaTho() throws SQLException {
+        if (!SessionNguoiDung.daDangNhap() || !"NHAN_VIEN_SUA_CHUA".equals(SessionNguoiDung.getVaiTro())) {
+            throw new SQLException("Chỉ Nhân viên sửa chữa được thực hiện hạng mục.");
+        }
+        return SessionNguoiDung.getMaNhanVien();
+    }
+
+    // Đọc giờ dự kiến, cho phép phiếu chưa được lên lịch.
+    private LocalDateTime docThoiDiem(ResultSet dong, String cot) throws SQLException {
+        Timestamp thoiDiem = dong.getTimestamp(cot);
+        return thoiDiem == null ? null : thoiDiem.toLocalDateTime();
+    }
+
+    // Dùng tiền tố chứng từ hiện tại và giữ mã trong giới hạn 30 ký tự.
+    private String sinhMa(String tienTo) {
+        return tienTo + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
+    }
+}

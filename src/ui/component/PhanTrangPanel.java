@@ -22,6 +22,7 @@ public class PhanTrangPanel extends JPanel {
     }
 
     private final boolean gon;
+    private final String tenBanGhiGon;
     private final JPanel pnlDieuKhien;
     private final JLabel lblThongTin;
     private final JButton btnTruoc;
@@ -38,16 +39,21 @@ public class PhanTrangPanel extends JPanel {
     }
 
     public PhanTrangPanel(boolean gon) {
-        this(gon, 14);
+        this(gon, 14, "phiếu");
     }
 
     // Cho phép bỏ đệm ngang khi thẻ chứa bảng cũng đã có đệm.
     public PhanTrangPanel(int demNgang) {
-        this(false, demNgang);
+        this(false, demNgang, "phiếu");
     }
 
-    private PhanTrangPanel(boolean gon, int demNgang) {
+    public PhanTrangPanel(boolean gon, String tenBanGhiGon) {
+        this(gon, 14, tenBanGhiGon);
+    }
+
+    private PhanTrangPanel(boolean gon, int demNgang, String tenBanGhiGon) {
         this.gon = gon;
+        this.tenBanGhiGon = tenBanGhiGon;
         setLayout(new BorderLayout(8, 0));
         setOpaque(false);
         setBorder(BorderFactory.createCompoundBorder(
@@ -112,7 +118,7 @@ public class PhanTrangPanel extends JPanel {
                 + " hồ sơ · Giới hạn: " + SO_DONG_MOI_TRANG + " dòng / trang (Truy vấn phân trang SQL)");
         if (gon) {
             lblThongTin.setText("Hiển thị " + batDau + "–" + ketThuc + " / " + this.tongBanGhi
-                    + " phiếu · Giới hạn: " + SO_DONG_MOI_TRANG + " dòng / trang · Trang "
+                    + " " + tenBanGhiGon + " · Giới hạn: " + SO_DONG_MOI_TRANG + " dòng / trang · Trang "
                     + this.trangHienTai + " / " + this.tongSoTrang);
         }
         lblTrang.setText("Trang " + this.trangHienTai + " / " + this.tongSoTrang);
