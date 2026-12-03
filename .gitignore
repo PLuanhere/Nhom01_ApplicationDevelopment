@@ -9,7 +9,7 @@
 *.hprof
 hs_err_pid*
 replay_pid*
-
+my-seft.md
 # ==========================================
 # 2. Local Configuration & Credentials
 # ==========================================

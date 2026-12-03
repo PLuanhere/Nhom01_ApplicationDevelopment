@@ -1,14 +1,12 @@
 package entity;
 
 /**
- * Dữ liệu đầu vào để factory của {@link HoaDon} tạo object graph hai chiều
- * HoaDon - ChiTietHoaDon mà không cần giữ mã hóa đơn dạng chuỗi.
+ * Dữ liệu snapshot đầu vào để factory của {@link HoaDon} tạo object graph hai
+ * chiều HoaDon - ChiTietHoaDon mà không phụ thuộc danh mục dịch vụ/phụ tùng.
  */
 public record DuLieuChiTietHoaDon(
         String maChiTietHD,
         LoaiDongHoaDon loaiDong,
-        DichVu dichVu,
-        PhuTung phuTung,
         String tenHangMuc,
         String donViTinh,
         double soLuong,

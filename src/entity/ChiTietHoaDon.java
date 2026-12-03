@@ -3,15 +3,17 @@ package entity;
 import java.util.Objects;
 
 /**
- * Dòng chi tiết hóa đơn lưu snapshot tên hạng mục, đơn vị tính và đơn giá tại thời điểm lập.
+ * Dòng chi tiết hóa đơn lưu snapshot hạng mục tại thời điểm lập.
+ *
+ * <p>Chi tiết hóa đơn không giữ tham chiếu đến danh mục {@link DichVu} hoặc
+ * {@link PhuTung}. Nhờ đó, việc đổi tên, đơn vị tính hoặc giá danh mục sau này
+ * không làm thay đổi nội dung hóa đơn lịch sử.</p>
  */
 public class ChiTietHoaDon {
 
     private String maChiTietHD;
     private HoaDon hoaDon;
     private LoaiDongHoaDon loaiDong;
-    private DichVu dichVu;
-    private PhuTung phuTung;
     private String tenHangMuc;
     private String donViTinh;
     private double soLuong;
@@ -21,18 +23,14 @@ public class ChiTietHoaDon {
     }
 
     public ChiTietHoaDon(String maChiTietHD, HoaDon hoaDon, LoaiDongHoaDon loaiDong,
-                         DichVu dichVu, PhuTung phuTung, String tenHangMuc,
-                        String donViTinh, double soLuong, long donGia) {
+                         String tenHangMuc, String donViTinh, double soLuong, long donGia) {
         setMaChiTietHD(maChiTietHD);
         setHoaDon(hoaDon);
         setLoaiDong(loaiDong);
-        setDichVu(dichVu);
-        setPhuTung(phuTung);
         setTenHangMuc(tenHangMuc);
         setDonViTinh(donViTinh);
         setSoLuong(soLuong);
         setDonGia(donGia);
-        kiemTraNguonHangMuc();
     }
 
     public String getMaChiTietHD() {
@@ -64,11 +62,6 @@ public class ChiTietHoaDon {
         }
         this.loaiDong = loaiDong;
     }
-
-    public DichVu getDichVu() { return dichVu; }
-    public void setDichVu(DichVu dichVu) { this.dichVu = dichVu; }
-    public PhuTung getPhuTung() { return phuTung; }
-    public void setPhuTung(PhuTung phuTung) { this.phuTung = phuTung; }
 
     public String getTenHangMuc() {
         return tenHangMuc;
@@ -136,16 +129,4 @@ public class ChiTietHoaDon {
         return giaTri.trim();
     }
 
-    private void kiemTraNguonHangMuc() {
-        if (loaiDong == null) return;
-        if (loaiDong == LoaiDongHoaDon.CONG_SUA_CHUA && dichVu == null) {
-            throw new IllegalArgumentException("Dòng công sửa chữa phải tham chiếu dịch vụ.");
-        }
-        if (loaiDong == LoaiDongHoaDon.PHU_TUNG && phuTung == null) {
-            throw new IllegalArgumentException("Dòng phụ tùng phải tham chiếu phụ tùng.");
-        }
-        if (dichVu != null && phuTung != null) {
-            throw new IllegalArgumentException("Một dòng hóa đơn không được đồng thời tham chiếu dịch vụ và phụ tùng.");
-        }
-    }
 }

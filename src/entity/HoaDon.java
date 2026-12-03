@@ -54,8 +54,8 @@ public class HoaDon {
             KhachHang khachHang, Xe xe, LoaiHoaDon loaiHoaDon, TrangThaiHoaDon trangThai,
             NhanVien nguoiLap, LocalDateTime thoiDiemLap, String ghiChu,
             List<DuLieuChiTietHoaDon> duLieuChiTiet) {
-        if (duLieuChiTiet == null) {
-            throw new IllegalArgumentException("Dữ liệu chi tiết hóa đơn không được để trống.");
+        if (duLieuChiTiet == null || duLieuChiTiet.isEmpty()) {
+            throw new IllegalArgumentException("Hóa đơn phải có ít nhất một dòng chi tiết.");
         }
         HoaDon hoaDon = new HoaDon(maHoaDon, phieuSuaChua, hoaDonGoc, khachHang, xe,
                 loaiHoaDon, trangThai, nguoiLap, thoiDiemLap, ghiChu, List.of());
@@ -65,8 +65,7 @@ public class HoaDon {
                 throw new IllegalArgumentException("Dữ liệu một dòng hóa đơn không được là null.");
             }
             chiTietDaLap.add(new ChiTietHoaDon(duLieu.maChiTietHD(), hoaDon, duLieu.loaiDong(),
-                    duLieu.dichVu(), duLieu.phuTung(), duLieu.tenHangMuc(), duLieu.donViTinh(),
-                    duLieu.soLuong(), duLieu.donGia()));
+                    duLieu.tenHangMuc(), duLieu.donViTinh(), duLieu.soLuong(), duLieu.donGia()));
         }
         hoaDon.danhSachChiTiet = chiTietDaLap;
         return hoaDon;
@@ -167,8 +166,6 @@ public class HoaDon {
                     chiTiet.getMaChiTietHD(),
                     this,
                     chiTiet.getLoaiDong(),
-                    chiTiet.getDichVu(),
-                    chiTiet.getPhuTung(),
                     chiTiet.getTenHangMuc(),
                     chiTiet.getDonViTinh(),
                     chiTiet.getSoLuong(),
