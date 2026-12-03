@@ -9,6 +9,8 @@ import ui.screen.kiemtra.TongQuanKiemTraPanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel.DichDenKpi;
 import ui.screen.quanly.DichVuPanel;
 import ui.screen.quanly.NhanVienPanel;
+import ui.screen.suachua.ViecCuaToiPanel;
+import ui.screen.suachua.ThucHienHangMucPanel;
 import entity.TaiKhoan;
 import entity.ThongBao;
 import java.awt.BorderLayout;
@@ -39,7 +41,6 @@ import session.SessionNguoiDung;
 
 /**
  * Cua so chinh Desktop chuan Figma Trang 6 (mo toan man hinh MAXIMIZED_BOTH sau dang nhap).
- * - Khong co thanh search o Header & khong co phim tat Ctrl+K.
  * - Nhan vien Fulltime (khong chia ca).
  * - Dong bo cham do chinh xac tren Topbar va tung muc Sidebar bang ket noi doc ngan han tren luong nen.
  */
@@ -65,6 +66,8 @@ public class MainFrame extends JFrame {
     private NghiemThuXePanel nghiemThuXePanel;
     private NhanVienPanel nhanVienPanel;
     private DichVuPanel dichVuPanel;
+    private ViecCuaToiPanel viecCuaToiPanel;
+    private ThucHienHangMucPanel thucHienHangMucPanel;
 
     public MainFrame(TaiKhoan taiKhoan) {
         this.taiKhoan = taiKhoan;
@@ -163,6 +166,9 @@ public class MainFrame extends JFrame {
                 if (tongQuanKiemTraPanel != null && tongQuanKiemTraPanel.isShowing()) {
                     tongQuanKiemTraPanel.lamMoi();
                 }
+                if (viecCuaToiPanel != null && viecCuaToiPanel.isShowing()) {
+                    viecCuaToiPanel.lamMoi();
+                }
             }
         });
         timerThongBao.start();
@@ -197,6 +203,10 @@ public class MainFrame extends JFrame {
 
     // Trả kết quả điều hướng để chỉ đánh dấu đã đọc khi người dùng đồng ý chuyển màn.
     private boolean chuyenManHinhNoiBo(String maManHinh, String maPhieuNghiemThu, BoLoc boLocKiemTra) {
+        if (thucHienHangMucPanel != null && thucHienHangMucPanel.isVisible() && !thucHienHangMucPanel.coTheRoiMan()) {
+            sidebarPanel.chonMenu("SC_VIEC");
+            return false;
+        }
         // Giữ dữ liệu chưa lưu trên màn kiểm tra khi chuyển mục.
         if (danhSachPhieuKiemTraPanel != null && !danhSachPhieuKiemTraPanel.coTheDoiMuc()) {
             sidebarPanel.chonMenu("KT_PHIEU");
@@ -209,6 +219,9 @@ public class MainFrame extends JFrame {
         cardLayout.show(pnlNoiDung, maManHinh);
         sidebarPanel.chonMenu(maManHinh);
         topbarPanel.capNhatBreadcrumb(mapTenManHinh.getOrDefault(maManHinh, maManHinh));
+        if ("SC_VIEC".equals(maManHinh) && viecCuaToiPanel != null) {
+            viecCuaToiPanel.lamMoi();
+        }
         if ("KT_TONG_QUAN".equals(maManHinh) && tongQuanKiemTraPanel != null) {
             tongQuanKiemTraPanel.lamMoi();
         } else if ("KT_PHIEU".equals(maManHinh) && danhSachPhieuKiemTraPanel != null) {
@@ -231,11 +244,30 @@ public class MainFrame extends JFrame {
         return true;
     }
 
+    // Mở màn con 03.2 và giữ mục Việc của tôi được chọn trên sidebar.
+    private void moThucHienHangMuc(String maChiTiet) {
+        cardLayout.show(pnlNoiDung, "SC_THUC_HIEN");
+        sidebarPanel.chonMenu("SC_VIEC");
+        thucHienHangMucPanel.moHangMuc(maChiTiet);
+    }
+
+    // Trở về danh sách và đồng bộ chấm đỏ sau khi báo hoàn tất.
+    private void quayLaiDanhSachSuaChua() {
+        if (chuyenManHinhNoiBo("SC_VIEC", null, null)) {
+            lamMoiThongBaoVaTrangThaiSql();
+        }
+    }
+
     // Từ thông báo chờ nghiệm thu, mở đúng phiếu thay vì chỉ mở hàng chờ.
     private boolean moManHinhTuThongBao(ThongBao thongBao) {
         String maManHinh = anhXaManHinhTuThongBao(thongBao.getLoai());
         String maPhieu = "KT_NGHIEM_THU".equals(maManHinh) ? thongBao.getMaLienKet() : null;
-        return chuyenManHinhNoiBo(maManHinh, maPhieu, null);
+        boolean daChuyen = chuyenManHinhNoiBo(maManHinh, maPhieu, null);
+        if (daChuyen && "SC_VIEC".equals(maManHinh) && viecCuaToiPanel != null
+                && thongBao.getMaLienKet() != null && !thongBao.getMaLienKet().isBlank()) {
+            viecCuaToiPanel.moHangMuc(thongBao.getMaLienKet());
+        }
+        return daChuyen;
     }
 
     // Từ Tổng quan, hai thẻ kiểm tra mở thẳng đúng tab thay vì giữ tab cũ.
@@ -649,6 +681,12 @@ public class MainFrame extends JFrame {
         } else if ("QL_DICH_VU".equals(ma)) {
             dichVuPanel = new DichVuPanel();
             dangKyManHinh(ma, dichVuPanel);
+        } else if ("SC_VIEC".equals(ma)) {
+            viecCuaToiPanel = new ViecCuaToiPanel(taiKhoan, this::lamMoiThongBaoVaTrangThaiSql, this::moThucHienHangMuc);
+            dangKyManHinh(ma, viecCuaToiPanel);
+            thucHienHangMucPanel = new ThucHienHangMucPanel(this::quayLaiDanhSachSuaChua,
+                    ten -> topbarPanel.capNhatBreadcrumb(ten));
+            dangKyManHinh("SC_THUC_HIEN", thucHienHangMucPanel);
         } else {
             pnlNoiDung.add(new KhungChoManHinhPanel(maFigma, tieuDeTrang, moTa, nutChinh, phuTrach, goiY, laTongQuan), ma);
         }
