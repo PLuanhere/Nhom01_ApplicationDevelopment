@@ -8,7 +8,9 @@ import entity.ThongBao;
 import entity.TongQuanKiemTra;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Cursor;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
@@ -25,6 +27,7 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
+import javax.swing.OverlayLayout;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import ui.component.NhanBoGocLabel;
@@ -45,10 +48,15 @@ public class TongQuanKiemTraPanel extends JPanel {
     private static final Color MAU_THONG_TIN = new Color(0x075985);
     private static final String TEN_FONT = layTenFont();
 
+    public enum DichDenKpi {
+        CHO_KIEM_TRA, TRE_HAN, BAO_GIA, NGHIEM_THU
+    }
+
     private final transient TaiKhoan taiKhoan;
     private final transient TongQuanKiemTraDAO tongQuanDAO = new TongQuanKiemTraDAO();
     private final transient ThongBaoDAO thongBaoDAO = new ThongBaoDAO();
-    private final transient Consumer<String> moManHinh;
+    private final transient Consumer<ThongBao> moManHinh;
+    private final transient Consumer<DichDenKpi> moDichDenKpi;
     private final transient Runnable lamMoiChamDo;
 
     // Các nhãn được cập nhật sau khi truy vấn SQL hoàn tất.
@@ -66,10 +74,12 @@ public class TongQuanKiemTraPanel extends JPanel {
     private boolean dangTai;
     private boolean choDanhDauTatCa;
 
-    public TongQuanKiemTraPanel(TaiKhoan taiKhoan, Consumer<String> moManHinh, Runnable lamMoiChamDo) {
+    public TongQuanKiemTraPanel(TaiKhoan taiKhoan, Consumer<ThongBao> moManHinh,
+            Consumer<DichDenKpi> moDichDenKpi, Runnable lamMoiChamDo) {
         super(new BorderLayout());
         this.taiKhoan = taiKhoan;
         this.moManHinh = moManHinh;
+        this.moDichDenKpi = moDichDenKpi;
         this.lamMoiChamDo = lamMoiChamDo;
         dungGiaoDien();
     }
@@ -90,13 +100,13 @@ public class TongQuanKiemTraPanel extends JPanel {
 
         JPanel kpi = new JPanel(new GridLayout(1, 4, 12, 0));
         kpi.setOpaque(false);
-        kpi.add(taoTheKpi("Chờ kiểm tra", lblChoKiemTra, "Phiếu mới được phân công", Color.WHITE, MAU_VIEN));
+        kpi.add(taoTheKpi("Chờ kiểm tra", lblChoKiemTra, "Phiếu mới được phân công", Color.WHITE, MAU_VIEN, DichDenKpi.CHO_KIEM_TRA));
         kpi.add(taoTheKpi("Trễ hạn trả kết quả", lblTreHan, "Đã quá giờ hẹn — xử lý ngay!",
-                new Color(0xFEE2E2), MAU_VIEN_DO));
+                new Color(0xFEE2E2), MAU_VIEN_DO, DichDenKpi.TRE_HAN));
         kpi.add(taoTheKpi("Chờ khách chốt giá", lblChoChotGia, "Đã báo giá — chờ phản hồi",
-                new Color(0xFEF3C7), new Color(0xFCD34D)));
+                new Color(0xFEF3C7), new Color(0xFCD34D), DichDenKpi.BAO_GIA));
         kpi.add(taoTheKpi("Chờ nghiệm thu sau sửa", lblChoNghiemThu, "Thợ vừa báo hoàn tất",
-                new Color(0xE2F3EB), new Color(0x9CD8BC)));
+                new Color(0xE2F3EB), new Color(0x9CD8BC), DichDenKpi.NGHIEM_THU));
         themKhoi(noiDung, kpi, 12);
 
         TheBoGocPanel banner = new TheBoGocPanel(new BorderLayout(8, 0), 6,
@@ -133,7 +143,8 @@ public class TongQuanKiemTraPanel extends JPanel {
     }
 
     // Tạo một thẻ KPI với màu nền, viền và cỡ số theo thiết kế.
-    private JPanel taoTheKpi(String ten, JLabel giaTri, String ghiChu, Color nen, Color vien) {
+    private JPanel taoTheKpi(String ten, JLabel giaTri, String ghiChu, Color nen, Color vien,
+            DichDenKpi dichDen) {
         TheBoGocPanel the = new TheBoGocPanel(null, 7, nen, vien);
         the.setLayout(new BoxLayout(the, BoxLayout.Y_AXIS));
         the.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
@@ -144,7 +155,42 @@ public class TongQuanKiemTraPanel extends JPanel {
         the.add(giaTri);
         the.add(Box.createVerticalStrut(4));
         the.add(taoNhan(ghiChu, 11, false, mauNhan));
-        return the;
+
+        // Nút phủ toàn thẻ để nhấp vào tiêu đề, số liệu hay khoảng trống đều mở danh sách.
+        JButton nutMo = new JButton();
+        nutMo.setContentAreaFilled(false);
+        nutMo.setBorder(BorderFactory.createEmptyBorder());
+        nutMo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        nutMo.getAccessibleContext().setAccessibleName("Mở " + ten);
+        nutMo.addActionListener(e -> moDichDenKpi.accept(dichDen));
+        nutMo.getModel().addChangeListener(e -> capNhatVienKpi(the, nutMo, vien));
+        nutMo.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusGained(java.awt.event.FocusEvent e) {
+                capNhatVienKpi(the, nutMo, vien);
+            }
+
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                capNhatVienKpi(the, nutMo, vien);
+            }
+        });
+        JPanel khung = new JPanel();
+        khung.setOpaque(false);
+        khung.setLayout(new OverlayLayout(khung));
+        nutMo.setAlignmentX(Component.CENTER_ALIGNMENT);
+        nutMo.setAlignmentY(Component.CENTER_ALIGNMENT);
+        nutMo.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        the.setAlignmentX(Component.CENTER_ALIGNMENT);
+        the.setAlignmentY(Component.CENTER_ALIGNMENT);
+        khung.add(nutMo);
+        khung.add(the);
+        return khung;
+    }
+
+    // Hiện viền tương tác khi rê chuột hoặc dùng Tab để chọn thẻ.
+    private void capNhatVienKpi(TheBoGocPanel the, JButton nutMo, Color vien) {
+        the.setMauVienBoGoc(nutMo.isFocusOwner() || nutMo.getModel().isRollover() ? MAU_XANH : vien);
     }
 
     // Đặt số chưa đọc cạnh tiêu đề và nút đánh dấu ở mép phải.
@@ -336,11 +382,10 @@ public class TongQuanKiemTraPanel extends JPanel {
         the.add(chu, BorderLayout.CENTER);
 
         if (!maMan.isEmpty()) {
-            String maDich = maMan;
             JButton nutMo = ThemeFlatLaf.taoNutChinh(tenNut);
             cauHinhNut(nutMo, true);
             nutMo.setToolTipText(thongBao.getMaLienKet());
-            nutMo.addActionListener(e -> moManHinh.accept(maDich));
+            nutMo.addActionListener(e -> moManHinh.accept(thongBao));
             JPanel viTriNut = new JPanel(new GridBagLayout());
             viTriNut.setOpaque(false);
             viTriNut.add(nutMo);

@@ -2,8 +2,11 @@ package ui.component;
 
 import connectDB.ConnectDB;
 import dao.ThongBaoDAO;
+import dao.DanhSachPhieuKiemTraDAO.BoLoc;
 import ui.screen.kiemtra.DanhSachPhieuKiemTraPanel;
+import ui.screen.kiemtra.NghiemThuXePanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel;
+import ui.screen.kiemtra.TongQuanKiemTraPanel.DichDenKpi;
 import entity.TaiKhoan;
 import entity.ThongBao;
 import java.awt.BorderLayout;
@@ -57,6 +60,7 @@ public class MainFrame extends JFrame {
     private final Timer timerThongBao;
     private TongQuanKiemTraPanel tongQuanKiemTraPanel;
     private DanhSachPhieuKiemTraPanel danhSachPhieuKiemTraPanel;
+    private NghiemThuXePanel nghiemThuXePanel;
 
     public MainFrame(TaiKhoan taiKhoan) {
         this.taiKhoan = taiKhoan;
@@ -184,10 +188,19 @@ public class MainFrame extends JFrame {
     }
 
     public void chuyenManHinh(String maManHinh) {
+        chuyenManHinhNoiBo(maManHinh, null, null);
+    }
+
+    // Trả kết quả điều hướng để chỉ đánh dấu đã đọc khi người dùng đồng ý chuyển màn.
+    private boolean chuyenManHinhNoiBo(String maManHinh, String maPhieuNghiemThu, BoLoc boLocKiemTra) {
         // Giữ dữ liệu chưa lưu trên màn kiểm tra khi chuyển mục.
         if (danhSachPhieuKiemTraPanel != null && !danhSachPhieuKiemTraPanel.coTheDoiMuc()) {
             sidebarPanel.chonMenu("KT_PHIEU");
-            return;
+            return false;
+        }
+        if (nghiemThuXePanel != null && nghiemThuXePanel.isVisible() && !nghiemThuXePanel.coTheDoiMuc()) {
+            sidebarPanel.chonMenu("KT_NGHIEM_THU");
+            return false;
         }
         cardLayout.show(pnlNoiDung, maManHinh);
         sidebarPanel.chonMenu(maManHinh);
@@ -195,7 +208,35 @@ public class MainFrame extends JFrame {
         if ("KT_TONG_QUAN".equals(maManHinh) && tongQuanKiemTraPanel != null) {
             tongQuanKiemTraPanel.lamMoi();
         } else if ("KT_PHIEU".equals(maManHinh) && danhSachPhieuKiemTraPanel != null) {
-            danhSachPhieuKiemTraPanel.moDanhSach();
+            if (boLocKiemTra == null) {
+                danhSachPhieuKiemTraPanel.moDanhSach();
+            } else {
+                danhSachPhieuKiemTraPanel.moDanhSach(boLocKiemTra);
+            }
+        } else if ("KT_NGHIEM_THU".equals(maManHinh) && nghiemThuXePanel != null) {
+            if (maPhieuNghiemThu == null || maPhieuNghiemThu.isBlank()) {
+                nghiemThuXePanel.moDanhSach();
+            } else {
+                nghiemThuXePanel.moPhieu(maPhieuNghiemThu);
+            }
+        }
+        return true;
+    }
+
+    // Từ thông báo chờ nghiệm thu, mở đúng phiếu thay vì chỉ mở hàng chờ.
+    private boolean moManHinhTuThongBao(ThongBao thongBao) {
+        String maManHinh = anhXaManHinhTuThongBao(thongBao.getLoai());
+        String maPhieu = "KT_NGHIEM_THU".equals(maManHinh) ? thongBao.getMaLienKet() : null;
+        return chuyenManHinhNoiBo(maManHinh, maPhieu, null);
+    }
+
+    // Từ Tổng quan, hai thẻ kiểm tra mở thẳng đúng tab thay vì giữ tab cũ.
+    private void moDichDenKpi(DichDenKpi dichDen) {
+        switch (dichDen) {
+            case CHO_KIEM_TRA -> chuyenManHinhNoiBo("KT_PHIEU", null, BoLoc.CHO_KIEM_TRA);
+            case TRE_HAN -> chuyenManHinhNoiBo("KT_PHIEU", null, BoLoc.TRE_HAN);
+            case BAO_GIA -> chuyenManHinh("KT_BAO_GIA");
+            case NGHIEM_THU -> chuyenManHinh("KT_NGHIEM_THU");
         }
     }
 
@@ -344,9 +385,7 @@ public class MainFrame extends JFrame {
                                     new ThongBaoPopover.SuKienThongBao() {
                                         @Override
                                         public void khiChonThongBao(final ThongBao tb) {
-                                            String manDich = anhXaManHinhTuThongBao(tb.getLoai());
-                                            chuyenManHinh(manDich);
-                                            if (!tb.isDaDoc()) {
+                                            if (moManHinhTuThongBao(tb) && !tb.isDaDoc()) {
                                                 danhDauThongBaoTrenLuongNen(tb.getMaThongBao(), false);
                                             }
                                         }
@@ -585,13 +624,17 @@ public class MainFrame extends JFrame {
         mapTenManHinh.put(ma, tenMenu);
         // Gắn màn nghiệp vụ của nhóm kiểm tra vào bộ khung chung.
         if ("KT_TONG_QUAN".equals(ma)) {
-            tongQuanKiemTraPanel = new TongQuanKiemTraPanel(taiKhoan, this::chuyenManHinh,
-                    this::lamMoiThongBaoVaTrangThaiSql);
+            tongQuanKiemTraPanel = new TongQuanKiemTraPanel(taiKhoan, this::moManHinhTuThongBao,
+                    this::moDichDenKpi, this::lamMoiThongBaoVaTrangThaiSql);
             dangKyManHinh(ma, tongQuanKiemTraPanel);
         } else if ("KT_PHIEU".equals(ma)) {
             danhSachPhieuKiemTraPanel = new DanhSachPhieuKiemTraPanel(taiKhoan, this::lamMoiThongBaoVaTrangThaiSql,
                     () -> chuyenManHinh("KT_BAO_GIA"), ten -> topbarPanel.capNhatBreadcrumb(ten));
             dangKyManHinh(ma, danhSachPhieuKiemTraPanel);
+        } else if ("KT_NGHIEM_THU".equals(ma)) {
+            nghiemThuXePanel = new NghiemThuXePanel(ten -> topbarPanel.capNhatBreadcrumb(ten),
+                    this::lamMoiThongBaoVaTrangThaiSql);
+            dangKyManHinh(ma, nghiemThuXePanel);
         } else {
             pnlNoiDung.add(new KhungChoManHinhPanel(maFigma, tieuDeTrang, moTa, nutChinh, phuTrach, goiY, laTongQuan), ma);
         }
