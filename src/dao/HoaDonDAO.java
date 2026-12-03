@@ -1,0 +1,191 @@
+package dao;
+
+import connectDB.ConnectDB;
+import entity.DuLieuChiTietHoaDon;
+import entity.LoaiDongHoaDon;
+import entity.ThongTinGarage;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Dữ liệu đọc phục vụ màn lập, xem và in hóa đơn bất biến. */
+public class HoaDonDAO {
+    public static final int SO_DONG_MOI_TRANG = 10;
+
+    public record HoSoLapHoaDon(String maPhieuSC, String maPhieuTiepNhan, String maKhachHang,
+            String tenKhachHang, String soDienThoai, String maXe, String bienSo, String tenXe,
+            LocalDateTime thoiDiemHoanTat, boolean daCoHoaDonChinh) {
+    }
+
+    public record TrangHoSo(int trang, int tongBanGhi, List<HoSoLapHoaDon> danhSach) {
+    }
+
+    public record HoaDonTomTat(String maHoaDon, String maPhieuSC, String maHoaDonGoc,
+            String tenKhachHang, String soDienThoai, String bienSo, String tenXe,
+            String loaiHoaDon, String trangThai, String nguoiLap, LocalDateTime thoiDiemLap,
+            String ghiChu, long tongTien, List<DuLieuChiTietHoaDon> chiTiet) {
+    }
+
+    public TrangHoSo layTrangHoSoChoLap(String tuKhoa, int trang) throws SQLException {
+        String mauTim = "%" + chuanHoa(tuKhoa) + "%";
+        String dieuKien = " FROM dbo.PhieuSuaChua sc "
+                + "JOIN dbo.PhieuTiepNhan p ON p.MaPhieu = sc.MaPhieuTiepNhan "
+                + "JOIN dbo.KhachHang k ON k.MaKH = p.MaKH "
+                + "JOIN dbo.Xe x ON x.MaXe = p.MaXe "
+                + "WHERE sc.TrangThai = 'DA_NGHIEM_THU' "
+                + "AND (sc.MaPhieuSC LIKE ? OR p.MaPhieu LIKE ? OR k.HoTen LIKE ? "
+                + "OR k.SoDienThoai LIKE ? OR x.BienSo LIKE ?) ";
+        try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            int tongBanGhi;
+            try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*)" + dieuKien)) {
+                ganMauTim(ps, mauTim);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    tongBanGhi = rs.getInt(1);
+                }
+            }
+            int tongTrang = Math.max(1, (tongBanGhi + SO_DONG_MOI_TRANG - 1) / SO_DONG_MOI_TRANG);
+            int trangHopLe = Math.max(1, Math.min(trang, tongTrang));
+            String sql = "SELECT sc.MaPhieuSC, p.MaPhieu, k.MaKH, k.HoTen, k.SoDienThoai, "
+                    + "x.MaXe, x.BienSo, x.HangXe, x.Model, sc.ThoiDiemHoanTat, "
+                    + "CASE WHEN EXISTS (SELECT 1 FROM dbo.HoaDon hd WHERE hd.MaPhieuSC = sc.MaPhieuSC "
+                    + "AND hd.LoaiHoaDon = 'CHINH') THEN 1 ELSE 0 END AS DaCoHoaDonChinh "
+                    + dieuKien + "ORDER BY sc.ThoiDiemHoanTat, sc.MaPhieuSC "
+                    + "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+            List<HoSoLapHoaDon> danhSach = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ganMauTim(ps, mauTim);
+                ps.setInt(6, (trangHopLe - 1) * SO_DONG_MOI_TRANG);
+                ps.setInt(7, SO_DONG_MOI_TRANG);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        danhSach.add(new HoSoLapHoaDon(rs.getString("MaPhieuSC"), rs.getString("MaPhieu"),
+                                rs.getString("MaKH"), rs.getString("HoTen"), rs.getString("SoDienThoai"),
+                                rs.getString("MaXe"), rs.getString("BienSo"),
+                                ghepTenXe(rs.getString("HangXe"), rs.getString("Model")),
+                                docThoiDiem(rs, "ThoiDiemHoanTat"), rs.getBoolean("DaCoHoaDonChinh")));
+                    }
+                }
+            }
+            return new TrangHoSo(trangHopLe, tongBanGhi, List.copyOf(danhSach));
+        }
+    }
+
+    public List<DuLieuChiTietHoaDon> layChiPhiThucTe(String maPhieuSC) throws SQLException {
+        String sql = """
+                SELECT 'CONG_SUA_CHUA' AS LoaiDong, ct.TenHangMuc, N'Lần' AS DonViTinh,
+                       CAST(1 AS DECIMAL(10,2)) AS SoLuong, ct.DonGiaCong AS DonGia
+                FROM dbo.ChiTietSuaChua ct
+                WHERE ct.MaPhieuSC = ? AND ct.KetQuaNghiemThu = 'DAT'
+                UNION ALL
+                SELECT 'PHU_TUNG', pt.TenPhuTung, pt.DonViTinh, sd.SoLuongThucDung, sd.DonGia
+                FROM dbo.PhuTungSuDung sd JOIN dbo.PhuTung pt ON pt.MaPhuTung = sd.MaPhuTung
+                WHERE sd.MaPhieuSC = ? AND sd.SoLuongThucDung > 0
+                UNION ALL
+                SELECT 'PHAT_SINH', COALESCE(dv.TenDichVu, pt.TenPhuTung, ps.DeXuatXuLy),
+                       COALESCE(pt.DonViTinh, N'Lần'), ps.SoLuong, ps.DonGiaDuKien
+                FROM dbo.DeXuatPhatSinh ps
+                LEFT JOIN dbo.DichVu dv ON dv.MaDichVu = ps.MaDichVu
+                LEFT JOIN dbo.PhuTung pt ON pt.MaPhuTung = ps.MaPhuTung
+                WHERE ps.MaPhieuSC = ? AND ps.TrangThai = 'DA_DONG_Y'
+                ORDER BY LoaiDong, TenHangMuc
+                """;
+        List<DuLieuChiTietHoaDon> danhSach = new ArrayList<>();
+        try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maPhieuSC);
+            ps.setString(2, maPhieuSC);
+            ps.setString(3, maPhieuSC);
+            try (ResultSet rs = ps.executeQuery()) {
+                int thuTu = 1;
+                while (rs.next()) {
+                    danhSach.add(new DuLieuChiTietHoaDon("XEM-" + thuTu++,
+                            LoaiDongHoaDon.tuMaCSDL(rs.getString("LoaiDong")),
+                            rs.getString("TenHangMuc"), rs.getString("DonViTinh"),
+                            rs.getDouble("SoLuong"), rs.getLong("DonGia")));
+                }
+            }
+        }
+        return List.copyOf(danhSach);
+    }
+
+    public HoaDonTomTat timHoaDonTheoMa(String maHoaDon) throws SQLException {
+        String sql = "SELECT hd.MaHoaDon, hd.MaPhieuSC, hd.MaHoaDonGoc, k.HoTen, k.SoDienThoai, "
+                + "x.BienSo, x.HangXe, x.Model, hd.LoaiHoaDon, hd.TrangThai, nv.HoTen AS NguoiLap, "
+                + "hd.ThoiDiemLap, hd.GhiChu, v.TongTien FROM dbo.HoaDon hd "
+                + "JOIN dbo.KhachHang k ON k.MaKH = hd.MaKH JOIN dbo.Xe x ON x.MaXe = hd.MaXe "
+                + "JOIN dbo.NhanVien nv ON nv.MaNhanVien = hd.NguoiLap "
+                + "JOIN dbo.vw_TongTienHoaDon v ON v.MaHoaDon = hd.MaHoaDon WHERE hd.MaHoaDon = ?";
+        try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maHoaDon);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                return new HoaDonTomTat(rs.getString("MaHoaDon"), rs.getString("MaPhieuSC"),
+                        rs.getString("MaHoaDonGoc"), rs.getString("HoTen"), rs.getString("SoDienThoai"),
+                        rs.getString("BienSo"), ghepTenXe(rs.getString("HangXe"), rs.getString("Model")),
+                        rs.getString("LoaiHoaDon"), rs.getString("TrangThai"), rs.getString("NguoiLap"),
+                        docThoiDiem(rs, "ThoiDiemLap"), rs.getString("GhiChu"), rs.getLong("TongTien"),
+                        layChiTiet(conn, maHoaDon));
+            }
+        }
+    }
+
+    public ThongTinGarage layThongTinGarage() throws SQLException {
+        String sql = "SELECT TOP 1 MaCauHinh, TenGarage, DiaChi, SoDienThoai, TenNganHang, SoTaiKhoan, ChuTaiKhoan "
+                + "FROM dbo.ThongTinGarage ORDER BY MaCauHinh";
+        try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (!rs.next()) {
+                return null;
+            }
+            return new ThongTinGarage(rs.getInt("MaCauHinh"), rs.getString("TenGarage"),
+                    rs.getString("DiaChi"), rs.getString("SoDienThoai"), rs.getString("TenNganHang"),
+                    rs.getString("SoTaiKhoan"), rs.getString("ChuTaiKhoan"));
+        }
+    }
+
+    private List<DuLieuChiTietHoaDon> layChiTiet(Connection conn, String maHoaDon) throws SQLException {
+        String sql = "SELECT MaChiTietHD, LoaiDong, TenHangMuc, DonViTinh, SoLuong, DonGia "
+                + "FROM dbo.ChiTietHoaDon WHERE MaHoaDon = ? ORDER BY MaChiTietHD";
+        List<DuLieuChiTietHoaDon> danhSach = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maHoaDon);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    danhSach.add(new DuLieuChiTietHoaDon(rs.getString("MaChiTietHD"),
+                            LoaiDongHoaDon.tuMaCSDL(rs.getString("LoaiDong")), rs.getString("TenHangMuc"),
+                            rs.getString("DonViTinh"), rs.getDouble("SoLuong"), rs.getLong("DonGia")));
+                }
+            }
+        }
+        return List.copyOf(danhSach);
+    }
+
+    private void ganMauTim(PreparedStatement ps, String mauTim) throws SQLException {
+        for (int i = 1; i <= 5; i++) {
+            ps.setNString(i, mauTim);
+        }
+    }
+
+    private String chuanHoa(String giaTri) {
+        return giaTri == null ? "" : giaTri.trim();
+    }
+
+    private String ghepTenXe(String hangXe, String model) {
+        return (chuanHoa(hangXe) + " " + chuanHoa(model)).trim();
+    }
+
+    private LocalDateTime docThoiDiem(ResultSet rs, String cot) throws SQLException {
+        Timestamp timestamp = rs.getTimestamp(cot);
+        return timestamp == null ? null : timestamp.toLocalDateTime();
+    }
+}
