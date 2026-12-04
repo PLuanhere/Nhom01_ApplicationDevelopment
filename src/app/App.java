@@ -1,12 +1,10 @@
 package app;
 
 import javax.swing.SwingUtilities;
-import ui.component.DangNhapFrame;
+import ui.component.ManHinhKhoiDongFrame;
 import ui.component.ThemeFlatLaf;
 
-/**
- * Diem khoi chay chinh cua ung dung Garage O To Duc Dung.
- */
+/** Điểm khởi chạy chính của ứng dụng Garage Ô tô Đức Dũng. */
 public class App {
 
     public static void main(String[] args) {
@@ -14,8 +12,8 @@ public class App {
             @Override
             public void run() {
                 ThemeFlatLaf.caiDat();
-                DangNhapFrame dangNhap = new DangNhapFrame();
-                dangNhap.setVisible(true);
+                ManHinhKhoiDongFrame splash = new ManHinhKhoiDongFrame();
+                splash.batDauKhoiDong();
             }
         });
     }
