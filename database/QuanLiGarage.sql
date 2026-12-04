@@ -483,13 +483,20 @@ CREATE TABLE dbo.BanGiaoXe (
     MaHoaDon        VARCHAR(40)    NOT NULL,
     NguoiGiao       VARCHAR(20)    NOT NULL,
     NguoiNhan       NVARCHAR(150)  NOT NULL,
+    SoDienThoaiNguoiNhan VARCHAR(20) NOT NULL,
     TinhTrangLucGiao NVARCHAR(1000) NOT NULL DEFAULT N'',
     TaiSanDaTra     NVARCHAR(1000) NOT NULL DEFAULT N'',
     ThoiDiemGiao    DATETIME2      NOT NULL DEFAULT SYSDATETIME(),
     GhiChu          NVARCHAR(500)  NOT NULL DEFAULT N'',
     CONSTRAINT FK_BGX_PSC      FOREIGN KEY (MaPhieuSC) REFERENCES dbo.PhieuSuaChua(MaPhieuSC),
     CONSTRAINT FK_BGX_HoaDon   FOREIGN KEY (MaHoaDon)  REFERENCES dbo.HoaDon(MaHoaDon),
-    CONSTRAINT FK_BGX_NhanVien FOREIGN KEY (NguoiGiao) REFERENCES dbo.NhanVien(MaNhanVien)
+    CONSTRAINT FK_BGX_NhanVien FOREIGN KEY (NguoiGiao) REFERENCES dbo.NhanVien(MaNhanVien),
+    CONSTRAINT CK_BGX_NguoiNhan CHECK (LEN(LTRIM(RTRIM(NguoiNhan))) BETWEEN 2 AND 150),
+    CONSTRAINT CK_BGX_SDTNguoiNhan CHECK (
+        LEN(SoDienThoaiNguoiNhan) = 10
+        AND SoDienThoaiNguoiNhan LIKE '0%'
+        AND SoDienThoaiNguoiNhan NOT LIKE '%[^0-9]%'
+    )
 );
 GO
 

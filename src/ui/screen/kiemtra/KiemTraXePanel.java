@@ -259,7 +259,7 @@ public class KiemTraXePanel extends JPanel {
         return the;
     }
 
-    // Khối tóm tắt xe, chủ xe, yêu cầu khách và số kilomet.
+    // Khối tóm tắt xe, khách hàng gửi sửa, yêu cầu và số kilomet.
     private JPanel taoTomTat() {
         TheBoGocPanel the = taoThe(new BorderLayout(12, 0), 12);
         the.add(canGiua(taoNhanMau(phieu.getXe().getBienSo(), NEN_TIEU_DE_BANG, ThemeFlatLaf.MAU_CHU_CHINH)),
@@ -334,7 +334,7 @@ public class KiemTraXePanel extends JPanel {
         themKhoi(cot, taoNhan("Thông tin tiếp nhận (Chỉ đọc)", ThemeFlatLaf.FONT_TIEU_DE_VUA,
                 ThemeFlatLaf.MAU_CHU_CHINH), 10);
         themDongThongTin(cot, "Mã phiếu", phieu.getMaPhieu());
-        themDongThongTin(cot, "Chủ xe", phieu.getKhachHang().getHoTen());
+        themDongThongTin(cot, "Khách hàng", phieu.getKhachHang().getHoTen());
         themDongThongTin(cot, "Hiện trạng lúc nhận", baoCao.getHienTrang());
         themDongThongTin(cot, "Giờ tiếp nhận", dinhDangGio(phieu.getThoiGianNhan()));
         themDongThongTin(cot, "Hẹn trả kết quả", dinhDangGio(phieu.getGioHen()));

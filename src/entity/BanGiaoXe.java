@@ -13,6 +13,7 @@ public class BanGiaoXe {
     private HoaDon hoaDon;
     private NhanVien nguoiGiao;
     private String nguoiNhan;
+    private String soDienThoaiNguoiNhan;
     private String tinhTrangLucGiao;
     private String taiSanDaTra;
     private LocalDateTime thoiDiemGiao;
@@ -22,10 +23,11 @@ public class BanGiaoXe {
     }
 
     public BanGiaoXe(String maBanGiao, PhieuSuaChua phieuSuaChua, HoaDon hoaDon, NhanVien nguoiGiao,
-                     String nguoiNhan, String tinhTrangLucGiao, String taiSanDaTra,
+                     String nguoiNhan, String soDienThoaiNguoiNhan, String tinhTrangLucGiao, String taiSanDaTra,
                      LocalDateTime thoiDiemGiao, String ghiChu) {
         setMaBanGiao(maBanGiao); setPhieuSuaChua(phieuSuaChua); setHoaDon(hoaDon);
-        setNguoiGiao(nguoiGiao); setNguoiNhan(nguoiNhan); setTinhTrangLucGiao(tinhTrangLucGiao);
+        setNguoiGiao(nguoiGiao); setNguoiNhan(nguoiNhan); setSoDienThoaiNguoiNhan(soDienThoaiNguoiNhan);
+        setTinhTrangLucGiao(tinhTrangLucGiao);
         setTaiSanDaTra(taiSanDaTra); setThoiDiemGiao(thoiDiemGiao); setGhiChu(ghiChu);
         if (!hoaDon.getPhieuSuaChua().equals(phieuSuaChua)) {
             throw new IllegalArgumentException("Hóa đơn bàn giao phải thuộc đúng phiếu sửa chữa.");
@@ -73,6 +75,19 @@ public class BanGiaoXe {
 
     public void setNguoiNhan(String nguoiNhan) {
         this.nguoiNhan = batBuoc(nguoiNhan, "Người nhận");
+    }
+
+    public String getSoDienThoaiNguoiNhan() {
+        return soDienThoaiNguoiNhan;
+    }
+
+    public void setSoDienThoaiNguoiNhan(String soDienThoaiNguoiNhan) {
+        String soDienThoai = soDienThoaiNguoiNhan == null
+                ? "" : soDienThoaiNguoiNhan.replaceAll("[\\s-]", "");
+        if (!soDienThoai.matches("^0\\d{9}$")) {
+            throw new IllegalArgumentException("Số điện thoại người nhận phải gồm 10 chữ số và bắt đầu bằng 0.");
+        }
+        this.soDienThoaiNguoiNhan = soDienThoai;
     }
 
     public String getTinhTrangLucGiao() {

@@ -20,6 +20,7 @@ public class DongBangPanel extends JPanel {
 
     private final double[] doRongCot;
     private final boolean dauBang;
+    private final boolean keDuoi;
 
     public DongBangPanel(double[] doRongCot, Color mauNen, int chieuCao,
                          boolean dauBang, boolean keDuoi) {
@@ -29,14 +30,13 @@ public class DongBangPanel extends JPanel {
         }
         this.doRongCot = doRongCot.clone();
         this.dauBang = dauBang;
+        this.keDuoi = keDuoi;
         setLayout(new BoCucCotTheoTyLe(this.doRongCot));
         setBackground(mauNen);
         setOpaque(true);
         setPreferredSize(new Dimension(1, chieuCao));
         setMaximumSize(new Dimension(Integer.MAX_VALUE, chieuCao));
-        if (keDuoi || dauBang) {
-            setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeFlatLaf.MAU_VIEN));
-        }
+        capNhatVien(false);
     }
 
     public void themCot(Component noiDung, int viTri) {
@@ -56,6 +56,28 @@ public class DongBangPanel extends JPanel {
         pnlCot.add(noiDung, BorderLayout.CENTER);
 
         add(pnlCot, viTri);
+    }
+
+    /** Cập nhật trạng thái chọn/focus của một dòng dữ liệu. */
+    public void datDuocChon(boolean duocChon) {
+        if (dauBang) {
+            return;
+        }
+        setBackground(duocChon ? ThemeFlatLaf.MAU_CHINH_NHE : Color.WHITE);
+        capNhatVien(duocChon);
+        repaint();
+    }
+
+    private void capNhatVien(boolean duocChon) {
+        if (duocChon) {
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 3, keDuoi ? 1 : 0, 1, ThemeFlatLaf.MAU_CHINH_VIEN),
+                    BorderFactory.createEmptyBorder(0, 0, 0, 0)));
+        } else if (keDuoi || dauBang) {
+            setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeFlatLaf.MAU_VIEN));
+        } else {
+            setBorder(BorderFactory.createEmptyBorder());
+        }
     }
 
     private static final class BoCucCotTheoTyLe implements LayoutManager {

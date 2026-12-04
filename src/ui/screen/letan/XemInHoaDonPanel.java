@@ -38,10 +38,20 @@ import utils.DinhDangUtil;
 public class XemInHoaDonPanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final int RONG_CHUNG_TU = 860;
+    private static final int RONG_NOI_DUNG_CHUNG_TU = RONG_CHUNG_TU - 60;
+    private static final double[] TY_LE_COT_CHI_TIET = {0.06, 0.38, 0.09, 0.08, 0.18, 0.21};
+    private static final int[] CAN_COT_CHI_TIET = {
+            SwingConstants.CENTER,
+            SwingConstants.LEFT,
+            SwingConstants.CENTER,
+            SwingConstants.RIGHT,
+            SwingConstants.RIGHT,
+            SwingConstants.RIGHT
+    };
 
     private final transient Runnable suKienQuayLai;
     private final JPanel pnlVungHoaDon = new JPanel(new BorderLayout());
-    private final JButton btnQuayLai = ThemeFlatLaf.taoNutPhu("Quay lại danh sách");
+    private final JButton btnQuayLai = ThemeFlatLaf.taoNutPhu("Quay lại");
     private final JButton btnInHoaDon = ThemeFlatLaf.taoNutChinh("In hóa đơn");
 
     private HoaDonTomTat hoaDon;
@@ -79,18 +89,22 @@ public class XemInHoaDonPanel extends JPanel {
         pnlTrang.setBackground(Color.WHITE);
         pnlTrang.setBorder(BorderFactory.createEmptyBorder(15, 22, 16, 22));
 
-        JPanel pnlDau = new JPanel();
-        pnlDau.setLayout(new BoxLayout(pnlDau, BoxLayout.Y_AXIS));
+        JPanel pnlDau = new JPanel(new BorderLayout());
         pnlDau.setOpaque(false);
+        JPanel pnlTieuDe = new JPanel();
+        pnlTieuDe.setLayout(new BoxLayout(pnlTieuDe, BoxLayout.Y_AXIS));
+        pnlTieuDe.setOpaque(false);
         JLabel lblTieuDe = new JLabel("Xem / In hóa đơn");
         lblTieuDe.setFont(ThemeFlatLaf.FONT_TIEU_DE_LON);
         lblTieuDe.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
         JLabel lblMoTa = new JLabel("Chứng từ chỉ đọc từ snapshot tại thời điểm lập hóa đơn.");
         lblMoTa.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
         lblMoTa.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
-        pnlDau.add(lblTieuDe);
-        pnlDau.add(Box.createVerticalStrut(3));
-        pnlDau.add(lblMoTa);
+        pnlTieuDe.add(lblTieuDe);
+        pnlTieuDe.add(Box.createVerticalStrut(3));
+        pnlTieuDe.add(lblMoTa);
+        pnlDau.add(pnlTieuDe, BorderLayout.WEST);
+        pnlDau.add(btnQuayLai, BorderLayout.EAST);
         pnlTrang.add(pnlDau, BorderLayout.NORTH);
 
         pnlVungHoaDon.setBackground(ThemeFlatLaf.MAU_NEN_APP);
@@ -101,16 +115,9 @@ public class XemInHoaDonPanel extends JPanel {
         scrHoaDon.getVerticalScrollBar().setUnitIncrement(16);
         pnlTrang.add(scrHoaDon, BorderLayout.CENTER);
 
-        JPanel pnlNut = new JPanel(new BorderLayout());
+        JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         pnlNut.setOpaque(false);
-        JPanel pnlTrai = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        pnlTrai.setOpaque(false);
-        pnlTrai.add(btnQuayLai);
-        JPanel pnlPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        pnlPhai.setOpaque(false);
-        pnlPhai.add(btnInHoaDon);
-        pnlNut.add(pnlTrai, BorderLayout.WEST);
-        pnlNut.add(pnlPhai, BorderLayout.EAST);
+        pnlNut.add(btnInHoaDon);
         pnlTrang.add(pnlNut, BorderLayout.SOUTH);
         return pnlTrang;
     }
@@ -170,9 +177,28 @@ public class XemInHoaDonPanel extends JPanel {
         JPanel pnl = new JPanel();
         pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
         pnl.setOpaque(false);
-        pnl.add(taoThongTinHoaDon());
-        pnl.add(Box.createVerticalStrut(16));
-        pnl.add(taoBangChiTiet());
+        JPanel pnlThongTin = taoThongTinHoaDon();
+        pnlThongTin.setAlignmentX(LEFT_ALIGNMENT);
+        pnl.add(pnlThongTin);
+        Component khoangCach = Box.createVerticalStrut(16);
+        if (khoangCach instanceof javax.swing.JComponent jComponent) {
+            jComponent.setAlignmentX(LEFT_ALIGNMENT);
+        }
+        pnl.add(khoangCach);
+        pnl.add(taoKhungBangChiTiet());
+        return pnl;
+    }
+
+    private JPanel taoKhungBangChiTiet() {
+        JPanel pnl = new JPanel(new BorderLayout());
+        pnl.setOpaque(false);
+        pnl.setAlignmentX(LEFT_ALIGNMENT);
+        int chieuCao = 34 + Math.max(1, hoaDon.chiTiet().size()) * 38;
+        Dimension kichThuoc = new Dimension(RONG_NOI_DUNG_CHUNG_TU, chieuCao);
+        pnl.setMinimumSize(new Dimension(0, chieuCao));
+        pnl.setPreferredSize(kichThuoc);
+        pnl.setMaximumSize(new Dimension(Integer.MAX_VALUE, chieuCao));
+        pnl.add(taoBangChiTiet(), BorderLayout.CENTER);
         return pnl;
     }
 
@@ -196,57 +222,64 @@ public class XemInHoaDonPanel extends JPanel {
     }
 
     private JPanel taoBangChiTiet() {
-        JPanel pnl = new JPanel();
-        pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
+        JPanel pnl = new JPanel(new GridBagLayout());
         pnl.setOpaque(false);
-        pnl.add(taoDongChiTiet(new String[] {"STT", "HẠNG MỤC", "ĐVT", "SL", "ĐƠN GIÁ", "THÀNH TIỀN"},
-                true, false));
+        pnl.setAlignmentX(LEFT_ALIGNMENT);
+        pnl.setMinimumSize(new Dimension(0, 0));
+        pnl.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+
+        int dongBang = 0;
+        themDongChiTiet(pnl, dongBang++,
+                new String[] {"STT", "HẠNG MỤC", "ĐVT", "SL", "ĐƠN GIÁ", "THÀNH TIỀN"},
+                true, false);
         int stt = 1;
         for (DuLieuChiTietHoaDon dong : hoaDon.chiTiet()) {
             long thanhTien = Math.round(dong.soLuong() * dong.donGia());
-            pnl.add(taoDongChiTiet(new String[] {
+            themDongChiTiet(pnl, dongBang++, new String[] {
                     String.valueOf(stt++),
                     dong.tenHangMuc(),
                     dong.donViTinh(),
                     DinhDangUtil.dinhDangSoLuong(dong.soLuong()),
                     DinhDangUtil.dinhDangTien(dong.donGia()),
                     DinhDangUtil.dinhDangTien(thanhTien)
-            }, false, true));
+            }, false, true);
         }
         if (hoaDon.chiTiet().isEmpty()) {
-            pnl.add(taoDongChiTiet(new String[] {"", "Không có dòng chi tiết", "", "", "", ""},
-                    false, true));
+            themDongChiTiet(pnl, dongBang,
+                    new String[] {"", "Không có dòng chi tiết", "", "", "", ""},
+                    false, true);
         }
         return pnl;
     }
 
-    private JPanel taoDongChiTiet(String[] giaTri, boolean dauBang, boolean keDuoi) {
-        JPanel pnl = new JPanel(new GridBagLayout());
-        pnl.setBackground(dauBang ? ThemeFlatLaf.MAU_NEN_CHI_DOC : Color.WHITE);
-        pnl.setOpaque(true);
-        pnl.setMaximumSize(new Dimension(Integer.MAX_VALUE, dauBang ? 34 : 38));
-        pnl.setPreferredSize(new Dimension(RONG_CHUNG_TU - 60, dauBang ? 34 : 38));
-        if (keDuoi) {
-            pnl.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeFlatLaf.MAU_VIEN));
-        }
-        double[] doRong = {5, 38, 9, 8, 18, 22};
+    private void themDongChiTiet(JPanel pnlBang, int dong, String[] giaTri,
+                                 boolean dauBang, boolean keDuoi) {
+        int chieuCao = dauBang ? 34 : 38;
         for (int i = 0; i < giaTri.length; i++) {
-            int can = i >= 3 ? SwingConstants.RIGHT : SwingConstants.LEFT;
-            JLabel lbl = new JLabel(giaTri[i] == null ? "—" : giaTri[i], can);
+            JLabel lbl = new JLabel(giaTri[i] == null ? "—" : giaTri[i], CAN_COT_CHI_TIET[i]);
             lbl.setFont(dauBang ? ThemeFlatLaf.FONT_CHU_NHO_DAM : ThemeFlatLaf.FONT_CHU_NHO);
             lbl.setForeground(dauBang ? ThemeFlatLaf.MAU_CHU_PHU : ThemeFlatLaf.MAU_CHU_CHINH);
             JPanel pnlO = new JPanel(new BorderLayout());
-            pnlO.setOpaque(false);
-            pnlO.setBorder(BorderFactory.createEmptyBorder(5, 7, 5, 7));
+            pnlO.setBackground(dauBang ? ThemeFlatLaf.MAU_NEN_CHI_DOC : Color.WHITE);
+            pnlO.setOpaque(true);
+            pnlO.setBorder(keDuoi
+                    ? BorderFactory.createCompoundBorder(
+                            BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeFlatLaf.MAU_VIEN),
+                            BorderFactory.createEmptyBorder(5, 7, 5, 7))
+                    : BorderFactory.createEmptyBorder(5, 7, 5, 7));
             pnlO.add(lbl, BorderLayout.CENTER);
+            pnlO.setMinimumSize(new Dimension(0, chieuCao));
+            pnlO.setPreferredSize(new Dimension(0, chieuCao));
+
             GridBagConstraints gbc = new GridBagConstraints();
             gbc.gridx = i;
-            gbc.gridy = 0;
-            gbc.weightx = doRong[i];
+            gbc.gridy = dong;
+            gbc.weightx = TY_LE_COT_CHI_TIET[i];
+            gbc.weighty = 0;
             gbc.fill = GridBagConstraints.BOTH;
-            pnl.add(pnlO, gbc);
+            gbc.anchor = GridBagConstraints.CENTER;
+            pnlBang.add(pnlO, gbc);
         }
-        return pnl;
     }
 
     private JPanel taoChanChungTu() {

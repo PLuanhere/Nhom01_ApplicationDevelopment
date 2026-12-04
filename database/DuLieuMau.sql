@@ -225,8 +225,8 @@ INSERT INTO dbo.ChiTietHoaDon (MaChiTietHD, MaHoaDon, LoaiDong, TenHangMuc, DonV
 INSERT INTO dbo.GiaoDichThanhToan (MaGiaoDich, MaHoaDon, HinhThuc, SoTienPhaiThu, SoTienKhachDua, TienThua, TrangThai, NguoiThucHien, ThoiDiemThanhToan)
 VALUES ('GD-0002', 'HD-0248-BS01', 'TIEN_MAT', 340000, 500000, 160000, 'THANH_CONG', 'NV002', DATEADD(HOUR, -39, SYSDATETIME()));
 
-INSERT INTO dbo.BanGiaoXe (MaBanGiao, MaPhieuSC, MaHoaDon, NguoiGiao, NguoiNhan, TinhTrangLucGiao, TaiSanDaTra, ThoiDiemGiao, GhiChu)
-VALUES ('BGX-0001', 'SC-0001', 'HD-0248-BS01', 'NV002', N'Nguyễn Văn An', N'Xe vận hành êm, phanh ăn chuẩn, ngoại thất nguyên vẹn', N'Đã trả đủ đăng kiểm và camera hành trình', DATEADD(HOUR, -38, SYSDATETIME()), N'Khách hài lòng');
+INSERT INTO dbo.BanGiaoXe (MaBanGiao, MaPhieuSC, MaHoaDon, NguoiGiao, NguoiNhan, SoDienThoaiNguoiNhan, TinhTrangLucGiao, TaiSanDaTra, ThoiDiemGiao, GhiChu)
+VALUES ('BGX-0001', 'SC-0001', 'HD-0248-BS01', 'NV002', N'Nguyễn Văn An', '0901234567', N'Xe vận hành êm, phanh ăn chuẩn, ngoại thất nguyên vẹn', N'Đã trả đủ đăng kiểm và camera hành trình', DATEADD(HOUR, -38, SYSDATETIME()), N'Khách hài lòng');
 GO
 
 -- ============================================================================

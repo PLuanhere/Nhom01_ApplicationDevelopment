@@ -36,16 +36,20 @@ public class PhanTrangPanel extends JPanel {
     private transient SuKienChuyenTrang suKien;
 
     public PhanTrangPanel() {
-        this(false);
+        this(false, 14, "hồ sơ");
     }
 
     public PhanTrangPanel(boolean gon) {
-        this(gon, 14, "phiếu");
+        this(gon, 14, gon ? "phiếu" : "hồ sơ");
     }
 
     // Cho phép bỏ đệm ngang khi thẻ chứa bảng cũng đã có đệm.
     public PhanTrangPanel(int demNgang) {
-        this(false, demNgang, "phiếu");
+        this(false, demNgang, "hồ sơ");
+    }
+
+    public PhanTrangPanel(int demNgang, String tenBanGhi) {
+        this(false, demNgang, tenBanGhi);
     }
 
     public PhanTrangPanel(boolean gon, String tenBanGhiGon) {
@@ -75,7 +79,8 @@ public class PhanTrangPanel extends JPanel {
             setBorder(BorderFactory.createEmptyBorder());
         }
 
-        lblThongTin = new JLabel("Hiển thị 0 trên tổng 0 hồ sơ · Giới hạn: 10 dòng / trang (Truy vấn phân trang SQL)");
+        lblThongTin = new JLabel("Hiển thị 0 trên tổng 0 " + tenBanGhiGon
+                + " · Giới hạn: 10 dòng / trang (Truy vấn phân trang SQL)");
         lblThongTin.setFont(ThemeFlatLaf.FONT_CHU_NHO);
         lblThongTin.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
         add(lblThongTin, BorderLayout.WEST);
@@ -125,7 +130,8 @@ public class PhanTrangPanel extends JPanel {
         int ketThuc = Math.min(this.trangHienTai * SO_DONG_MOI_TRANG, this.tongBanGhi);
 
         lblThongTin.setText("Hiển thị " + batDau + "–" + ketThuc + " trên tổng " + this.tongBanGhi
-                + " hồ sơ · Giới hạn: " + SO_DONG_MOI_TRANG + " dòng / trang (Truy vấn phân trang SQL)");
+                + " " + tenBanGhiGon + " · Giới hạn: " + SO_DONG_MOI_TRANG
+                + " dòng / trang (Truy vấn phân trang SQL)");
         if (gon) {
             lblThongTin.setText("Hiển thị " + batDau + "–" + ketThuc + " / " + this.tongBanGhi
                     + " " + tenBanGhiGon + " · Giới hạn: " + SO_DONG_MOI_TRANG + " dòng / trang"

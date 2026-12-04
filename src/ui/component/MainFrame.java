@@ -7,7 +7,8 @@ import ui.screen.kiemtra.DanhSachPhieuKiemTraPanel;
 import ui.screen.kiemtra.NghiemThuXePanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel.DichDenKpi;
-import ui.screen.letan.HoaDonThanhToanPanel;
+import ui.screen.letan.BanGiaoXePanel;
+import ui.screen.letan.HoaDonPanel;
 import ui.screen.quanly.DichVuPanel;
 import ui.screen.quanly.KhoVatTuPanel;
 import ui.screen.quanly.NhanVienPanel;
@@ -78,9 +79,10 @@ public class MainFrame extends JFrame {
     private TongQuanKiemTraPanel tongQuanKiemTraPanel;
     private DanhSachPhieuKiemTraPanel danhSachPhieuKiemTraPanel;
     private NghiemThuXePanel nghiemThuXePanel;
-    private HoaDonThanhToanPanel hoaDonThanhToanPanel;
     private TongQuanXuongPanel tongQuanXuongPanel;
     private XeTrongXuongPanel xeTrongXuongPanel;
+    private BanGiaoXePanel banGiaoXePanel;
+    private HoaDonPanel hoaDonPanel;
     private NhanVienPanel nhanVienPanel;
     private DichVuPanel dichVuPanel;
     private KhoVatTuPanel khoVatTuPanel;
@@ -290,8 +292,10 @@ public class MainFrame extends JFrame {
             } else {
                 nghiemThuXePanel.moPhieu(maPhieuNghiemThu);
             }
-        } else if ("LT_HOA_DON".equals(maManHinh) && hoaDonThanhToanPanel != null) {
-            hoaDonThanhToanPanel.moDanhSach();
+        } else if ("LT_HOA_DON".equals(maManHinh) && hoaDonPanel != null) {
+            hoaDonPanel.moDanhSach();
+        } else if ("LT_BAN_GIAO".equals(maManHinh) && banGiaoXePanel != null) {
+            banGiaoXePanel.moDanhSach();
         } else if ("QL_TONG_QUAN".equals(maManHinh) && tongQuanXuongPanel != null) {
             tongQuanXuongPanel.lamMoi();
         } else if ("QL_XE_XUONG".equals(maManHinh) && xeTrongXuongPanel != null) {
@@ -693,11 +697,11 @@ public class MainFrame extends JFrame {
                     "Tra cứu lịch sử sửa chữa theo biển số và tiếp nhận xe quay lại bảo hành.",
                     "+ Thêm khách hàng", "Hoàng",
                     "Chọn một khách hàng để xem danh sách xe, lịch sử sửa và nút tiếp nhận quay lại.", false);
-            themMuc(ds, "LT_HOA_DON", "Hóa đơn & thanh toán", "01.7–01.9",
-                    "Lập hóa đơn bất biến & Thanh toán",
-                    "Hóa đơn chỉ đọc sau khi lập; chốt thu tiền mặt đủ 100% hoặc miễn thu 0 đ khi có phê duyệt.",
+            themMuc(ds, "LT_HOA_DON", "Hóa đơn", "01.7–01.9",
+                    "Hóa đơn",
+                    "Tách rõ phiếu sửa chữa chờ lập hóa đơn và các hóa đơn đã phát hành để thanh toán hoặc xem/in.",
                     "Lập hóa đơn mới", "Vũ",
-                    "Chọn lệnh đã nghiệm thu đạt để lập hóa đơn bất biến, sau đó thực hiện thanh toán.", false);
+                    "Tab Chờ lập hóa đơn gồm phiếu đã nghiệm thu; tab Hóa đơn đã lập dùng để thanh toán và tra cứu.", false);
             themMuc(ds, "LT_BAN_GIAO", "Bàn giao xe", "01.10",
                     "Bàn giao xe cho khách hàng",
                     "Ghi hiện trạng lúc giao, tài sản đã trả; hỗ trợ miễn thu 0 đ và sửa thêm tạo hóa đơn bổ sung.",
@@ -795,8 +799,11 @@ public class MainFrame extends JFrame {
                     this::lamMoiThongBaoVaTrangThaiSql);
             dangKyManHinh(ma, nghiemThuXePanel);
         } else if ("LT_HOA_DON".equals(ma)) {
-            hoaDonThanhToanPanel = new HoaDonThanhToanPanel(this::lamMoiThongBaoVaTrangThaiSql);
-            dangKyManHinh(ma, hoaDonThanhToanPanel);
+            hoaDonPanel = new HoaDonPanel(this::lamMoiThongBaoVaTrangThaiSql);
+            dangKyManHinh(ma, hoaDonPanel);
+        } else if ("LT_BAN_GIAO".equals(ma)) {
+            banGiaoXePanel = new BanGiaoXePanel(this::lamMoiThongBaoVaTrangThaiSql);
+            dangKyManHinh(ma, banGiaoXePanel);
         } else if ("LT_TONG_QUAN".equals(ma)) {
             trangChuLeTanPanel = new TrangChuLeTanPanel(() -> chuyenManHinh("LT_TIEP_NHAN"),
                     tt -> { chuyenManHinh("LT_HO_SO"); hoSoLeTanPanel.moToanBo(tt); },

@@ -63,7 +63,7 @@ public class ThanhToanPanel extends JPanel {
     private final JLabel lblTienVietQR = new JLabel("0 đ");
     private final JLabel lblNoiDungVietQR = new JLabel("—");
     private final JTabbedPane tabPhuongThuc = new JTabbedPane();
-    private final JButton btnQuayLai = ThemeFlatLaf.taoNutPhu("Quay lại danh sách");
+    private final JButton btnQuayLai = ThemeFlatLaf.taoNutPhu("Quay lại");
     private final JButton btnXemHoaDon = ThemeFlatLaf.taoNutPhu("Xem hóa đơn");
     private final JButton btnDungSoTien = ThemeFlatLaf.taoNutPhu("Đúng số tiền");
     private final JButton btnXacNhan = ThemeFlatLaf.taoNutChinh("Xác nhận thanh toán");
