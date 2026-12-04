@@ -13,21 +13,26 @@ import java.util.List;
 import session.SessionNguoiDung;
 import utils.SinhMaUtil;
 
-/**
- * DAO quan ly danh muc Dich vu & Bang gia tien cong (04.4).
- * Cap nhat gia moi chi ap dung cho bao gia moi, khong lam thay doi hoa don cu (snapshot).
- */
+/** DAO quản lý danh mục dịch vụ và bảng giá tiền công. */
 public class DichVuDAO {
 
-    /**
-     * Dem tong so dich vu theo bo loc phuc vu phan trang 10 dong/trang.
-     *
-     * @param tuKhoa tim theo ma, ten hoac nhom dich vu
-     * @param maKyNang ma ky nang hoac TAT_CA
-     * @param hieuLuc TAT_CA, DANG_AP_DUNG hoac NGUNG_AP_DUNG
-     * @return tong so dich vu phu hop
-     * @throws SQLException neu truy van that bai
-     */
+    /** Lấy danh sách các nhóm dịch vụ hiện có trong CSDL. */
+    public List<String> layDanhSachNhomDichVu() throws SQLException {
+        List<String> danhSach = new ArrayList<>();
+        String sql = "SELECT DISTINCT NhomDichVu FROM dbo.DichVu "
+                + "WHERE NhomDichVu IS NOT NULL AND LTRIM(RTRIM(NhomDichVu)) <> '' "
+                + "ORDER BY NhomDichVu ASC";
+        try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                danhSach.add(rs.getString("NhomDichVu"));
+            }
+        }
+        return danhSach;
+    }
+
+    /** Đếm tổng số dịch vụ khớp bộ lọc. */
     public int demDichVu(String tuKhoa, String maKyNang, String hieuLuc) throws SQLException {
         List<Object> thamSo = new ArrayList<>();
         String where = taoMenhDeWhere(tuKhoa, maKyNang, hieuLuc, thamSo);
@@ -45,17 +50,7 @@ public class DichVuDAO {
         return 0;
     }
 
-    /**
-     * Lay danh sach dich vu phan trang 10 dong/trang kem thong tin doi tuong KyNang.
-     *
-     * @param tuKhoa tu khoa tim kiem
-     * @param maKyNang ma ky nang hoac TAT_CA
-     * @param hieuLuc bo loc hieu luc
-     * @param trang trang hien tai (>= 1)
-     * @param soDongMoiTrang so dong moi trang (chuan 10)
-     * @return danh sach DichVu
-     * @throws SQLException neu truy van that bai
-     */
+    /** Lấy danh sách dịch vụ phân trang kèm kỹ năng yêu cầu. */
     public List<DichVu> layDanhSachPhanTrang(String tuKhoa, String maKyNang, String hieuLuc,
                                              int trang, int soDongMoiTrang) throws SQLException {
         List<Object> thamSo = new ArrayList<>();
@@ -102,13 +97,7 @@ public class DichVuDAO {
         return danhSach;
     }
 
-    /**
-     * Them moi mot dich vu vao danh muc (tu sinh MaDichVu dang DVxxx trong Transaction).
-     *
-     * @param dichVu doi tuong DichVu can luu
-     * @return ma dich vu vua sinh
-     * @throws SQLException neu khong du quyen, trung ten hoac loi DB
-     */
+    /** Thêm dịch vụ mới và tự sinh mã dịch vụ. */
     public String themDichVu(DichVu dichVu) throws SQLException {
         kiemTraQuyenQuanLy();
         synchronized (ConnectDB.KHOA_GIAO_DICH) {
@@ -154,12 +143,7 @@ public class DichVuDAO {
         }
     }
 
-    /**
-     * Cap nhat thong tin dich vu, don gia, thoi luong va hieu luc (xoa mem bang HoatDong).
-     *
-     * @param dichVu doi tuong DichVu da chinh sua
-     * @throws SQLException neu khong du quyen, trung ten hoac loi DB
-     */
+    /** Cập nhật thông tin, đơn giá và hiệu lực dịch vụ. */
     public void capNhatDichVu(DichVu dichVu) throws SQLException {
         kiemTraQuyenQuanLy();
         synchronized (ConnectDB.KHOA_GIAO_DICH) {

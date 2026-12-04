@@ -18,8 +18,8 @@ import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.Period;
@@ -48,15 +48,18 @@ import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import session.SessionNguoiDung;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
 import utils.BieuTuongUtil;
 import utils.DinhDangUtil;
 import utils.MatKhauUtil;
 
-/**
- * Dialog 05.7: Them / Sua Nhan vien Fulltime, gan Ky nang chuyen mon va quan ly khoa/mo khoa Tai khoan.
- */
+/** Dialog thêm hoặc chỉnh sửa nhân viên, kỹ năng và tài khoản. */
 public class NhanVienKyNangDialog extends JDialog {
 
     private static final long serialVersionUID = 1L;
@@ -66,6 +69,7 @@ public class NhanVienKyNangDialog extends JDialog {
     private final transient HoSoNhanVien hoSoChinhSua;
     private final transient List<KyNang> tatCaKyNang;
     private final transient Map<KyNang, JToggleButton> mapChipKyNang = new LinkedHashMap<>();
+    private final boolean dangSuaChinhMinh;
 
     private final JTextField txtHoTen;
     private final JTextField txtSoDienThoai;
@@ -85,15 +89,10 @@ public class NhanVienKyNangDialog extends JDialog {
 
     private boolean daLuuThanhCong;
     private boolean taiKhoanDangHoatDong;
+    private boolean daChinhSuaDuLieu;
+    private boolean dangKhoiTao = true;
 
-    /**
-     * Khoi tao Dialog 05.7.
-     *
-     * @param owner cua so cha
-     * @param nhanVienDAO DAO quan ly nhan vien
-     * @param hoSoChinhSua null neu them moi; co gia tri neu chinh sua
-     * @param tatCaKyNang danh muc ky nang tu dbo.KyNang
-     */
+    /** Khởi tạo dialog thêm hoặc sửa nhân viên. */
     public NhanVienKyNangDialog(Frame owner, NhanVienDAO nhanVienDAO,
                                 HoSoNhanVien hoSoChinhSua, List<KyNang> tatCaKyNang) {
         super(owner, hoSoChinhSua == null
@@ -105,15 +104,17 @@ public class NhanVienKyNangDialog extends JDialog {
         this.taiKhoanDangHoatDong = hoSoChinhSua != null
                 && hoSoChinhSua.getTaiKhoan() != null
                 && hoSoChinhSua.getTaiKhoan().isHoatDong();
+        this.dangSuaChinhMinh = hoSoChinhSua != null
+                && SessionNguoiDung.getMaNhanVien() != null
+                && SessionNguoiDung.getMaNhanVien().equals(hoSoChinhSua.getNhanVien().getMaNhanVien());
 
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         setResizable(false);
+        getRootPane().putClientProperty("JRootPane.titleBarBackground", ThemeFlatLaf.MAU_TITLE_BAR);
+        getRootPane().putClientProperty("JRootPane.titleBarForeground", ThemeFlatLaf.MAU_SIDEBAR_CHU);
 
         JPanel pnlGoc = new JPanel(new BorderLayout());
         pnlGoc.setBackground(Color.WHITE);
-        pnlGoc.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN_DAM, 1));
-
-        pnlGoc.add(taoHeaderDialog(), BorderLayout.NORTH);
 
         JPanel pnlThan = new JPanel();
         pnlThan.setLayout(new BoxLayout(pnlThan, BoxLayout.Y_AXIS));
@@ -140,6 +141,13 @@ public class NhanVienKyNangDialog extends JDialog {
         });
         cmbTrangThai.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
 
+        if (dangSuaChinhMinh) {
+            cmbVaiTro.setEnabled(false);
+            cmbVaiTro.setToolTipText("Không thể tự thay đổi vai trò của chính tài khoản đang đăng nhập");
+            cmbTrangThai.setEnabled(false);
+            cmbTrangThai.setToolTipText("Không thể tự chuyển trạng thái nghỉ của chính mình");
+        }
+
         spnKinhNghiem = new JSpinner(new SpinnerNumberModel(0, 0, 60, 1));
         spnKinhNghiem.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
         txtDiaChi = ThemeFlatLaf.taoOThongTin("Quận/Huyện, TP. Hồ Chí Minh", 20);
@@ -155,6 +163,7 @@ public class NhanVienKyNangDialog extends JDialog {
         cmbVaiTro.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
+                danhDauDaChinhSua();
                 capNhatHienThiKyNangTheoVaiTro();
             }
         });
@@ -174,7 +183,7 @@ public class NhanVienKyNangDialog extends JDialog {
         btnHuy.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                dispose();
+                xuLyDongDialog();
             }
         });
         btnLuu.addActionListener(new ActionListener() {
@@ -188,9 +197,19 @@ public class NhanVienKyNangDialog extends JDialog {
         pnlChan.add(btnLuu);
         pnlGoc.add(pnlChan, BorderLayout.SOUTH);
 
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                xuLyDongDialog();
+            }
+        });
+
         setContentPane(pnlGoc);
         dienDuLieuBanDau();
         capNhatHienThiKyNangTheoVaiTro();
+        ganTheoDoiThayDoi();
+        dangKhoiTao = false;
+        daChinhSuaDuLieu = false;
         caiDatPhimTat();
 
         pack();
@@ -202,31 +221,63 @@ public class NhanVienKyNangDialog extends JDialog {
         return daLuuThanhCong;
     }
 
-    private JPanel taoHeaderDialog() {
-        JPanel pnlHeader = new JPanel(new BorderLayout(10, 0));
-        pnlHeader.setBackground(ThemeFlatLaf.MAU_TITLE_BAR);
-        pnlHeader.setBorder(BorderFactory.createEmptyBorder(11, 18, 11, 14));
+    private void danhDauDaChinhSua() {
+        if (!dangKhoiTao) {
+            daChinhSuaDuLieu = true;
+        }
+    }
 
-        String tieuDe = hoSoChinhSua == null
-                ? "Thêm nhân viên & Cấp quyền tài khoản"
-                : "Chỉnh sửa nhân viên · " + hoSoChinhSua.getNhanVien().getMaNhanVien();
-        JLabel lblTieuDe = new JLabel(tieuDe);
-        lblTieuDe.setFont(ThemeFlatLaf.FONT_CHU_DAM);
-        lblTieuDe.setForeground(ThemeFlatLaf.MAU_SIDEBAR_CHU);
-
-        JLabel lblDong = new JLabel(BieuTuongUtil.iconDong(13, ThemeFlatLaf.MAU_SIDEBAR_CHU));
-        lblDong.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        lblDong.setToolTipText("Đóng (Esc)");
-        lblDong.addMouseListener(new MouseAdapter() {
+    private void ganTheoDoiThayDoi() {
+        DocumentListener dl = new DocumentListener() {
             @Override
-            public void mouseClicked(MouseEvent e) {
-                dispose();
+            public void insertUpdate(DocumentEvent e) {
+                danhDauDaChinhSua();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                danhDauDaChinhSua();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                danhDauDaChinhSua();
+            }
+        };
+        txtHoTen.getDocument().addDocumentListener(dl);
+        txtSoDienThoai.getDocument().addDocumentListener(dl);
+        txtNgaySinh.getDocument().addDocumentListener(dl);
+        txtDiaChi.getDocument().addDocumentListener(dl);
+
+        ActionListener al = new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                danhDauDaChinhSua();
+            }
+        };
+        cmbGioiTinh.addActionListener(al);
+        cmbTrangThai.addActionListener(al);
+        spnKinhNghiem.addChangeListener(new ChangeListener() {
+            @Override
+            public void stateChanged(ChangeEvent e) {
+                danhDauDaChinhSua();
             }
         });
+    }
 
-        pnlHeader.add(lblTieuDe, BorderLayout.CENTER);
-        pnlHeader.add(lblDong, BorderLayout.EAST);
-        return pnlHeader;
+    private void xuLyDongDialog() {
+        if (daChinhSuaDuLieu && !daLuuThanhCong) {
+            int chon = JOptionPane.showConfirmDialog(
+                    this,
+                    "Thông tin nhân viên đang nhập chưa được lưu. Bạn có chắc chắn muốn đóng?",
+                    "Xác nhận đóng",
+                    JOptionPane.YES_NO_OPTION
+            );
+            if (chon != JOptionPane.YES_OPTION) {
+                return;
+            }
+        }
+        dispose();
     }
 
     private JPanel taoLuoiNhapLieu() {
@@ -298,6 +349,7 @@ public class NhanVienKyNangDialog extends JDialog {
             tgl.addActionListener(new ActionListener() {
                 @Override
                 public void actionPerformed(ActionEvent e) {
+                    danhDauDaChinhSua();
                     capNhatGiaoDienChip(tgl, kn.getTenKyNang());
                 }
             });
@@ -377,16 +429,20 @@ public class NhanVienKyNangDialog extends JDialog {
                     + "bằng Mã nhân viên với mật khẩu mặc định <b>" + MatKhauUtil.MAT_KHAU_MAC_DINH
                     + "</b> (băm SHA-256 + Salt) và buộc đổi ở lần đăng nhập đầu.</html>");
         } else {
-            btnKhoaMoTaiKhoan = taiKhoanDangHoatDong
-                    ? ThemeFlatLaf.taoNutCanhBao("Khóa tài khoản")
-                    : ThemeFlatLaf.taoNutPhu("Mở khóa tài khoản");
+            btnKhoaMoTaiKhoan = new JButton();
             btnKhoaMoTaiKhoan.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
+            btnKhoaMoTaiKhoan.setFocusPainted(false);
+            btnKhoaMoTaiKhoan.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             btnKhoaMoTaiKhoan.addActionListener(new ActionListener() {
                 @Override
                 public void actionPerformed(ActionEvent e) {
                     xuLyKhoaMoTaiKhoan();
                 }
             });
+            if (dangSuaChinhMinh) {
+                btnKhoaMoTaiKhoan.setEnabled(false);
+                btnKhoaMoTaiKhoan.setToolTipText("Không thể tự khóa tài khoản đang đăng nhập");
+            }
             capNhatNhanTaiKhoanKhiSua();
             pnlBanner.add(btnKhoaMoTaiKhoan, BorderLayout.EAST);
         }
@@ -402,16 +458,30 @@ public class NhanVienKyNangDialog extends JDialog {
         String tenDangNhap = tk != null ? tk.getTenDangNhap() : hoSoChinhSua.getNhanVien().getMaNhanVien();
         String trangThaiTK = taiKhoanDangHoatDong ? "Đang hoạt động" : "Đã khóa";
         String doiMK = tk != null && tk.isBuocDoiMatKhau() ? "Chờ đổi MK lần đầu" : "Đã đổi MK";
+        String ghiChuChinhMinh = dangSuaChinhMinh ? " · (Tài khoản của bạn)" : "";
         lblThongTinTaiKhoan.setText("<html>Tài khoản: <b>" + tenDangNhap + "</b> · Trạng thái: <b>"
-                + trangThaiTK + "</b> · " + doiMK + "</html>");
+                + trangThaiTK + "</b> · " + doiMK + ghiChuChinhMinh + "</html>");
         if (btnKhoaMoTaiKhoan != null) {
-            btnKhoaMoTaiKhoan.setText(taiKhoanDangHoatDong ? "Khóa tài khoản" : "Mở khóa tài khoản");
+            if (taiKhoanDangHoatDong) {
+                btnKhoaMoTaiKhoan.setText("Khóa tài khoản");
+                btnKhoaMoTaiKhoan.setBackground(ThemeFlatLaf.MAU_CAM_DAM);
+                btnKhoaMoTaiKhoan.setForeground(Color.WHITE);
+                btnKhoaMoTaiKhoan.setBorderPainted(false);
+                btnKhoaMoTaiKhoan.putClientProperty(FlatClientProperties.STYLE,
+                        "arc: 8; margin: 5,12,5,12; hoverBackground: #B45309; pressedBackground: #92400E");
+            } else {
+                btnKhoaMoTaiKhoan.setText("Mở khóa tài khoản");
+                btnKhoaMoTaiKhoan.setBackground(Color.WHITE);
+                btnKhoaMoTaiKhoan.setForeground(ThemeFlatLaf.MAU_CHINH);
+                btnKhoaMoTaiKhoan.setBorderPainted(true);
+                btnKhoaMoTaiKhoan.putClientProperty(FlatClientProperties.STYLE,
+                        "arc: 8; margin: 5,12,5,12; borderColor: #9CD8BC; hoverBackground: #E2F3EB");
+            }
         }
     }
 
     private void dienDuLieuBanDau() {
         if (hoSoChinhSua == null) {
-            txtNgaySinh.setText("01/01/1998");
             return;
         }
         NhanVien nv = hoSoChinhSua.getNhanVien();
@@ -445,13 +515,13 @@ public class NhanVienKyNangDialog extends JDialog {
 
             @Override
             public void actionPerformed(ActionEvent e) {
-                dispose();
+                xuLyDongDialog();
             }
         });
     }
 
     private void xuLyKhoaMoTaiKhoan() {
-        if (hoSoChinhSua == null) {
+        if (hoSoChinhSua == null || dangSuaChinhMinh) {
             return;
         }
         final boolean moKhoa = !taiKhoanDangHoatDong;
@@ -506,7 +576,9 @@ public class NhanVienKyNangDialog extends JDialog {
                     SwingUtilities.invokeLater(new Runnable() {
                         @Override
                         public void run() {
-                            btnKhoaMoTaiKhoan.setEnabled(true);
+                            if (!dangSuaChinhMinh) {
+                                btnKhoaMoTaiKhoan.setEnabled(true);
+                            }
                             btnLuu.setEnabled(true);
                         }
                     });
@@ -537,7 +609,8 @@ public class NhanVienKyNangDialog extends JDialog {
             baoLoiVaFocus("Ngày sinh không đúng định dạng dd/MM/yyyy (ví dụ 15/05/1996).", txtNgaySinh);
             return;
         }
-        if (Period.between(ngaySinh, LocalDate.now()).getYears() < 18) {
+        int tuoi = Period.between(ngaySinh, LocalDate.now()).getYears();
+        if (tuoi < 18) {
             baoLoiVaFocus("Nhân viên phải đủ 18 tuổi trở lên.", txtNgaySinh);
             return;
         }
@@ -546,6 +619,12 @@ public class NhanVienKyNangDialog extends JDialog {
         MucVaiTro vaiTroChon = (MucVaiTro) cmbVaiTro.getSelectedItem();
         MucTrangThai trangThaiChon = (MucTrangThai) cmbTrangThai.getSelectedItem();
         int soNamKN = (Integer) spnKinhNghiem.getValue();
+        int kinhNghiemToiDa = Math.max(0, tuoi - 16);
+        if (soNamKN > kinhNghiemToiDa) {
+            baoLoiVaFocus("Số năm kinh nghiệm (" + soNamKN + " năm) vượt quá giới hạn hợp lý theo độ tuổi ("
+                    + tuoi + " tuổi, tối đa " + kinhNghiemToiDa + " năm).", spnKinhNghiem);
+            return;
+        }
         String diaChi = txtDiaChi.getText().trim();
 
         boolean canKyNang = laVaiTroKyThuat(vaiTroChon.maVaiTro);
@@ -611,6 +690,7 @@ public class NhanVienKyNangDialog extends JDialog {
                             @Override
                             public void run() {
                                 daLuuThanhCong = true;
+                                daChinhSuaDuLieu = false;
                                 JOptionPane.showMessageDialog(
                                         NhanVienKyNangDialog.this,
                                         "Đã thêm nhân viên " + maMoi + " thành công.\n"
@@ -629,6 +709,7 @@ public class NhanVienKyNangDialog extends JDialog {
                             @Override
                             public void run() {
                                 daLuuThanhCong = true;
+                                daChinhSuaDuLieu = false;
                                 JOptionPane.showMessageDialog(
                                         NhanVienKyNangDialog.this,
                                         "Đã cập nhật thông tin nhân viên " + nv.getMaNhanVien() + " thành công.",
@@ -657,7 +738,7 @@ public class NhanVienKyNangDialog extends JDialog {
                         public void run() {
                             btnLuu.setEnabled(true);
                             btnHuy.setEnabled(true);
-                            if (btnKhoaMoTaiKhoan != null) {
+                            if (btnKhoaMoTaiKhoan != null && !dangSuaChinhMinh) {
                                 btnKhoaMoTaiKhoan.setEnabled(true);
                             }
                         }

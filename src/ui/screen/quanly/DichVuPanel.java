@@ -13,10 +13,13 @@ import java.awt.FlowLayout;
 import java.awt.Frame;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.EventObject;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import javax.swing.AbstractCellEditor;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -45,25 +48,28 @@ import ui.component.ThemeFlatLaf;
 import ui.dialog.quanly.DichVuDialog;
 import utils.DinhDangUtil;
 
-/**
- * Man hinh 04.4: Danh muc Dich vu & Bang gia tien cong (phan trang 10 dong/trang).
- */
+/** Màn hình quản lý danh mục dịch vụ và bảng giá tiền công. */
 public class DichVuPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final int COT_THOI_LUONG = 2;
-    private static final int COT_DON_GIA = 3;
-    private static final int COT_HIEU_LUC = 4;
-    private static final int COT_THAO_TAC = 5;
+    private static final int COT_MA_DV = 0;
+    private static final int COT_TEN_DV = 1;
+    private static final int COT_THOI_LUONG = 3;
+    private static final int COT_DON_GIA = 4;
+    private static final int COT_HIEU_LUC = 5;
+    private static final int COT_THAO_TAC = 6;
 
     private final transient DichVuDAO dichVuDAO = new DichVuDAO();
     private final transient NhanVienDAO nhanVienDAO = new NhanVienDAO();
     private final transient List<DichVu> danhSachHienTai = new ArrayList<>();
     private final transient List<KyNang> danhMucKyNang = new ArrayList<>();
+    private final transient List<String> danhSachNhomDichVu = new ArrayList<>();
+    private final transient AtomicLong phienTaiDuLieu = new AtomicLong(0);
 
     private final JTextField txtTimKiem;
     private final JComboBox<MucLoc> cmbKyNang;
     private final JComboBox<MucLoc> cmbHieuLuc;
+    private final JButton btnDatLaiLoc;
     private final JButton btnThemDichVu;
     private final DefaultTableModel modelBang;
     private final JTable tblDichVu;
@@ -72,10 +78,9 @@ public class DichVuPanel extends JPanel {
 
     private int trangHienTai = 1;
     private boolean dangNapComboKyNang;
+    private boolean dangDatLaiLoc;
 
-    /**
-     * Khoi tao man hinh Danh muc Dich vu & Bang gia (04.4).
-     */
+    /** Khởi tạo màn hình danh mục dịch vụ và bảng giá. */
     public DichVuPanel() {
         setLayout(new BorderLayout(0, 14));
         setBackground(ThemeFlatLaf.MAU_NEN_APP);
@@ -143,15 +148,25 @@ public class DichVuPanel extends JPanel {
         cmbHieuLuc.setFont(ThemeFlatLaf.FONT_CHU_NHO);
         cmbHieuLuc.setPreferredSize(new Dimension(185, 34));
 
+        btnDatLaiLoc = taoNutNhoPhu("Đặt lại");
+        btnDatLaiLoc.setToolTipText("Xóa bộ lọc và tải lại danh sách (F5)");
+        btnDatLaiLoc.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                datLaiBoLoc();
+            }
+        });
+
         pnlComboPhai.add(cmbKyNang);
         pnlComboPhai.add(cmbHieuLuc);
+        pnlComboPhai.add(btnDatLaiLoc);
 
         pnlBoLoc.add(txtTimKiem, BorderLayout.WEST);
         pnlBoLoc.add(pnlComboPhai, BorderLayout.EAST);
         pnlThe.add(pnlBoLoc, BorderLayout.NORTH);
 
-        // Bang 6 cot dung Figma 04.4
-        String[] cot = {"MÃ · TÊN DỊCH VỤ", "KỸ NĂNG YÊU CẦU", "THỜI LƯỢNG", "ĐƠN GIÁ", "HIỆU LỰC", "THAO TÁC"};
+        // Bang 7 cot: tach rieng cot Ma DV va cot Ten dich vu
+        String[] cot = {"MÃ DV", "TÊN DỊCH VỤ", "KỸ NĂNG YÊU CẦU", "THỜI LƯỢNG", "ĐƠN GIÁ", "HIỆU LỰC", "THAO TÁC"};
         modelBang = new DefaultTableModel(cot, 0) {
             private static final long serialVersionUID = 1L;
 
@@ -166,14 +181,16 @@ public class DichVuPanel extends JPanel {
         tblDichVu.setRowHeight(52);
         tblDichVu.setRowSelectionAllowed(false);
 
-        tblDichVu.getColumnModel().getColumn(0).setPreferredWidth(310);
-        tblDichVu.getColumnModel().getColumn(1).setPreferredWidth(155);
-        tblDichVu.getColumnModel().getColumn(COT_THOI_LUONG).setPreferredWidth(105);
-        tblDichVu.getColumnModel().getColumn(COT_DON_GIA).setPreferredWidth(155);
-        tblDichVu.getColumnModel().getColumn(COT_HIEU_LUC).setPreferredWidth(135);
+        tblDichVu.getColumnModel().getColumn(COT_MA_DV).setPreferredWidth(85);
+        tblDichVu.getColumnModel().getColumn(COT_TEN_DV).setPreferredWidth(260);
+        tblDichVu.getColumnModel().getColumn(2).setPreferredWidth(145);
+        tblDichVu.getColumnModel().getColumn(COT_THOI_LUONG).setPreferredWidth(95);
+        tblDichVu.getColumnModel().getColumn(COT_DON_GIA).setPreferredWidth(145);
+        tblDichVu.getColumnModel().getColumn(COT_HIEU_LUC).setPreferredWidth(130);
         tblDichVu.getColumnModel().getColumn(COT_THAO_TAC).setPreferredWidth(115);
 
-        tblDichVu.getColumnModel().getColumn(0).setCellRenderer(new RendererTenDichVu());
+        tblDichVu.getColumnModel().getColumn(COT_MA_DV).setCellRenderer(new RendererTenDichVu());
+        tblDichVu.getColumnModel().getColumn(COT_TEN_DV).setCellRenderer(new RendererTenDichVu());
         tblDichVu.getColumnModel().getColumn(COT_THOI_LUONG).setCellRenderer(
                 new RendererSoCanPhai(ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU));
         tblDichVu.getColumnModel().getColumn(COT_DON_GIA).setCellRenderer(
@@ -181,6 +198,21 @@ public class DichVuPanel extends JPanel {
         tblDichVu.getColumnModel().getColumn(COT_HIEU_LUC).setCellRenderer(new RendererHieuLuc());
         tblDichVu.getColumnModel().getColumn(COT_THAO_TAC).setCellRenderer(new RendererThaoTac());
         tblDichVu.getColumnModel().getColumn(COT_THAO_TAC).setCellEditor(new EditorThaoTac());
+        tblDichVu.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    int viewRow = tblDichVu.rowAtPoint(e.getPoint());
+                    int viewCol = tblDichVu.columnAtPoint(e.getPoint());
+                    if (viewRow >= 0 && viewCol != COT_THAO_TAC) {
+                        int modelRow = tblDichVu.convertRowIndexToModel(viewRow);
+                        if (modelRow >= 0 && modelRow < danhSachHienTai.size()) {
+                            moDialogDichVu(danhSachHienTai.get(modelRow));
+                        }
+                    }
+                }
+            }
+        });
 
         JScrollPane scrBang = new JScrollPane(tblDichVu);
         scrBang.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN, 1));
@@ -212,52 +244,79 @@ public class DichVuPanel extends JPanel {
         ganSuKienLoc();
     }
 
-    /**
-     * Tai lai danh muc ky nang va bang dich vu tu SQL Server.
-     */
+    /** Tải lại danh mục kỹ năng, nhóm dịch vụ và bảng dịch vụ. */
     public void lamMoi() {
-        taiDuLieu();
+        taiDuLieu(true);
+    }
+
+    private void datLaiBoLoc() {
+        dangDatLaiLoc = true;
+        try {
+            timerTimKiem.stop();
+            txtTimKiem.setText("");
+            if (cmbKyNang.getItemCount() > 0) {
+                cmbKyNang.setSelectedIndex(0);
+            }
+            cmbHieuLuc.setSelectedIndex(0);
+            trangHienTai = 1;
+        } finally {
+            dangDatLaiLoc = false;
+        }
+        taiDuLieu(true);
     }
 
     private void ganSuKienLoc() {
         txtTimKiem.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
-                timerTimKiem.restart();
+                if (!dangDatLaiLoc) {
+                    timerTimKiem.restart();
+                }
             }
 
             @Override
             public void removeUpdate(DocumentEvent e) {
-                timerTimKiem.restart();
+                if (!dangDatLaiLoc) {
+                    timerTimKiem.restart();
+                }
             }
 
             @Override
             public void changedUpdate(DocumentEvent e) {
-                timerTimKiem.restart();
+                if (!dangDatLaiLoc) {
+                    timerTimKiem.restart();
+                }
             }
         });
 
         cmbKyNang.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                if (dangNapComboKyNang) {
+                if (dangNapComboKyNang || dangDatLaiLoc) {
                     return;
                 }
                 trangHienTai = 1;
-                taiDuLieu();
+                taiDuLieu(false);
             }
         });
 
         cmbHieuLuc.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
+                if (dangDatLaiLoc) {
+                    return;
+                }
                 trangHienTai = 1;
-                taiDuLieu();
+                taiDuLieu(false);
             }
         });
     }
 
     private void taiDuLieu() {
+        taiDuLieu(false);
+    }
+
+    private void taiDuLieu(final boolean taiLaiDanhMuc) {
         if (tblDichVu.isEditing()) {
             tblDichVu.getCellEditor().stopCellEditing();
         }
@@ -267,12 +326,15 @@ public class DichVuPanel extends JPanel {
         MucLoc mucHL = (MucLoc) cmbHieuLuc.getSelectedItem();
         final String hieuLuc = mucHL == null ? "TAT_CA" : mucHL.ma;
         final int trangCanTai = trangHienTai;
+        final boolean canTaiDanhMuc = taiLaiDanhMuc || danhMucKyNang.isEmpty();
+        final long phien = phienTaiDuLieu.incrementAndGet();
 
         Thread luong = new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    final List<KyNang> dsKN = nhanVienDAO.layTatCaKyNang();
+                    final List<KyNang> dsKN = canTaiDanhMuc ? nhanVienDAO.layTatCaKyNang() : null;
+                    final List<String> dsNhom = canTaiDanhMuc ? dichVuDAO.layDanhSachNhomDichVu() : null;
                     final int tong = dichVuDAO.demDichVu(tuKhoa, maKyNang, hieuLuc);
                     int tongTrang = Math.max(1, (int) Math.ceil((double) tong / PhanTrangPanel.SO_DONG_MOI_TRANG));
                     final int trangHopLe = Math.min(Math.max(1, trangCanTai), tongTrang);
@@ -282,11 +344,17 @@ public class DichVuPanel extends JPanel {
                     SwingUtilities.invokeLater(new Runnable() {
                         @Override
                         public void run() {
-                            if (!isDisplayable()) {
+                            if (!isDisplayable() || phien != phienTaiDuLieu.get()) {
                                 return;
                             }
                             trangHienTai = trangHopLe;
-                            capNhatComboKyNang(dsKN, maKyNang);
+                            if (dsKN != null) {
+                                capNhatComboKyNang(dsKN, maKyNang);
+                            }
+                            if (dsNhom != null) {
+                                danhSachNhomDichVu.clear();
+                                danhSachNhomDichVu.addAll(dsNhom);
+                            }
                             capNhatBang(ds, tong);
                         }
                     });
@@ -294,6 +362,9 @@ public class DichVuPanel extends JPanel {
                     SwingUtilities.invokeLater(new Runnable() {
                         @Override
                         public void run() {
+                            if (!isDisplayable() || phien != phienTaiDuLieu.get()) {
+                                return;
+                            }
                             JOptionPane.showMessageDialog(
                                     DichVuPanel.this,
                                     "Không tải được danh mục dịch vụ: " + ex.getMessage(),
@@ -341,7 +412,8 @@ public class DichVuPanel extends JPanel {
             String donGiaText = DinhDangUtil.dinhDangTien(dv.getDonGia())
                     + " / " + dv.getDonViTinh().toLowerCase();
             modelBang.addRow(new Object[] {
-                    dv.getMaDichVu() + " · " + dv.getTenDichVu(),
+                    dv.getMaDichVu(),
+                    dv.getTenDichVu(),
                     tenKyNang,
                     dv.getThoiGianDuKienPhut() + " phút",
                     donGiaText,
@@ -354,10 +426,10 @@ public class DichVuPanel extends JPanel {
 
     private void moDialogDichVu(DichVu dichVu) {
         Frame owner = (Frame) SwingUtilities.getWindowAncestor(this);
-        DichVuDialog dialog = new DichVuDialog(owner, dichVuDAO, dichVu, danhMucKyNang);
+        DichVuDialog dialog = new DichVuDialog(owner, dichVuDAO, dichVu, danhMucKyNang, danhSachNhomDichVu);
         dialog.setVisible(true);
         if (dialog.isDaLuuThanhCong()) {
-            taiDuLieu();
+            taiDuLieu(true);
         }
     }
 
@@ -430,6 +502,14 @@ public class DichVuPanel extends JPanel {
             pnl.add(pill);
             return pnl;
         }
+    }
+
+    private static JButton taoNutNhoPhu(String nhan) {
+        JButton btn = ThemeFlatLaf.taoNutPhu(nhan);
+        btn.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
+        btn.putClientProperty(FlatClientProperties.STYLE,
+                "arc: 8; margin: 4,10,4,10; borderColor: #D1DFDC; hoverBackground: #F2F5F4");
+        return btn;
     }
 
     private static JButton taoNutSuaBang() {

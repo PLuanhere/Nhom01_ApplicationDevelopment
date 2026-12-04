@@ -8,6 +8,7 @@ import ui.screen.kiemtra.NghiemThuXePanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel.DichDenKpi;
 import ui.screen.quanly.DichVuPanel;
+import ui.screen.quanly.KhoVatTuPanel;
 import ui.screen.quanly.NhanVienPanel;
 import ui.screen.suachua.ViecCuaToiPanel;
 import ui.screen.suachua.ThucHienHangMucPanel;
@@ -66,6 +67,7 @@ public class MainFrame extends JFrame {
     private NghiemThuXePanel nghiemThuXePanel;
     private NhanVienPanel nhanVienPanel;
     private DichVuPanel dichVuPanel;
+    private KhoVatTuPanel khoVatTuPanel;
     private ViecCuaToiPanel viecCuaToiPanel;
     private ThucHienHangMucPanel thucHienHangMucPanel;
 
@@ -240,6 +242,8 @@ public class MainFrame extends JFrame {
             nhanVienPanel.lamMoi();
         } else if ("QL_DICH_VU".equals(maManHinh) && dichVuPanel != null) {
             dichVuPanel.lamMoi();
+        } else if ("QL_KHO".equals(maManHinh) && khoVatTuPanel != null) {
+            khoVatTuPanel.lamMoi();
         }
         return true;
     }
@@ -266,6 +270,9 @@ public class MainFrame extends JFrame {
         if (daChuyen && "SC_VIEC".equals(maManHinh) && viecCuaToiPanel != null
                 && thongBao.getMaLienKet() != null && !thongBao.getMaLienKet().isBlank()) {
             viecCuaToiPanel.moHangMuc(thongBao.getMaLienKet());
+        } else if (daChuyen && "QL_KHO".equals(maManHinh) && "KHO".equals(thongBao.getLoai())
+                && khoVatTuPanel != null) {
+            khoVatTuPanel.moTabSapHetHang();
         }
         return daChuyen;
     }
@@ -389,6 +396,24 @@ public class MainFrame extends JFrame {
             @Override
             public void actionPerformed(ActionEvent e) {
                 moHuongDanF1();
+            }
+        });
+
+        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "lamMoiManHinhF5");
+        getRootPane().getActionMap().put("lamMoiManHinhF5", new AbstractAction() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                lamMoiThongBaoVaTrangThaiSql();
+                if (nhanVienPanel != null && nhanVienPanel.isShowing()) {
+                    nhanVienPanel.lamMoi();
+                } else if (dichVuPanel != null && dichVuPanel.isShowing()) {
+                    dichVuPanel.lamMoi();
+                } else if (khoVatTuPanel != null && khoVatTuPanel.isShowing()) {
+                    khoVatTuPanel.lamMoi();
+                }
             }
         });
 
@@ -681,6 +706,9 @@ public class MainFrame extends JFrame {
         } else if ("QL_DICH_VU".equals(ma)) {
             dichVuPanel = new DichVuPanel();
             dangKyManHinh(ma, dichVuPanel);
+        } else if ("QL_KHO".equals(ma)) {
+            khoVatTuPanel = new KhoVatTuPanel(this::lamMoiThongBaoVaTrangThaiSql);
+            dangKyManHinh(ma, khoVatTuPanel);
         } else if ("SC_VIEC".equals(ma)) {
             viecCuaToiPanel = new ViecCuaToiPanel(taiKhoan, this::lamMoiThongBaoVaTrangThaiSql, this::moThucHienHangMuc);
             dangKyManHinh(ma, viecCuaToiPanel);

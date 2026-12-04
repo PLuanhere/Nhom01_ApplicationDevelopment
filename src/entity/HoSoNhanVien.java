@@ -3,10 +3,9 @@ package entity;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
-/**
- * Ho so tong hop cua mot nhan vien (chuan OOP tham chieu nguyen doi tuong NhanVien, TaiKhoan, KyNang).
- */
+/** Hồ sơ tổng hợp gồm Nhân viên, Tài khoản, Kỹ năng và Trạng thái vận hành. */
 public class HoSoNhanVien {
 
     private final NhanVien nhanVien;
@@ -14,14 +13,7 @@ public class HoSoNhanVien {
     private final List<KyNang> danhSachKyNang;
     private final String trangThaiVanHanh;
 
-    /**
-     * Khoi tao ho so tong hop nhan vien cho man hinh Quan ly Nhan vien & Ky nang (04.3).
-     *
-     * @param nhanVien doi tuong nhan vien
-     * @param taiKhoan tai khoan dang nhap tuong ung
-     * @param danhSachKyNang danh sach ky nang chuyen mon cua nhan vien
-     * @param trangThaiVanHanh trang thai van hanh hien thi (Dang kiem tra, Dang sua, San sang, Dang truc, TK bi khoa, Da nghi)
-     */
+    /** Khởi tạo hồ sơ nhân viên cho màn Quản lý nhân sự. */
     public HoSoNhanVien(NhanVien nhanVien, TaiKhoan taiKhoan,
                         List<KyNang> danhSachKyNang, String trangThaiVanHanh) {
         if (nhanVien == null) {
@@ -51,11 +43,7 @@ public class HoSoNhanVien {
         return trangThaiVanHanh;
     }
 
-    /**
-     * Noi ten cac ky nang bang dau cham giua de hien thi gon tren bang.
-     *
-     * @return chuoi ky nang phan cong hoac "Chưa gán kỹ năng"
-     */
+    /** Nối tên kỹ năng hoặc phạm vi công việc để hiển thị trên bảng. */
     public String getChuoiKyNangHienThi() {
         if (danhSachKyNang.isEmpty()) {
             String vaiTro = taiKhoan != null ? taiKhoan.getVaiTro() : nhanVien.getBoPhan();
@@ -75,5 +63,22 @@ public class HoSoNhanVien {
             sb.append(danhSachKyNang.get(i).getTenKyNang());
         }
         return sb.toString();
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof HoSoNhanVien)) {
+            return false;
+        }
+        HoSoNhanVien other = (HoSoNhanVien) o;
+        return nhanVien != null && nhanVien.equals(other.nhanVien);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(nhanVien);
     }
 }
