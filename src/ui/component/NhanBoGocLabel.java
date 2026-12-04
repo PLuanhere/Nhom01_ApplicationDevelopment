@@ -36,6 +36,14 @@ public class NhanBoGocLabel extends JLabel {
         repaint();
     }
 
+    /** Cập nhật đồng thời màu nền, màu chữ và màu viền của nhãn. */
+    public void capNhatMau(Color mauNenMoi, Color mauChuMoi, Color mauVienMoi) {
+        this.mauNen = mauNenMoi;
+        this.mauVien = mauVienMoi;
+        setForeground(mauChuMoi);
+        repaint();
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
