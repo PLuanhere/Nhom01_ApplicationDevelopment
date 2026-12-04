@@ -22,6 +22,7 @@ public class PhanTrangPanel extends JPanel {
     }
 
     private final boolean gon;
+    private final boolean luonHienNut;
     private final String tenBanGhiGon;
     private final JPanel pnlDieuKhien;
     private final JLabel lblThongTin;
@@ -51,8 +52,17 @@ public class PhanTrangPanel extends JPanel {
         this(gon, 14, tenBanGhiGon);
     }
 
+    public PhanTrangPanel(boolean gon, String tenBanGhiGon, boolean luonHienNut) {
+        this(gon, 14, tenBanGhiGon, luonHienNut);
+    }
+
     private PhanTrangPanel(boolean gon, int demNgang, String tenBanGhiGon) {
+        this(gon, demNgang, tenBanGhiGon, false);
+    }
+
+    private PhanTrangPanel(boolean gon, int demNgang, String tenBanGhiGon, boolean luonHienNut) {
         this.gon = gon;
+        this.luonHienNut = luonHienNut;
         this.tenBanGhiGon = tenBanGhiGon;
         setLayout(new BorderLayout(8, 0));
         setOpaque(false);
@@ -118,8 +128,8 @@ public class PhanTrangPanel extends JPanel {
                 + " hồ sơ · Giới hạn: " + SO_DONG_MOI_TRANG + " dòng / trang (Truy vấn phân trang SQL)");
         if (gon) {
             lblThongTin.setText("Hiển thị " + batDau + "–" + ketThuc + " / " + this.tongBanGhi
-                    + " " + tenBanGhiGon + " · Giới hạn: " + SO_DONG_MOI_TRANG + " dòng / trang · Trang "
-                    + this.trangHienTai + " / " + this.tongSoTrang);
+                    + " " + tenBanGhiGon + " · Giới hạn: " + SO_DONG_MOI_TRANG + " dòng / trang"
+                    + (luonHienNut ? "" : " · Trang " + this.trangHienTai + " / " + this.tongSoTrang));
         }
         lblTrang.setText("Trang " + this.trangHienTai + " / " + this.tongSoTrang);
         capNhatTrangThaiNut();
@@ -141,7 +151,7 @@ public class PhanTrangPanel extends JPanel {
     }
 
     private void capNhatTrangThaiNut() {
-        pnlDieuKhien.setVisible(!gon || tongSoTrang > 1);
+        pnlDieuKhien.setVisible(luonHienNut || !gon || tongSoTrang > 1);
         btnTruoc.setEnabled(trangHienTai > 1);
         btnSau.setEnabled(trangHienTai < tongSoTrang);
     }

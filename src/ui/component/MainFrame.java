@@ -11,6 +11,8 @@ import ui.screen.quanly.DichVuPanel;
 import ui.screen.quanly.KhoVatTuPanel;
 import ui.screen.quanly.NhanVienPanel;
 import ui.screen.suachua.ViecCuaToiPanel;
+import ui.screen.suachua.SuaLaiHangMucPanel;
+import ui.screen.suachua.LichSuLamViecPanel;
 import ui.screen.suachua.ThucHienHangMucPanel;
 import entity.TaiKhoan;
 import entity.ThongBao;
@@ -70,6 +72,8 @@ public class MainFrame extends JFrame {
     private KhoVatTuPanel khoVatTuPanel;
     private ViecCuaToiPanel viecCuaToiPanel;
     private ThucHienHangMucPanel thucHienHangMucPanel;
+    private SuaLaiHangMucPanel suaLaiHangMucPanel;
+    private LichSuLamViecPanel lichSuLamViecPanel;
 
     public MainFrame(TaiKhoan taiKhoan) {
         this.taiKhoan = taiKhoan;
@@ -209,6 +213,10 @@ public class MainFrame extends JFrame {
             sidebarPanel.chonMenu("SC_VIEC");
             return false;
         }
+        if (suaLaiHangMucPanel != null && suaLaiHangMucPanel.isVisible() && !suaLaiHangMucPanel.coTheRoiMan()) {
+            sidebarPanel.chonMenu("SC_VIEC");
+            return false;
+        }
         // Giữ dữ liệu chưa lưu trên màn kiểm tra khi chuyển mục.
         if (danhSachPhieuKiemTraPanel != null && !danhSachPhieuKiemTraPanel.coTheDoiMuc()) {
             sidebarPanel.chonMenu("KT_PHIEU");
@@ -223,6 +231,8 @@ public class MainFrame extends JFrame {
         topbarPanel.capNhatBreadcrumb(mapTenManHinh.getOrDefault(maManHinh, maManHinh));
         if ("SC_VIEC".equals(maManHinh) && viecCuaToiPanel != null) {
             viecCuaToiPanel.lamMoi();
+        } else if ("SC_LICH_SU".equals(maManHinh) && lichSuLamViecPanel != null) {
+            lichSuLamViecPanel.lamMoi();
         }
         if ("KT_TONG_QUAN".equals(maManHinh) && tongQuanKiemTraPanel != null) {
             tongQuanKiemTraPanel.lamMoi();
@@ -255,6 +265,13 @@ public class MainFrame extends JFrame {
         thucHienHangMucPanel.moHangMuc(maChiTiet);
     }
 
+    // Mở 03.3 từ đúng hạng mục 03.1 hoặc từ thông báo nghiệm thu chưa đạt.
+    private void moSuaLaiHangMuc(String maChiTiet) {
+        cardLayout.show(pnlNoiDung, "SC_SUA_LAI");
+        sidebarPanel.chonMenu("SC_VIEC");
+        suaLaiHangMucPanel.moHangMuc(maChiTiet);
+    }
+
     // Trở về danh sách và đồng bộ chấm đỏ sau khi báo hoàn tất.
     private void quayLaiDanhSachSuaChua() {
         if (chuyenManHinhNoiBo("SC_VIEC", null, null)) {
@@ -269,7 +286,11 @@ public class MainFrame extends JFrame {
         boolean daChuyen = chuyenManHinhNoiBo(maManHinh, maPhieu, null);
         if (daChuyen && "SC_VIEC".equals(maManHinh) && viecCuaToiPanel != null
                 && thongBao.getMaLienKet() != null && !thongBao.getMaLienKet().isBlank()) {
-            viecCuaToiPanel.moHangMuc(thongBao.getMaLienKet());
+            if ("NGHIEM_THU".equals(thongBao.getLoai())) {
+                moSuaLaiHangMuc(thongBao.getMaLienKet());
+            } else {
+                viecCuaToiPanel.moHangMuc(thongBao.getMaLienKet());
+            }
         } else if (daChuyen && "QL_KHO".equals(maManHinh) && "KHO".equals(thongBao.getLoai())
                 && khoVatTuPanel != null) {
             khoVatTuPanel.moTabSapHetHang();
@@ -710,11 +731,18 @@ public class MainFrame extends JFrame {
             khoVatTuPanel = new KhoVatTuPanel(this::lamMoiThongBaoVaTrangThaiSql);
             dangKyManHinh(ma, khoVatTuPanel);
         } else if ("SC_VIEC".equals(ma)) {
-            viecCuaToiPanel = new ViecCuaToiPanel(taiKhoan, this::lamMoiThongBaoVaTrangThaiSql, this::moThucHienHangMuc);
+            viecCuaToiPanel = new ViecCuaToiPanel(taiKhoan, this::lamMoiThongBaoVaTrangThaiSql,
+                    this::moThucHienHangMuc, this::moSuaLaiHangMuc);
             dangKyManHinh(ma, viecCuaToiPanel);
             thucHienHangMucPanel = new ThucHienHangMucPanel(this::quayLaiDanhSachSuaChua,
                     ten -> topbarPanel.capNhatBreadcrumb(ten));
             dangKyManHinh("SC_THUC_HIEN", thucHienHangMucPanel);
+            suaLaiHangMucPanel = new SuaLaiHangMucPanel(this::quayLaiDanhSachSuaChua,
+                    ten -> topbarPanel.capNhatBreadcrumb(ten));
+            dangKyManHinh("SC_SUA_LAI", suaLaiHangMucPanel);
+        } else if ("SC_LICH_SU".equals(ma)) {
+            lichSuLamViecPanel = new LichSuLamViecPanel(taiKhoan);
+            dangKyManHinh(ma, lichSuLamViecPanel);
         } else {
             pnlNoiDung.add(new KhungChoManHinhPanel(maFigma, tieuDeTrang, moTa, nutChinh, phuTrach, goiY, laTongQuan), ma);
         }
