@@ -24,7 +24,13 @@ public class PhieuTiepNhan {
 
     public PhieuTiepNhan(String ma, Xe xe, long km, String tinhTrang, String taiSan, String yeuCau,
                           LocalDateTime lucNhan, NhanVien kiemTra, String phanCong, LocalDateTime duKien) {
-        this(ma, xe.getKhachHang(), xe, yeuCau, lucNhan, duKien, null, false, false, true);
+        this(ma, xe, km, tinhTrang, taiSan, yeuCau, lucNhan, kiemTra, phanCong, duKien, null);
+    }
+
+    public PhieuTiepNhan(String ma, Xe xe, long km, String tinhTrang, String taiSan, String yeuCau,
+                          LocalDateTime lucNhan, NhanVien kiemTra, String phanCong, LocalDateTime duKien,
+                          PhieuTiepNhan goc) {
+        this(ma, xe.getKhachHang(), xe, yeuCau, lucNhan, duKien, goc, goc != null, false, true);
         soKm = km;
         tinhTrangBanDau = tinhTrang;
         taiSanGuiKem = taiSan;
