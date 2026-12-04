@@ -35,8 +35,17 @@ public class ThemXeDialog extends JDialog {
     private final KhachHang khach;
 
     public ThemXeDialog(Window chu, KhachHang khach) {
-        super(chu, "Thêm xe mới", ModalityType.APPLICATION_MODAL);
+        this(chu, khach, null);
+    }
+
+    public ThemXeDialog(Window chu, KhachHang khach, Xe cu) {
+        super(chu, cu == null ? "Thêm xe mới" : "Sửa hồ sơ xe", ModalityType.APPLICATION_MODAL);
         this.khach = khach;
+        if (cu != null) {
+            txtBienSo.setText(cu.getBienSo()); txtHangXe.setText(cu.getHangXe()); txtModel.setText(cu.getModel());
+            txtNamSX.setText(String.valueOf(cu.getNamSX())); txtMauXe.setText(cu.getMauXe());
+            txtSoKhung.setText(cu.getSoKhung()); txtSoMay.setText(cu.getSoMay());
+        }
         JPanel pnl = new JPanel(new GridBagLayout());
         pnl.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
         themDong(pnl, 0, "Biển số *", txtBienSo);
@@ -61,7 +70,10 @@ public class ThemXeDialog extends JDialog {
                     txtNamSX.requestFocusInWindow();
                     throw new IllegalArgumentException("Năm sản xuất phải là số nguyên.");
                 }
-                ketQua = new XeDAO().them(khach, txtBienSo.getText(), txtHangXe.getText(), txtModel.getText(), nam,
+                XeDAO dao = new XeDAO();
+                ketQua = cu == null ? dao.them(khach, txtBienSo.getText(), txtHangXe.getText(), txtModel.getText(), nam,
+                        txtMauXe.getText(), txtSoKhung.getText(), txtSoMay.getText())
+                        : dao.sua(cu, txtBienSo.getText(), txtHangXe.getText(), txtModel.getText(), nam,
                         txtMauXe.getText(), txtSoKhung.getText(), txtSoMay.getText());
                 dispose();
             } catch (SQLException | RuntimeException ex) {

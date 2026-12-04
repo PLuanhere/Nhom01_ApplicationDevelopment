@@ -30,6 +30,15 @@ public class KhachHangDAO {
     }
 
     public KhachHang them(String ten, String so, String diaChi, String email, String ghiChu) throws SQLException {
+        return luu(null, ten, so, diaChi, email, ghiChu);
+    }
+
+    public KhachHang sua(KhachHang cu, String ten, String so, String diaChi, String email, String ghiChu) throws SQLException {
+        if (cu == null) { throw new IllegalArgumentException("Chọn khách cần sửa."); }
+        return luu(cu.getMaKhachHang(), ten, so, diaChi, email, ghiChu);
+    }
+
+    private KhachHang luu(String maCu, String ten, String so, String diaChi, String email, String ghiChu) throws SQLException {
         kiemTraQuyen();
         ten = ten.trim().replaceAll("\\s+", " ");
         so = so.replaceAll("[\\s-]", "");
@@ -52,18 +61,22 @@ public class KhachHangDAO {
             c.setAutoCommit(false);
             try {
                 try (PreparedStatement ps = c.prepareStatement(
-                        "SELECT MaKH FROM dbo.KhachHang WITH(UPDLOCK,HOLDLOCK) WHERE SoDienThoai=?")) {
+                        "SELECT MaKH FROM dbo.KhachHang WITH(UPDLOCK,HOLDLOCK) WHERE SoDienThoai=? AND MaKH<>?")) {
                     ps.setString(1, so);
+                    ps.setString(2, maCu == null ? "" : maCu);
                     try (ResultSet rs = ps.executeQuery()) {
                         if (rs.next()) { throw new IllegalArgumentException("Số điện thoại đã có hồ sơ khách hàng."); }
                     }
                 }
-                String ma = SinhMaUtil.sinhMaMoi(c, "KhachHang", "MaKH", "KH", 3);
-                try (PreparedStatement ps = c.prepareStatement(
-                        "INSERT dbo.KhachHang(MaKH,HoTen,SoDienThoai,DiaChi,Email,GhiChu) VALUES(?,?,?,?,?,?)")) {
+                String ma = maCu == null ? SinhMaUtil.sinhMaMoi(c, "KhachHang", "MaKH", "KH", 3) : maCu;
+                String sql = maCu == null
+                        ? "INSERT dbo.KhachHang(MaKH,HoTen,SoDienThoai,DiaChi,Email,GhiChu) VALUES(?,?,?,?,?,?)"
+                        : "UPDATE dbo.KhachHang SET MaKH=?,HoTen=?,SoDienThoai=?,DiaChi=?,Email=?,GhiChu=? WHERE MaKH=? AND HoatDong=1";
+                try (PreparedStatement ps = c.prepareStatement(sql)) {
                     ps.setString(1, ma); ps.setNString(2, ten); ps.setString(3, so);
                     ps.setNString(4, diaChi.trim()); ps.setString(5, email); ps.setNString(6, ghiChu.trim());
-                    ps.executeUpdate();
+                    if (maCu != null) { ps.setString(7, maCu); }
+                    if (ps.executeUpdate() != 1) { throw new IllegalStateException("Khách không còn hoạt động."); }
                 }
                 c.commit();
                 return new KhachHang(ma, ten, so, diaChi.trim(), email, ghiChu.trim());
@@ -77,6 +90,34 @@ public class KhachHangDAO {
     static KhachHang docKhach(ResultSet rs) throws SQLException {
         return new KhachHang(rs.getString("MaKH"), rs.getString("HoTen"), rs.getString("SoDienThoai"),
                 rs.getString("DiaChi"), rs.getString("Email"), rs.getString("GhiChu"));
+    }
+
+    public int dem(String tuKhoa) throws SQLException {
+        kiemTraQuyen();
+        String sql = "SELECT COUNT(*) FROM dbo.KhachHang WHERE HoatDong=1 AND (MaKH LIKE ? OR HoTen LIKE ? OR SoDienThoai LIKE ? "
+                + "OR EXISTS(SELECT 1 FROM dbo.Xe x WHERE x.MaKH=KhachHang.MaKH AND x.HoatDong=1 "
+                + "AND REPLACE(REPLACE(x.BienSo,'-',''),'.','') LIKE ?))";
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int i = 1; i <= 3; i++) { ps.setNString(i, "%" + tuKhoa.trim() + "%"); }
+            ps.setString(4, "%" + tuKhoa.trim().replace("-", "").replace(".", "") + "%");
+            try (ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getInt(1); }
+        }
+    }
+
+    public List<KhachHang> layTrang(String tuKhoa, int trang) throws SQLException {
+        kiemTraQuyen();
+        List<KhachHang> ds = new ArrayList<>();
+        String sql = "SELECT MaKH,HoTen,SoDienThoai,DiaChi,Email,GhiChu FROM dbo.KhachHang WHERE HoatDong=1 "
+                + "AND (MaKH LIKE ? OR HoTen LIKE ? OR SoDienThoai LIKE ? "
+                + "OR EXISTS(SELECT 1 FROM dbo.Xe x WHERE x.MaKH=KhachHang.MaKH AND x.HoatDong=1 "
+                + "AND REPLACE(REPLACE(x.BienSo,'-',''),'.','') LIKE ?)) ORDER BY HoTen,MaKH OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY";
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int i = 1; i <= 3; i++) { ps.setNString(i, "%" + tuKhoa.trim() + "%"); }
+            ps.setString(4, "%" + tuKhoa.trim().replace("-", "").replace(".", "") + "%");
+            ps.setInt(5, Math.max(0, trang - 1) * 10);
+            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) { ds.add(docKhach(rs)); } }
+        }
+        return ds;
     }
 
     static void kiemTraQuyen() {
