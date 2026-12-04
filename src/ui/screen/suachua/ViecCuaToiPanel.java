@@ -65,6 +65,7 @@ public class ViecCuaToiPanel extends JPanel {
     private final transient ViecCuaToiDAO dao = new ViecCuaToiDAO();
     private final transient Runnable capNhatThongBao;
     private final transient Consumer<String> moThucHienHangMuc;
+    private final transient Consumer<String> moSuaLaiHangMuc;
     private final Map<Nhom, JButton> cacTab = new EnumMap<>(Nhom.class);
     private final Map<Nhom, JLabel> cacSoTongQuan = new EnumMap<>(Nhom.class);
     private final JPanel pnlDong = new JPanel();
@@ -80,10 +81,12 @@ public class ViecCuaToiPanel extends JPanel {
     private boolean dangTai;
     private boolean dangBatDau;
 
-    public ViecCuaToiPanel(TaiKhoan taiKhoan, Runnable capNhatThongBao, Consumer<String> moThucHienHangMuc) {
+    public ViecCuaToiPanel(TaiKhoan taiKhoan, Runnable capNhatThongBao, Consumer<String> moThucHienHangMuc,
+            Consumer<String> moSuaLaiHangMuc) {
         super(new BorderLayout());
         this.capNhatThongBao = capNhatThongBao;
         this.moThucHienHangMuc = moThucHienHangMuc;
+        this.moSuaLaiHangMuc = moSuaLaiHangMuc;
         henTimKiem = new Timer(250, suKien -> lamMoi());
         henTimKiem.setRepeats(false);
         caiDatTimKiem();
@@ -447,10 +450,8 @@ public class ViecCuaToiPanel extends JPanel {
             case VIEC_MOI -> nut.addActionListener(suKien -> batDauSua(hangMuc, nut));
             case DANG_SUA -> nut.addActionListener(
                     suKien -> moThucHienHangMuc.accept(hangMuc.getChiTiet().getMaChiTietSC()));
-            case SUA_LAI -> {
-                nut.setEnabled(false);
-                nut.setToolTipText("Màn sửa lại 03.3 chưa được nối trong bản này.");
-            }
+            case SUA_LAI -> nut.addActionListener(
+                    suKien -> moSuaLaiHangMuc.accept(hangMuc.getChiTiet().getMaChiTietSC()));
             default -> nut.addActionListener(suKien -> moChiTiet(hangMuc, null));
         }
         return nut;
