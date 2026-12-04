@@ -33,7 +33,15 @@ public class ThemKhachHangDialog extends JDialog {
 
 
     public ThemKhachHangDialog(Window chu) {
-        super(chu, "Thêm khách hàng mới", ModalityType.APPLICATION_MODAL);
+        this(chu, null);
+    }
+
+    public ThemKhachHangDialog(Window chu, KhachHang cu) {
+        super(chu, cu == null ? "Thêm khách hàng mới" : "Sửa hồ sơ khách hàng", ModalityType.APPLICATION_MODAL);
+        if (cu != null) {
+            txtHoTen.setText(cu.getHoTen()); txtSoDienThoai.setText(cu.getSoDienThoai());
+            txtDiaChi.setText(cu.getDiaChi()); txtEmail.setText(cu.getEmail()); txtGhiChu.setText(cu.getGhiChu());
+        }
 
         JPanel pnl = new JPanel(new GridBagLayout());
         pnl.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
@@ -51,8 +59,10 @@ public class ThemKhachHangDialog extends JDialog {
         btnLuu.addActionListener(e -> {
             btnLuu.setEnabled(false);
             try {
-                ketQua = new KhachHangDAO().them(txtHoTen.getText(), txtSoDienThoai.getText(), txtDiaChi.getText(),
-                        txtEmail.getText(), txtGhiChu.getText());
+                KhachHangDAO dao = new KhachHangDAO();
+                ketQua = cu == null ? dao.them(txtHoTen.getText(), txtSoDienThoai.getText(), txtDiaChi.getText(),
+                        txtEmail.getText(), txtGhiChu.getText()) : dao.sua(cu, txtHoTen.getText(),
+                        txtSoDienThoai.getText(), txtDiaChi.getText(), txtEmail.getText(), txtGhiChu.getText());
                 dispose();
             } catch (SQLException | RuntimeException ex) {
                 JOptionPane.showMessageDialog(this, ex.getMessage(), "Không lưu được", JOptionPane.ERROR_MESSAGE);
