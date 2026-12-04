@@ -35,6 +35,12 @@ public class KhungChoManHinhPanel extends JPanel {
 
     public KhungChoManHinhPanel(String maFigma, String tieuDe, String moTa, String nutChinh,
                                 String nguoiPhuTrach, String goiYBuocTiep, boolean laManTongQuan) {
+        this(maFigma, tieuDe, moTa, nutChinh, nguoiPhuTrach, goiYBuocTiep, laManTongQuan, null);
+    }
+
+    public KhungChoManHinhPanel(String maFigma, String tieuDe, String moTa, String nutChinh,
+                                String nguoiPhuTrach, String goiYBuocTiep, boolean laManTongQuan,
+                                Runnable khiBamNutChinh) {
         setLayout(new BorderLayout(0, 14));
         setBackground(Color.WHITE);
         setBorder(BorderFactory.createEmptyBorder(15, 22, 16, 22));
@@ -66,7 +72,11 @@ public class KhungChoManHinhPanel extends JPanel {
 
         pnlHeader.add(pnlTieuDe, BorderLayout.WEST);
         if (nutChinh != null && !nutChinh.isEmpty()) {
-            pnlHeader.add(ThemeFlatLaf.taoNutChinh(nutChinh), BorderLayout.EAST);
+            javax.swing.JButton btnChinh = ThemeFlatLaf.taoNutChinh(nutChinh);
+            if (khiBamNutChinh != null) {
+                btnChinh.addActionListener(e -> khiBamNutChinh.run());
+            }
+            pnlHeader.add(btnChinh, BorderLayout.EAST);
         }
         pnlTren.add(pnlHeader);
 

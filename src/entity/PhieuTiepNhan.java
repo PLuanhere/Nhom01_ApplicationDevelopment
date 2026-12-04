@@ -16,6 +16,33 @@ public class PhieuTiepNhan {
     private final boolean xeQuayLai;
     private final boolean daKiemTra;
     private final boolean phieuMoi;
+    private NhanVien nhanVienKiemTra;
+    private String trangThaiPhanCong = "";
+    private long soKm;
+    private String tinhTrangBanDau = "";
+    private String taiSanGuiKem = "";
+
+    public PhieuTiepNhan(String ma, Xe xe, long km, String tinhTrang, String taiSan, String yeuCau,
+                          LocalDateTime lucNhan, NhanVien kiemTra, String phanCong, LocalDateTime duKien) {
+        this(ma, xe, km, tinhTrang, taiSan, yeuCau, lucNhan, kiemTra, phanCong, duKien, null);
+    }
+
+    public PhieuTiepNhan(String ma, Xe xe, long km, String tinhTrang, String taiSan, String yeuCau,
+                          LocalDateTime lucNhan, NhanVien kiemTra, String phanCong, LocalDateTime duKien,
+                          PhieuTiepNhan goc) {
+        this(ma, xe.getKhachHang(), xe, yeuCau, lucNhan, duKien, goc, goc != null, false, true);
+        soKm = km;
+        tinhTrangBanDau = tinhTrang;
+        taiSanGuiKem = taiSan;
+        nhanVienKiemTra = kiemTra;
+        trangThaiPhanCong = phanCong;
+    }
+
+    public NhanVien getNhanVienKiemTra() { return nhanVienKiemTra; }
+    public String getTrangThaiPhanCong() { return trangThaiPhanCong; }
+    public long getSoKm() { return soKm; }
+    public String getTinhTrangBanDau() { return tinhTrangBanDau; }
+    public String getTaiSanGuiKem() { return taiSanGuiKem; }
 
     public PhieuTiepNhan(String maPhieu, KhachHang khachHang, Xe xe, String yeuCauKhachHang,
                           LocalDateTime thoiGianNhan, LocalDateTime gioHen, PhieuTiepNhan phieuGoc,

@@ -1,0 +1,169 @@
+package dao;
+
+import connectDB.ConnectDB;
+import entity.NhanVien;
+import entity.PhieuTiepNhan;
+import entity.Xe;
+import session.SessionNguoiDung;
+import utils.SinhMaUtil;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Lưu phiếu và quyết định phân công trong cùng giao dịch SQL. */
+public class PhieuTiepNhanDAO {
+    private static final int PHUT_KIEM_TRA_DU_KIEN = 30;
+
+    public PhieuTiepNhan luu(Xe xe, long km, String tinhTrang, String taiSan, String yeuCau,
+                            boolean khachXacNhan) throws SQLException {
+        return luu(xe, km, tinhTrang, taiSan, yeuCau, khachXacNhan, null);
+    }
+
+    public PhieuTiepNhan luu(Xe xe, long km, String tinhTrang, String taiSan, String yeuCau,
+                            boolean khachXacNhan, PhieuTiepNhan phieuGoc) throws SQLException {
+        KhachHangDAO.kiemTraQuyen();
+        if (xe == null || km < 0 || tinhTrang.isBlank() || yeuCau.isBlank() || !khachXacNhan) {
+            throw new IllegalArgumentException("Cần chọn xe, nhập số km không âm, hiện trạng, yêu cầu và khách xác nhận.");
+        }
+        if (tinhTrang.trim().length() > 1000 || taiSan.trim().length() > 1000 || yeuCau.trim().length() > 2000) {
+            throw new IllegalArgumentException("Hiện trạng/tài sản tối đa 1000, yêu cầu tối đa 2000 ký tự.");
+        }
+        synchronized (ConnectDB.KHOA_GIAO_DICH) {
+            Connection c = ConnectDB.getInstance().getConnection();
+            boolean tuDong = c.getAutoCommit(); c.setAutoCommit(false);
+            try {
+                if (phieuGoc != null) { kiemTraPhieuGoc(c, xe, phieuGoc); }
+                kiemTraXe(c, xe, phieuGoc);
+                List<NhanVien> nhanVien = layNguoiKiemTra(c);
+                if (nhanVien.isEmpty()) {
+                    throw new IllegalStateException("Chưa có nhân viên kiểm tra đang làm và tài khoản hoạt động. Liên hệ quản lý.");
+                }
+                LocalDateTime bayGio = LocalDateTime.now();
+                List<LocalDateTime> lichRanh = new ArrayList<>();
+                for (NhanVien nv : nhanVien) {
+                    lichRanh.add(duKienRanh(c, nv.getMaNhanVien(), bayGio));
+                }
+                tinhThemHangCho(c, lichRanh);
+                int viTri = chonRanhSomNhat(lichRanh);
+                NhanVien nguoiNhan = nhanVien.get(viTri);
+                LocalDateTime somNhat = lichRanh.get(viTri);
+                boolean cho = somNhat.isAfter(bayGio);
+                String ma = SinhMaUtil.sinhMaMoi(c, "PhieuTiepNhan", "MaPhieu", "PTN-", 4);
+                String trangThai = cho ? "HANG_CHO" : "DA_PHAN_CONG";
+                String sql = "INSERT dbo.PhieuTiepNhan(MaPhieu,MaKH,MaXe,SoKm,ThoiGianNhan,TinhTrangBanDau,"
+                        + "TaiSanGuiKem,YeuCauKhachHang,NguoiTiepNhan,MaNhanVienKiemTra,TrangThaiPhanCongKT,"
+                        + "ThoiDiemDuKienKT,LoaiTiepNhan,MaPhieuGoc) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+                try (PreparedStatement ps = c.prepareStatement(sql)) {
+                    ps.setString(1, ma); ps.setString(2, xe.getKhachHang().getMaKhachHang());
+                    ps.setString(3, xe.getMaXe()); ps.setLong(4, km); ps.setTimestamp(5, Timestamp.valueOf(bayGio));
+                    ps.setNString(6, tinhTrang.trim()); ps.setNString(7, taiSan.trim());
+                    ps.setNString(8, yeuCau.trim()); ps.setString(9, SessionNguoiDung.getMaNhanVien());
+                    // Phiếu chờ chưa giao cho ai; KiemTraXeDAO sẽ giao FIFO cho người vừa rảnh.
+                    ps.setString(10, cho ? null : nguoiNhan.getMaNhanVien()); ps.setString(11, trangThai);
+                    ps.setTimestamp(12, Timestamp.valueOf(somNhat));
+                    ps.setString(13, phieuGoc == null ? "MOI" : "QUAY_LAI");
+                    ps.setString(14, phieuGoc == null ? null : phieuGoc.getMaPhieu());
+                    ps.executeUpdate();
+                }
+                new ThongBaoDAO().taoThongBao(c, cho ? SessionNguoiDung.getMaNhanVien() : nguoiNhan.getMaNhanVien(),
+                        cho ? "Xe đang chờ kiểm tra" : "Phiếu kiểm tra mới " + ma,
+                        xe.getBienSo() + (cho ? " được xếp hàng chờ kiểm tra." : " đã được phân công cho bạn."),
+                        cho ? "HANG_CHO" : "KIEM_TRA", ma);
+                c.commit();
+                return new PhieuTiepNhan(ma, xe, km, tinhTrang.trim(), taiSan.trim(), yeuCau.trim(), bayGio,
+                        cho ? null : nguoiNhan, trangThai, somNhat, phieuGoc);
+            } catch (SQLException | RuntimeException ex) { c.rollback(); throw ex; }
+            finally { c.setAutoCommit(tuDong); }
+        }
+    }
+
+    private void kiemTraXe(Connection c, Xe xe, PhieuTiepNhan goc) throws SQLException {
+        String sql = "SELECT x.MaXe FROM dbo.Xe x WITH(UPDLOCK,HOLDLOCK) JOIN dbo.KhachHang k "
+                + "ON k.MaKH=x.MaKH WHERE x.MaXe=? AND x.MaKH=? AND x.HoatDong=1 AND k.HoatDong=1";
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, xe.getMaXe()); ps.setString(2, xe.getKhachHang().getMaKhachHang());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) { throw new IllegalArgumentException("Xe/khách không còn hoạt động hoặc không cùng chủ."); }
+            }
+        }
+        try (PreparedStatement ps = c.prepareStatement("SELECT MaPhieu FROM dbo.PhieuTiepNhan WITH(UPDLOCK,HOLDLOCK) "
+                + "WHERE MaXe=? AND TrangThaiHoSo NOT IN ('DA_BAN_GIAO','DA_HUY') AND MaPhieu<>?")) {
+            ps.setString(1, xe.getMaXe());
+            ps.setString(2, goc == null ? "" : goc.getMaPhieu());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) { throw new IllegalStateException("Xe còn hồ sơ đang xử lý: " + rs.getString(1)); }
+            }
+        }
+    }
+
+    private void kiemTraPhieuGoc(Connection c, Xe xe, PhieuTiepNhan goc) throws SQLException {
+        String sql = "SELECT p.MaPhieu FROM dbo.PhieuTiepNhan p WITH(UPDLOCK,HOLDLOCK) WHERE p.MaPhieu=? "
+                + "AND p.MaXe=? AND (p.TrangThaiHoSo='DA_BAN_GIAO' OR EXISTS "
+                + "(SELECT 1 FROM dbo.PhieuSuaChua s JOIN dbo.HoaDon h ON h.MaPhieuSC=s.MaPhieuSC "
+                + "WHERE s.MaPhieuTiepNhan=p.MaPhieu AND h.TrangThai IN ('DA_THANH_TOAN','MIEN_THU_0D')) "
+                + "AND NOT EXISTS (SELECT 1 FROM dbo.PhieuSuaChua s JOIN dbo.HoaDon h ON h.MaPhieuSC=s.MaPhieuSC "
+                + "WHERE s.MaPhieuTiepNhan=p.MaPhieu AND h.TrangThai NOT IN ('DA_THANH_TOAN','MIEN_THU_0D')))";
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, goc.getMaPhieu()); ps.setString(2, xe.getMaXe());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) { throw new IllegalArgumentException("Chỉ tiếp nhận quay lại từ đúng xe đã thanh toán hoặc bàn giao."); }
+            }
+        }
+    }
+
+    private List<NhanVien> layNguoiKiemTra(Connection c) throws SQLException {
+        List<NhanVien> ds = new ArrayList<>();
+        String sql = "SELECT n.MaNhanVien,n.HoTen FROM dbo.NhanVien n WITH(UPDLOCK,HOLDLOCK) "
+                + "JOIN dbo.TaiKhoan t WITH(UPDLOCK,HOLDLOCK) ON t.MaNhanVien=n.MaNhanVien "
+                + "WHERE n.TrangThai='DANG_LAM' AND t.HoatDong=1 AND t.VaiTro='NHAN_VIEN_KIEM_TRA' "
+                + "ORDER BY n.MaNhanVien";
+        try (PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) { ds.add(new NhanVien(rs.getString(1), rs.getString(2))); }
+        }
+        return ds;
+    }
+
+    /** Ước lượng theo các phiếu chưa kiểm tra; mỗi lượt dự kiến 30 phút, không phải giờ hẹn cam kết. */
+    private LocalDateTime duKienRanh(Connection c, String maNV, LocalDateTime bayGio) throws SQLException {
+        LocalDateTime luc = bayGio;
+        String sql = "SELECT ThoiDiemDuKienKT FROM dbo.PhieuTiepNhan WITH(UPDLOCK,HOLDLOCK) "
+                + "WHERE MaNhanVienKiemTra=? AND TrangThaiPhanCongKT IN ('DA_PHAN_CONG','DANG_KIEM_TRA') "
+                + "AND TrangThaiHoSo IN ('CHO_KIEM_TRA','DANG_KIEM_TRA') ORDER BY ThoiGianNhan,MaPhieu";
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, maNV);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Timestamp duKien = rs.getTimestamp(1);
+                    if (duKien != null && duKien.toLocalDateTime().isAfter(luc)) { luc = duKien.toLocalDateTime(); }
+                    luc = luc.plusMinutes(PHUT_KIEM_TRA_DU_KIEN);
+                }
+            }
+        }
+        return luc;
+    }
+
+    private void tinhThemHangCho(Connection c, List<LocalDateTime> lichRanh) throws SQLException {
+        String sql = "SELECT MaPhieu FROM dbo.PhieuTiepNhan WITH(UPDLOCK,HOLDLOCK) "
+                + "WHERE TrangThaiPhanCongKT='HANG_CHO' AND TrangThaiHoSo='CHO_KIEM_TRA' "
+                + "ORDER BY ThoiGianNhan,MaPhieu";
+        try (PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                int viTri = chonRanhSomNhat(lichRanh);
+                lichRanh.set(viTri, lichRanh.get(viTri).plusMinutes(PHUT_KIEM_TRA_DU_KIEN));
+            }
+        }
+    }
+
+    private int chonRanhSomNhat(List<LocalDateTime> lichRanh) {
+        int chon = 0;
+        for (int i = 1; i < lichRanh.size(); i++) {
+            if (lichRanh.get(i).isBefore(lichRanh.get(chon))) { chon = i; }
+        }
+        return chon;
+    }
+}

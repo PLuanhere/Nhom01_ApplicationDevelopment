@@ -11,8 +11,20 @@ import ui.screen.letan.HoaDonThanhToanPanel;
 import ui.screen.quanly.DichVuPanel;
 import ui.screen.quanly.KhoVatTuPanel;
 import ui.screen.quanly.NhanVienPanel;
+import ui.screen.quanly.TongQuanXuongPanel;
+import ui.screen.quanly.XeQuayLaiNgoaiLePanel;
+import ui.screen.quanly.XeTrongXuongPanel;
 import ui.screen.suachua.ViecCuaToiPanel;
+import ui.screen.suachua.SuaLaiHangMucPanel;
+import ui.screen.suachua.LichSuLamViecPanel;
 import ui.screen.suachua.ThucHienHangMucPanel;
+import ui.screen.letan.PhieuTiepNhanPanel;
+import ui.screen.letan.TrangChuLeTanPanel;
+import ui.screen.letan.HoSoLeTanPanel;
+import ui.screen.letan.ChiTietHoSoLeTanPanel;
+import ui.screen.letan.KhachHangXePanel;
+import entity.HoSoLeTan;
+import entity.Xe;
 import entity.TaiKhoan;
 import entity.ThongBao;
 import java.awt.BorderLayout;
@@ -67,11 +79,21 @@ public class MainFrame extends JFrame {
     private DanhSachPhieuKiemTraPanel danhSachPhieuKiemTraPanel;
     private NghiemThuXePanel nghiemThuXePanel;
     private HoaDonThanhToanPanel hoaDonThanhToanPanel;
+    private TongQuanXuongPanel tongQuanXuongPanel;
+    private XeTrongXuongPanel xeTrongXuongPanel;
     private NhanVienPanel nhanVienPanel;
     private DichVuPanel dichVuPanel;
     private KhoVatTuPanel khoVatTuPanel;
+    private PhieuTiepNhanPanel phieuTiepNhanPanel;
+    private TrangChuLeTanPanel trangChuLeTanPanel;
+    private HoSoLeTanPanel hoSoLeTanPanel;
+    private ChiTietHoSoLeTanPanel chiTietHoSoLeTanPanel;
+    private KhachHangXePanel khachHangXePanel;
+    private XeQuayLaiNgoaiLePanel xeQuayLaiNgoaiLePanel;
     private ViecCuaToiPanel viecCuaToiPanel;
     private ThucHienHangMucPanel thucHienHangMucPanel;
+    private SuaLaiHangMucPanel suaLaiHangMucPanel;
+    private LichSuLamViecPanel lichSuLamViecPanel;
 
     public MainFrame(TaiKhoan taiKhoan) {
         this.taiKhoan = taiKhoan;
@@ -173,6 +195,9 @@ public class MainFrame extends JFrame {
                 if (viecCuaToiPanel != null && viecCuaToiPanel.isShowing()) {
                     viecCuaToiPanel.lamMoi();
                 }
+                if (tongQuanXuongPanel != null && tongQuanXuongPanel.isShowing()) {
+                    tongQuanXuongPanel.lamMoiNen();
+                }
             }
         });
         timerThongBao.start();
@@ -207,7 +232,16 @@ public class MainFrame extends JFrame {
 
     // Trả kết quả điều hướng để chỉ đánh dấu đã đọc khi người dùng đồng ý chuyển màn.
     private boolean chuyenManHinhNoiBo(String maManHinh, String maPhieuNghiemThu, BoLoc boLocKiemTra) {
+        return chuyenManHinhNoiBo(maManHinh, maPhieuNghiemThu, boLocKiemTra, false);
+    }
+
+    private boolean chuyenManHinhNoiBo(String maManHinh, String maPhieuNghiemThu,
+                                       BoLoc boLocKiemTra, boolean boQuaLamMoiMacDinh) {
         if (thucHienHangMucPanel != null && thucHienHangMucPanel.isVisible() && !thucHienHangMucPanel.coTheRoiMan()) {
+            sidebarPanel.chonMenu("SC_VIEC");
+            return false;
+        }
+        if (suaLaiHangMucPanel != null && suaLaiHangMucPanel.isVisible() && !suaLaiHangMucPanel.coTheRoiMan()) {
             sidebarPanel.chonMenu("SC_VIEC");
             return false;
         }
@@ -220,13 +254,29 @@ public class MainFrame extends JFrame {
             sidebarPanel.chonMenu("KT_NGHIEM_THU");
             return false;
         }
+        if (xeQuayLaiNgoaiLePanel != null && xeQuayLaiNgoaiLePanel.isVisible()
+                && !xeQuayLaiNgoaiLePanel.coTheRoiMan()) {
+            sidebarPanel.chonMenu("QL_QUAY_LAI");
+            return false;
+        }
         cardLayout.show(pnlNoiDung, maManHinh);
         sidebarPanel.chonMenu(maManHinh);
         topbarPanel.capNhatBreadcrumb(mapTenManHinh.getOrDefault(maManHinh, maManHinh));
+        if (boQuaLamMoiMacDinh) {
+            return true;
+        }
         if ("SC_VIEC".equals(maManHinh) && viecCuaToiPanel != null) {
             viecCuaToiPanel.lamMoi();
+        } else if ("SC_LICH_SU".equals(maManHinh) && lichSuLamViecPanel != null) {
+            lichSuLamViecPanel.lamMoi();
         }
-        if ("KT_TONG_QUAN".equals(maManHinh) && tongQuanKiemTraPanel != null) {
+        if ("LT_TONG_QUAN".equals(maManHinh) && trangChuLeTanPanel != null) {
+            trangChuLeTanPanel.lamMoi();
+        } else if ("LT_HO_SO".equals(maManHinh) && hoSoLeTanPanel != null) {
+            hoSoLeTanPanel.lamMoi();
+        } else if ("LT_KHACH_XE".equals(maManHinh) && khachHangXePanel != null) {
+            khachHangXePanel.lamMoi();
+        } else if ("KT_TONG_QUAN".equals(maManHinh) && tongQuanKiemTraPanel != null) {
             tongQuanKiemTraPanel.lamMoi();
         } else if ("KT_PHIEU".equals(maManHinh) && danhSachPhieuKiemTraPanel != null) {
             if (boLocKiemTra == null) {
@@ -242,12 +292,18 @@ public class MainFrame extends JFrame {
             }
         } else if ("LT_HOA_DON".equals(maManHinh) && hoaDonThanhToanPanel != null) {
             hoaDonThanhToanPanel.moDanhSach();
+        } else if ("QL_TONG_QUAN".equals(maManHinh) && tongQuanXuongPanel != null) {
+            tongQuanXuongPanel.lamMoi();
+        } else if ("QL_XE_XUONG".equals(maManHinh) && xeTrongXuongPanel != null) {
+            xeTrongXuongPanel.lamMoi();
         } else if ("QL_NHAN_VIEN".equals(maManHinh) && nhanVienPanel != null) {
             nhanVienPanel.lamMoi();
         } else if ("QL_DICH_VU".equals(maManHinh) && dichVuPanel != null) {
             dichVuPanel.lamMoi();
         } else if ("QL_KHO".equals(maManHinh) && khoVatTuPanel != null) {
             khoVatTuPanel.lamMoi();
+        } else if ("QL_QUAY_LAI".equals(maManHinh) && xeQuayLaiNgoaiLePanel != null) {
+            xeQuayLaiNgoaiLePanel.lamMoi();
         }
         return true;
     }
@@ -257,6 +313,13 @@ public class MainFrame extends JFrame {
         cardLayout.show(pnlNoiDung, "SC_THUC_HIEN");
         sidebarPanel.chonMenu("SC_VIEC");
         thucHienHangMucPanel.moHangMuc(maChiTiet);
+    }
+
+    // Mở 03.3 từ đúng hạng mục 03.1 hoặc từ thông báo nghiệm thu chưa đạt.
+    private void moSuaLaiHangMuc(String maChiTiet) {
+        cardLayout.show(pnlNoiDung, "SC_SUA_LAI");
+        sidebarPanel.chonMenu("SC_VIEC");
+        suaLaiHangMucPanel.moHangMuc(maChiTiet);
     }
 
     // Trở về danh sách và đồng bộ chấm đỏ sau khi báo hoàn tất.
@@ -270,13 +333,26 @@ public class MainFrame extends JFrame {
     private boolean moManHinhTuThongBao(ThongBao thongBao) {
         String maManHinh = anhXaManHinhTuThongBao(thongBao.getLoai());
         String maPhieu = "KT_NGHIEM_THU".equals(maManHinh) ? thongBao.getMaLienKet() : null;
-        boolean daChuyen = chuyenManHinhNoiBo(maManHinh, maPhieu, null);
+        boolean coDichQuanLy = ("QL_KHO".equals(maManHinh) && "KHO".equals(thongBao.getLoai()))
+                || ("QL_QUAY_LAI".equals(maManHinh) && thongBao.getMaLienKet() != null && !thongBao.getMaLienKet().isBlank())
+                || ("QL_XE_XUONG".equals(maManHinh) && "SUA_CHUA".equals(thongBao.getLoai()));
+        boolean daChuyen = chuyenManHinhNoiBo(maManHinh, maPhieu, null, coDichQuanLy);
         if (daChuyen && "SC_VIEC".equals(maManHinh) && viecCuaToiPanel != null
                 && thongBao.getMaLienKet() != null && !thongBao.getMaLienKet().isBlank()) {
-            viecCuaToiPanel.moHangMuc(thongBao.getMaLienKet());
+            if ("NGHIEM_THU".equals(thongBao.getLoai())) {
+                moSuaLaiHangMuc(thongBao.getMaLienKet());
+            } else {
+                viecCuaToiPanel.moHangMuc(thongBao.getMaLienKet());
+            }
         } else if (daChuyen && "QL_KHO".equals(maManHinh) && "KHO".equals(thongBao.getLoai())
                 && khoVatTuPanel != null) {
             khoVatTuPanel.moTabSapHetHang();
+        } else if (daChuyen && "QL_QUAY_LAI".equals(maManHinh) && xeQuayLaiNgoaiLePanel != null
+                && thongBao.getMaLienKet() != null && !thongBao.getMaLienKet().isBlank()) {
+            xeQuayLaiNgoaiLePanel.moHoSoTheoMa(thongBao.getMaLienKet());
+        } else if (daChuyen && "QL_XE_XUONG".equals(maManHinh) && xeTrongXuongPanel != null
+                && "SUA_CHUA".equals(thongBao.getLoai())) {
+            xeTrongXuongPanel.moTabTreHen();
         }
         return daChuyen;
     }
@@ -411,12 +487,18 @@ public class MainFrame extends JFrame {
             @Override
             public void actionPerformed(ActionEvent e) {
                 lamMoiThongBaoVaTrangThaiSql();
-                if (nhanVienPanel != null && nhanVienPanel.isShowing()) {
+                if (tongQuanXuongPanel != null && tongQuanXuongPanel.isShowing()) {
+                    tongQuanXuongPanel.lamMoi();
+                } else if (xeTrongXuongPanel != null && xeTrongXuongPanel.isShowing()) {
+                    xeTrongXuongPanel.lamMoi();
+                } else if (nhanVienPanel != null && nhanVienPanel.isShowing()) {
                     nhanVienPanel.lamMoi();
                 } else if (dichVuPanel != null && dichVuPanel.isShowing()) {
                     dichVuPanel.lamMoi();
                 } else if (khoVatTuPanel != null && khoVatTuPanel.isShowing()) {
                     khoVatTuPanel.lamMoi();
+                } else if (xeQuayLaiNgoaiLePanel != null && xeQuayLaiNgoaiLePanel.isShowing()) {
+                    xeQuayLaiNgoaiLePanel.lamMoiTheoNguCanh();
                 }
             }
         });
@@ -430,7 +512,7 @@ public class MainFrame extends JFrame {
 
                 @Override
                 public void actionPerformed(ActionEvent e) {
-                    chuyenManHinh("LT_HO_SO");
+                    chuyenManHinh("LT_TIEP_NHAN");
                 }
             });
         }
@@ -554,7 +636,7 @@ public class MainFrame extends JFrame {
                         + "3. Hệ thống tự động phân công thợ theo kỹ năng & trạng thái rảnh (hoặc hàng chờ xong sớm nhất).\n"
                         + "4. NV Sửa chữa thực hiện -> Ghi vật tư thực dùng & hoàn kho số lẻ / Báo phát sinh.\n"
                         + "5. NV Kiểm tra nghiệm thu từng hạng mục (chỉ trả lại đúng mục chưa đạt).\n"
-                        + "6. Lễ tân lập hóa đơn bất biến -> Tiền mặt đủ 100% / VietQR tự xác nhận -> Bàn giao xe.",
+                        + "6. Lễ tân lập hóa đơn bất biến -> Thu tiền mặt đủ 100% (hoặc miễn thu 0 đ) -> Bàn giao xe.",
                 "Hướng dẫn sử dụng (F1)",
                 JOptionPane.INFORMATION_MESSAGE
         );
@@ -573,6 +655,14 @@ public class MainFrame extends JFrame {
 
     private String layTieuDeNhomVaiTro(String vaiTro) {
         if ("LE_TAN".equals(vaiTro)) {
+            mapTenManHinh.put("LT_TIEP_NHAN", "Tiếp nhận xe");
+            phieuTiepNhanPanel = new PhieuTiepNhanPanel(
+                    () -> chuyenManHinh("LT_HO_SO"), this::lamMoiThongBaoVaTrangThaiSql);
+            dangKyManHinh("LT_TIEP_NHAN", phieuTiepNhanPanel);
+            mapTenManHinh.put("LT_CHI_TIET", "Chi tiết hồ sơ");
+            chiTietHoSoLeTanPanel = new ChiTietHoSoLeTanPanel(
+                    () -> chuyenManHinh("LT_HO_SO"), h -> moTiepNhanTuXe(h.getPhieu().getXe(), h.getPhieu()));
+            dangKyManHinh("LT_CHI_TIET", chiTietHoSoLeTanPanel);
             return "LỄ TÂN";
         }
         if ("NHAN_VIEN_KIEM_TRA".equals(vaiTro)) {
@@ -605,7 +695,7 @@ public class MainFrame extends JFrame {
                     "Chọn một khách hàng để xem danh sách xe, lịch sử sửa và nút tiếp nhận quay lại.", false);
             themMuc(ds, "LT_HOA_DON", "Hóa đơn & thanh toán", "01.7–01.9",
                     "Lập hóa đơn bất biến & Thanh toán",
-                    "Hóa đơn chỉ đọc sau khi lập; Tiền mặt thu đủ 100%, VietQR khóa cứng số tiền tự xác nhận.",
+                    "Hóa đơn chỉ đọc sau khi lập; chốt thu tiền mặt đủ 100% hoặc miễn thu 0 đ khi có phê duyệt.",
                     "Lập hóa đơn mới", "Vũ",
                     "Chọn lệnh đã nghiệm thu đạt để lập hóa đơn bất biến, sau đó thực hiện thanh toán.", false);
             themMuc(ds, "LT_BAN_GIAO", "Bàn giao xe", "01.10",
@@ -678,7 +768,7 @@ public class MainFrame extends JFrame {
                     "Đối chiếu biên bản kiểm tra lại trước khi phê duyệt miễn thu 0 đ cho Lễ tân bàn giao.", false);
             themMuc(ds, "QL_THONG_KE", "Báo cáo thống kê", "04.8",
                     "Thống kê doanh thu & Báo cáo đã lưu",
-                    "Tách rõ doanh thu Tiền mặt và VietQR, lọc nhanh theo kỳ, xem giao dịch và lưu bản chụp báo cáo.",
+                    "Thống kê doanh thu tiền mặt, lọc nhanh theo kỳ, xem giao dịch và lưu bản chụp báo cáo.",
                     "Lưu bản chụp báo cáo", "Vũ",
                     "Chọn kỳ nhanh (Hôm nay / 7 ngày / Tháng này) để xem biểu đồ và danh sách giao dịch chi tiết.", false);
         }
@@ -707,6 +797,63 @@ public class MainFrame extends JFrame {
         } else if ("LT_HOA_DON".equals(ma)) {
             hoaDonThanhToanPanel = new HoaDonThanhToanPanel(this::lamMoiThongBaoVaTrangThaiSql);
             dangKyManHinh(ma, hoaDonThanhToanPanel);
+        } else if ("LT_TONG_QUAN".equals(ma)) {
+            trangChuLeTanPanel = new TrangChuLeTanPanel(() -> chuyenManHinh("LT_TIEP_NHAN"),
+                    tt -> { chuyenManHinh("LT_HO_SO"); hoSoLeTanPanel.moToanBo(tt); },
+                    this::moChiTietLeTan, () -> chuyenManHinh("LT_KHACH_XE"));
+            dangKyManHinh(ma, trangChuLeTanPanel);
+        } else if ("LT_HO_SO".equals(ma)) {
+            hoSoLeTanPanel = new HoSoLeTanPanel(() -> chuyenManHinh("LT_TIEP_NHAN"), this::moChiTietLeTan);
+            dangKyManHinh(ma, hoSoLeTanPanel);
+        } else if ("LT_KHACH_XE".equals(ma)) {
+            khachHangXePanel = new KhachHangXePanel(x -> {
+                chuyenManHinh("LT_HO_SO"); hoSoLeTanPanel.moLichSu(x.getMaXe());
+            }, x -> moTiepNhanTuXe(x, null));
+            dangKyManHinh(ma, khachHangXePanel);
+        } else if ("QL_TONG_QUAN".equals(ma)) {
+            tongQuanXuongPanel = new TongQuanXuongPanel(new TongQuanXuongPanel.SuKienDieuHuong() {
+                @Override
+                public void khiMoXeTrongXuong(boolean chiTreHen) {
+                    if (chuyenManHinhNoiBo("QL_XE_XUONG", null, null, true) && xeTrongXuongPanel != null) {
+                        if (chiTreHen) {
+                            xeTrongXuongPanel.moTabTreHen();
+                        } else {
+                            xeTrongXuongPanel.moTabTatCa();
+                        }
+                    }
+                }
+
+                @Override
+                public void khiMoKhoSapHet() {
+                    if (chuyenManHinhNoiBo("QL_KHO", null, null, true) && khoVatTuPanel != null) {
+                        khoVatTuPanel.moTabSapHetHang();
+                    }
+                }
+
+                @Override
+                public void khiMoDuyetNgoaiLe(String maUuTien) {
+                    boolean moChiTiet = maUuTien != null && !maUuTien.isBlank();
+                    if (chuyenManHinhNoiBo("QL_QUAY_LAI", null, null, moChiTiet) && xeQuayLaiNgoaiLePanel != null) {
+                        if (moChiTiet) {
+                            xeQuayLaiNgoaiLePanel.moHoSoTheoMa(maUuTien);
+                        }
+                    }
+                }
+
+                @Override
+                public void khiMoThongKeDoanhThu() {
+                    chuyenManHinh("QL_THONG_KE");
+                }
+
+                @Override
+                public void khiMoNhanVien() {
+                    chuyenManHinh("QL_NHAN_VIEN");
+                }
+            });
+            dangKyManHinh(ma, tongQuanXuongPanel);
+        } else if ("QL_XE_XUONG".equals(ma)) {
+            xeTrongXuongPanel = new XeTrongXuongPanel();
+            dangKyManHinh(ma, xeTrongXuongPanel);
         } else if ("QL_NHAN_VIEN".equals(ma)) {
             nhanVienPanel = new NhanVienPanel();
             dangKyManHinh(ma, nhanVienPanel);
@@ -716,14 +863,37 @@ public class MainFrame extends JFrame {
         } else if ("QL_KHO".equals(ma)) {
             khoVatTuPanel = new KhoVatTuPanel(this::lamMoiThongBaoVaTrangThaiSql);
             dangKyManHinh(ma, khoVatTuPanel);
+        } else if ("QL_QUAY_LAI".equals(ma)) {
+            xeQuayLaiNgoaiLePanel = new XeQuayLaiNgoaiLePanel(this::lamMoiThongBaoVaTrangThaiSql);
+            dangKyManHinh(ma, xeQuayLaiNgoaiLePanel);
         } else if ("SC_VIEC".equals(ma)) {
-            viecCuaToiPanel = new ViecCuaToiPanel(taiKhoan, this::lamMoiThongBaoVaTrangThaiSql, this::moThucHienHangMuc);
+            viecCuaToiPanel = new ViecCuaToiPanel(taiKhoan, this::lamMoiThongBaoVaTrangThaiSql,
+                    this::moThucHienHangMuc, this::moSuaLaiHangMuc);
             dangKyManHinh(ma, viecCuaToiPanel);
             thucHienHangMucPanel = new ThucHienHangMucPanel(this::quayLaiDanhSachSuaChua,
                     ten -> topbarPanel.capNhatBreadcrumb(ten));
             dangKyManHinh("SC_THUC_HIEN", thucHienHangMucPanel);
+            suaLaiHangMucPanel = new SuaLaiHangMucPanel(this::quayLaiDanhSachSuaChua,
+                    ten -> topbarPanel.capNhatBreadcrumb(ten));
+            dangKyManHinh("SC_SUA_LAI", suaLaiHangMucPanel);
+        } else if ("SC_LICH_SU".equals(ma)) {
+            lichSuLamViecPanel = new LichSuLamViecPanel(taiKhoan);
+            dangKyManHinh(ma, lichSuLamViecPanel);
         } else {
-            pnlNoiDung.add(new KhungChoManHinhPanel(maFigma, tieuDeTrang, moTa, nutChinh, phuTrach, goiY, laTongQuan), ma);
+            Runnable tiepNhan = "LT_TONG_QUAN".equals(ma) || "LT_HO_SO".equals(ma)
+                    ? () -> chuyenManHinh("LT_TIEP_NHAN") : null;
+            pnlNoiDung.add(new KhungChoManHinhPanel(maFigma, tieuDeTrang, moTa, nutChinh,
+                    phuTrach, goiY, laTongQuan, tiepNhan), ma);
         }
+    }
+
+    private void moChiTietLeTan(HoSoLeTan hoSo) {
+        chuyenManHinh("LT_CHI_TIET");
+        sidebarPanel.chonMenu("LT_HO_SO");
+        chiTietHoSoLeTanPanel.moHoSo(hoSo.getPhieu().getMaPhieu());
+    }
+
+    private void moTiepNhanTuXe(Xe xe, entity.PhieuTiepNhan goc) {
+        if (phieuTiepNhanPanel.moTiepNhan(xe, goc)) { chuyenManHinh("LT_TIEP_NHAN"); }
     }
 }
