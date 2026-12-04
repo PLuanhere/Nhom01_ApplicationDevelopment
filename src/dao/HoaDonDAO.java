@@ -12,6 +12,7 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import utils.SinhMaUtil;
 
 /** Dữ liệu đọc phục vụ màn lập, xem và in hóa đơn bất biến. */
 public class HoaDonDAO {
@@ -19,7 +20,11 @@ public class HoaDonDAO {
 
     public record HoSoLapHoaDon(String maPhieuSC, String maPhieuTiepNhan, String maKhachHang,
             String tenKhachHang, String soDienThoai, String maXe, String bienSo, String tenXe,
-            LocalDateTime thoiDiemHoanTat, boolean daCoHoaDonChinh) {
+            LocalDateTime thoiDiemHoanTat, String maHoaDon, String loaiHoaDon, String trangThaiHoaDon) {
+
+        public boolean daCoHoaDon() {
+            return maHoaDon != null && !maHoaDon.isBlank();
+        }
     }
 
     public record TrangHoSo(int trang, int tongBanGhi, List<HoSoLapHoaDon> danhSach) {
@@ -37,7 +42,12 @@ public class HoaDonDAO {
                 + "JOIN dbo.PhieuTiepNhan p ON p.MaPhieu = sc.MaPhieuTiepNhan "
                 + "JOIN dbo.KhachHang k ON k.MaKH = p.MaKH "
                 + "JOIN dbo.Xe x ON x.MaXe = p.MaXe "
-                + "WHERE sc.TrangThai = 'DA_NGHIEM_THU' "
+                + "OUTER APPLY (SELECT TOP 1 h.MaHoaDon, h.LoaiHoaDon, h.TrangThai "
+                + "FROM dbo.HoaDon h WHERE h.MaPhieuSC = sc.MaPhieuSC "
+                + "AND h.LoaiHoaDon IN ('CHINH', 'MIEN_THU') "
+                + "ORDER BY CASE WHEN h.LoaiHoaDon = 'MIEN_THU' THEN 0 ELSE 1 END, "
+                + "h.ThoiDiemLap DESC, h.MaHoaDon DESC) hd "
+                + "WHERE sc.TrangThai IN ('DA_NGHIEM_THU', 'DA_THANH_TOAN') "
                 + "AND (sc.MaPhieuSC LIKE ? OR p.MaPhieu LIKE ? OR k.HoTen LIKE ? "
                 + "OR k.SoDienThoai LIKE ? OR x.BienSo LIKE ?) ";
         try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan()) {
@@ -53,8 +63,7 @@ public class HoaDonDAO {
             int trangHopLe = Math.max(1, Math.min(trang, tongTrang));
             String sql = "SELECT sc.MaPhieuSC, p.MaPhieu, k.MaKH, k.HoTen, k.SoDienThoai, "
                     + "x.MaXe, x.BienSo, x.HangXe, x.Model, sc.ThoiDiemHoanTat, "
-                    + "CASE WHEN EXISTS (SELECT 1 FROM dbo.HoaDon hd WHERE hd.MaPhieuSC = sc.MaPhieuSC "
-                    + "AND hd.LoaiHoaDon = 'CHINH') THEN 1 ELSE 0 END AS DaCoHoaDonChinh "
+                    + "hd.MaHoaDon, hd.LoaiHoaDon, hd.TrangThai AS TrangThaiHoaDon "
                     + dieuKien + "ORDER BY sc.ThoiDiemHoanTat, sc.MaPhieuSC "
                     + "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
             List<HoSoLapHoaDon> danhSach = new ArrayList<>();
@@ -68,7 +77,8 @@ public class HoaDonDAO {
                                 rs.getString("MaKH"), rs.getString("HoTen"), rs.getString("SoDienThoai"),
                                 rs.getString("MaXe"), rs.getString("BienSo"),
                                 ghepTenXe(rs.getString("HangXe"), rs.getString("Model")),
-                                docThoiDiem(rs, "ThoiDiemHoanTat"), rs.getBoolean("DaCoHoaDonChinh")));
+                                docThoiDiem(rs, "ThoiDiemHoanTat"), rs.getString("MaHoaDon"),
+                                rs.getString("LoaiHoaDon"), rs.getString("TrangThaiHoaDon")));
                     }
                 }
             }
@@ -77,6 +87,92 @@ public class HoaDonDAO {
     }
 
     public List<DuLieuChiTietHoaDon> layChiPhiThucTe(String maPhieuSC) throws SQLException {
+        try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return layChiPhiThucTe(conn, maPhieuSC);
+        }
+    }
+
+    /** Lập hóa đơn chính cùng toàn bộ snapshot chi tiết trong một JDBC Transaction. */
+    public String lapHoaDonChinh(String maPhieuSC, String nguoiLap) throws SQLException {
+        String maPhieu = chuanHoa(maPhieuSC);
+        String maNhanVien = chuanHoa(nguoiLap);
+        if (maPhieu.isEmpty() || maNhanVien.isEmpty()) {
+            throw new IllegalArgumentException("Phiếu sửa chữa và người lập hóa đơn không được để trống.");
+        }
+
+        synchronized (ConnectDB.KHOA_GIAO_DICH) {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            boolean tuDongCommitCu = conn.getAutoCommit();
+            try {
+                conn.setAutoCommit(false);
+                String[] thongTin = khoaVaLayThongTinLapHoaDon(conn, maPhieu, maNhanVien);
+                List<DuLieuChiTietHoaDon> chiTiet = layChiPhiThucTe(conn, maPhieu);
+                if (chiTiet.isEmpty()) {
+                    throw new SQLException("Hồ sơ không có chi phí hợp lệ để lập hóa đơn.");
+                }
+
+                String maHoaDon = SinhMaUtil.sinhMaMoi(conn, "HoaDon", "MaHoaDon", "HD-", 4);
+                String sqlHoaDon = "INSERT INTO dbo.HoaDon (MaHoaDon, MaPhieuSC, MaHoaDonGoc, MaKH, MaXe, "
+                        + "LoaiHoaDon, TrangThai, NguoiLap, ThoiDiemLap, GhiChu) "
+                        + "VALUES (?, ?, NULL, ?, ?, 'CHINH', 'CHO_THANH_TOAN', ?, SYSDATETIME(), ?)";
+                try (PreparedStatement ps = conn.prepareStatement(sqlHoaDon)) {
+                    ps.setString(1, maHoaDon);
+                    ps.setString(2, maPhieu);
+                    ps.setString(3, thongTin[0]);
+                    ps.setString(4, thongTin[1]);
+                    ps.setString(5, maNhanVien);
+                    ps.setNString(6, "Hóa đơn chính bất biến");
+                    ps.executeUpdate();
+                }
+
+                String sqlChiTiet = "INSERT INTO dbo.ChiTietHoaDon (MaChiTietHD, MaHoaDon, LoaiDong, "
+                        + "TenHangMuc, DonViTinh, SoLuong, DonGia) VALUES (?, ?, ?, ?, ?, ?, ?)";
+                try (PreparedStatement ps = conn.prepareStatement(sqlChiTiet)) {
+                    for (DuLieuChiTietHoaDon dong : chiTiet) {
+                        ps.setString(1, SinhMaUtil.sinhMaMoi(conn, "ChiTietHoaDon", "MaChiTietHD", "CTHD-", 4));
+                        ps.setString(2, maHoaDon);
+                        ps.setString(3, dong.loaiDong().getMaCSDL());
+                        ps.setNString(4, dong.tenHangMuc());
+                        ps.setNString(5, dong.donViTinh());
+                        ps.setDouble(6, dong.soLuong());
+                        ps.setLong(7, dong.donGia());
+                        ps.executeUpdate();
+                    }
+                }
+                conn.commit();
+                return maHoaDon;
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(tuDongCommitCu);
+            }
+        }
+    }
+
+    private String[] khoaVaLayThongTinLapHoaDon(Connection conn, String maPhieuSC, String nguoiLap)
+            throws SQLException {
+        String sql = "SELECT p.MaKH, p.MaXe FROM dbo.PhieuSuaChua sc WITH (UPDLOCK, HOLDLOCK) "
+                + "JOIN dbo.PhieuTiepNhan p ON p.MaPhieu = sc.MaPhieuTiepNhan "
+                + "WHERE sc.MaPhieuSC = ? AND sc.TrangThai = 'DA_NGHIEM_THU' "
+                + "AND EXISTS (SELECT 1 FROM dbo.TaiKhoan tk JOIN dbo.NhanVien nv "
+                + "ON nv.MaNhanVien = tk.MaNhanVien WHERE tk.MaNhanVien = ? "
+                + "AND tk.VaiTro = 'LE_TAN' AND tk.HoatDong = 1 AND nv.TrangThai = 'DANG_LAM') "
+                + "AND NOT EXISTS (SELECT 1 FROM dbo.HoaDon hd WITH (UPDLOCK, HOLDLOCK) "
+                + "WHERE hd.MaPhieuSC = sc.MaPhieuSC AND hd.LoaiHoaDon IN ('CHINH', 'MIEN_THU'))";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maPhieuSC);
+            ps.setString(2, nguoiLap);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    throw new SQLException("Hồ sơ không còn đủ điều kiện, đã có hóa đơn hoặc người lập không có quyền.");
+                }
+                return new String[] {rs.getString("MaKH"), rs.getString("MaXe")};
+            }
+        }
+    }
+
+    private List<DuLieuChiTietHoaDon> layChiPhiThucTe(Connection conn, String maPhieuSC) throws SQLException {
         String sql = """
                 SELECT 'CONG_SUA_CHUA' AS LoaiDong, ct.TenHangMuc, N'Lần' AS DonViTinh,
                        CAST(1 AS DECIMAL(10,2)) AS SoLuong, ct.DonGiaCong AS DonGia
@@ -96,8 +192,7 @@ public class HoaDonDAO {
                 ORDER BY LoaiDong, TenHangMuc
                 """;
         List<DuLieuChiTietHoaDon> danhSach = new ArrayList<>();
-        try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, maPhieuSC);
             ps.setString(2, maPhieuSC);
             ps.setString(3, maPhieuSC);

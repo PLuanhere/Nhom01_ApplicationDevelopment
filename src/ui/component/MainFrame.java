@@ -7,6 +7,7 @@ import ui.screen.kiemtra.DanhSachPhieuKiemTraPanel;
 import ui.screen.kiemtra.NghiemThuXePanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel.DichDenKpi;
+import ui.screen.letan.HoaDonThanhToanPanel;
 import entity.TaiKhoan;
 import entity.ThongBao;
 import java.awt.BorderLayout;
@@ -61,6 +62,7 @@ public class MainFrame extends JFrame {
     private TongQuanKiemTraPanel tongQuanKiemTraPanel;
     private DanhSachPhieuKiemTraPanel danhSachPhieuKiemTraPanel;
     private NghiemThuXePanel nghiemThuXePanel;
+    private HoaDonThanhToanPanel hoaDonThanhToanPanel;
 
     public MainFrame(TaiKhoan taiKhoan) {
         this.taiKhoan = taiKhoan;
@@ -219,6 +221,8 @@ public class MainFrame extends JFrame {
             } else {
                 nghiemThuXePanel.moPhieu(maPhieuNghiemThu);
             }
+        } else if ("LT_HOA_DON".equals(maManHinh) && hoaDonThanhToanPanel != null) {
+            hoaDonThanhToanPanel.moDanhSach();
         }
         return true;
     }
@@ -538,7 +542,7 @@ public class MainFrame extends JFrame {
                     "Lập hóa đơn bất biến & Thanh toán",
                     "Hóa đơn chỉ đọc sau khi lập; Tiền mặt thu đủ 100%, VietQR khóa cứng số tiền tự xác nhận.",
                     "Lập hóa đơn mới", "Vũ",
-                    "Chọn lệnh đã nghiệm thu đạt để đối chiếu chi phí thực tế, lập hóa đơn và thu tiền.", false);
+                    "Chọn lệnh đã nghiệm thu đạt để lập hóa đơn bất biến, sau đó thực hiện thanh toán.", false);
             themMuc(ds, "LT_BAN_GIAO", "Bàn giao xe", "01.10",
                     "Bàn giao xe cho khách hàng",
                     "Ghi hiện trạng lúc giao, tài sản đã trả; hỗ trợ miễn thu 0 đ và sửa thêm tạo hóa đơn bổ sung.",
@@ -635,6 +639,9 @@ public class MainFrame extends JFrame {
             nghiemThuXePanel = new NghiemThuXePanel(ten -> topbarPanel.capNhatBreadcrumb(ten),
                     this::lamMoiThongBaoVaTrangThaiSql);
             dangKyManHinh(ma, nghiemThuXePanel);
+        } else if ("LT_HOA_DON".equals(ma)) {
+            hoaDonThanhToanPanel = new HoaDonThanhToanPanel(this::lamMoiThongBaoVaTrangThaiSql);
+            dangKyManHinh(ma, hoaDonThanhToanPanel);
         } else {
             pnlNoiDung.add(new KhungChoManHinhPanel(maFigma, tieuDeTrang, moTa, nutChinh, phuTrach, goiY, laTongQuan), ma);
         }
