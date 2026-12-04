@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import utils.SinhMaUtil;
 
 /** Dữ liệu đọc cho màn thanh toán và danh sách giao dịch. */
 public class ThanhToanDAO {
@@ -29,6 +30,11 @@ public class ThanhToanDAO {
     }
 
     public record TrangGiaoDich(int trang, int tongBanGhi, List<DongGiaoDich> danhSach) {
+    }
+
+    public record KetQuaThanhToan(String maGiaoDich, String maHoaDon, HinhThucThanhToan hinhThuc,
+            long soTienPhaiThu, long soTienKhachDua, long tienThua,
+            String noiDungVietQR, String maThamChieuGateway, LocalDateTime thoiDiemThanhToan) {
     }
 
     public ThongTinThanhToan layThongTinThanhToan(String maHoaDon) throws SQLException {
@@ -98,6 +104,149 @@ public class ThanhToanDAO {
             }
             return new TrangGiaoDich(trangHopLe, tongBanGhi, List.copyOf(danhSach));
         }
+    }
+
+    public KetQuaThanhToan thanhToanTienMat(String maHoaDon, long soTienKhachDua,
+            String nguoiThucHien) throws SQLException {
+        if (soTienKhachDua < 0) {
+            throw new IllegalArgumentException("Số tiền khách đưa không được âm.");
+        }
+        return thanhToan(maHoaDon, nguoiThucHien, HinhThucThanhToan.TIEN_MAT,
+                soTienKhachDua, "", "");
+    }
+
+    public KetQuaThanhToan thanhToanVietQRMoPhong(String maHoaDon, String noiDungVietQR,
+            String nguoiThucHien) throws SQLException {
+        String noiDung = chuanHoa(noiDungVietQR);
+        if (noiDung.isEmpty()) {
+            throw new IllegalArgumentException("Nội dung VietQR không được để trống.");
+        }
+        return thanhToan(maHoaDon, nguoiThucHien, HinhThucThanhToan.CHUYEN_KHOAN,
+                0, noiDung, "VQR-SIM-" + System.currentTimeMillis());
+    }
+
+    private KetQuaThanhToan thanhToan(String maHoaDon, String nguoiThucHien,
+            HinhThucThanhToan hinhThuc, long soTienKhachDuaNhap,
+            String noiDungVietQR, String maThamChieuGateway) throws SQLException {
+        String maHoaDonChuan = chuanHoa(maHoaDon);
+        String maNhanVien = chuanHoa(nguoiThucHien);
+        if (maHoaDonChuan.isEmpty() || maNhanVien.isEmpty()) {
+            throw new IllegalArgumentException("Hóa đơn và người thực hiện không được để trống.");
+        }
+
+        synchronized (ConnectDB.KHOA_GIAO_DICH) {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            boolean tuDongCommitCu = conn.getAutoCommit();
+            try {
+                conn.setAutoCommit(false);
+                ThongTinKhoa thongTin = khoaVaLayThongTin(conn, maHoaDonChuan, maNhanVien);
+                long soTienPhaiThu = thongTin.soTienPhaiThu();
+                long soTienKhachDua = hinhThuc == HinhThucThanhToan.TIEN_MAT
+                        ? soTienKhachDuaNhap : soTienPhaiThu;
+                if (hinhThuc == HinhThucThanhToan.TIEN_MAT && soTienKhachDua < soTienPhaiThu) {
+                    throw new IllegalArgumentException("Tiền khách đưa còn thiếu "
+                            + (soTienPhaiThu - soTienKhachDua) + " đồng.");
+                }
+                long tienThua = hinhThuc == HinhThucThanhToan.TIEN_MAT
+                        ? soTienKhachDua - soTienPhaiThu : 0;
+                String maGiaoDich = SinhMaUtil.sinhMaMoi(conn, "GiaoDichThanhToan",
+                        "MaGiaoDich", "GD-", 4);
+
+                String sqlThem = "INSERT INTO dbo.GiaoDichThanhToan (MaGiaoDich, MaHoaDon, HinhThuc, "
+                        + "SoTienPhaiThu, SoTienKhachDua, TienThua, NoiDungVietQR, MaThamChieuGateway, "
+                        + "TrangThai, NguoiThucHien, ThoiDiemThanhToan) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'THANH_CONG', ?, SYSDATETIME())";
+                try (PreparedStatement ps = conn.prepareStatement(sqlThem)) {
+                    ps.setString(1, maGiaoDich);
+                    ps.setString(2, maHoaDonChuan);
+                    ps.setString(3, hinhThuc.getMaCSDL());
+                    ps.setLong(4, soTienPhaiThu);
+                    ps.setLong(5, soTienKhachDua);
+                    ps.setLong(6, tienThua);
+                    ps.setNString(7, noiDungVietQR);
+                    ps.setNString(8, maThamChieuGateway);
+                    ps.setString(9, maNhanVien);
+                    ps.executeUpdate();
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE dbo.HoaDon SET TrangThai = 'DA_THANH_TOAN' "
+                                + "WHERE MaHoaDon = ? AND TrangThai = 'CHO_THANH_TOAN'")) {
+                    ps.setString(1, maHoaDonChuan);
+                    if (ps.executeUpdate() != 1) {
+                        throw new SQLException("Hóa đơn không còn ở trạng thái chờ thanh toán.");
+                    }
+                }
+
+                String sqlCapNhatPhieu = "UPDATE dbo.PhieuSuaChua SET TrangThai = 'DA_THANH_TOAN' "
+                        + "WHERE MaPhieuSC = ? AND NOT EXISTS (SELECT 1 FROM dbo.HoaDon hd "
+                        + "WHERE hd.MaPhieuSC = ? AND hd.TrangThai = 'CHO_THANH_TOAN')";
+                try (PreparedStatement ps = conn.prepareStatement(sqlCapNhatPhieu)) {
+                    ps.setString(1, thongTin.maPhieuSC());
+                    ps.setString(2, thongTin.maPhieuSC());
+                    ps.executeUpdate();
+                }
+
+                LocalDateTime thoiDiem = layThoiDiemGiaoDich(conn, maGiaoDich);
+                conn.commit();
+                return new KetQuaThanhToan(maGiaoDich, maHoaDonChuan, hinhThuc,
+                        soTienPhaiThu, soTienKhachDua, tienThua, noiDungVietQR,
+                        maThamChieuGateway, thoiDiem);
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(tuDongCommitCu);
+            }
+        }
+    }
+
+    private ThongTinKhoa khoaVaLayThongTin(Connection conn, String maHoaDon,
+            String nguoiThucHien) throws SQLException {
+        String sql = "SELECT hd.MaPhieuSC, COALESCE(SUM(ROUND(ct.SoLuong * ct.DonGia, 0)), 0) TongTien "
+                + "FROM dbo.HoaDon hd WITH (UPDLOCK, HOLDLOCK) "
+                + "JOIN dbo.ChiTietHoaDon ct ON ct.MaHoaDon = hd.MaHoaDon "
+                + "WHERE hd.MaHoaDon = ? AND hd.TrangThai = 'CHO_THANH_TOAN' "
+                + "AND EXISTS (SELECT 1 FROM dbo.TaiKhoan tk JOIN dbo.NhanVien nv "
+                + "ON nv.MaNhanVien = tk.MaNhanVien WHERE tk.MaNhanVien = ? "
+                + "AND tk.VaiTro = 'LE_TAN' AND tk.HoatDong = 1 AND nv.TrangThai = 'DANG_LAM') "
+                + "AND NOT EXISTS (SELECT 1 FROM dbo.GiaoDichThanhToan gd WITH (UPDLOCK, HOLDLOCK) "
+                + "WHERE gd.MaHoaDon = hd.MaHoaDon AND gd.TrangThai = 'THANH_CONG') "
+                + "GROUP BY hd.MaPhieuSC";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maHoaDon);
+            ps.setString(2, nguoiThucHien);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    throw new SQLException("Hóa đơn không còn được phép thanh toán hoặc người thực hiện không có quyền.");
+                }
+                long tongTien = rs.getLong("TongTien");
+                if (tongTien <= 0) {
+                    throw new SQLException("Hóa đơn thanh toán phải có số tiền lớn hơn 0 đồng.");
+                }
+                return new ThongTinKhoa(rs.getString("MaPhieuSC"), tongTien);
+            }
+        }
+    }
+
+    private LocalDateTime layThoiDiemGiaoDich(Connection conn, String maGiaoDich) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT ThoiDiemThanhToan FROM dbo.GiaoDichThanhToan WHERE MaGiaoDich = ?")) {
+            ps.setString(1, maGiaoDich);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    throw new SQLException("Không đọc lại được giao dịch vừa tạo.");
+                }
+                return docThoiDiem(rs, "ThoiDiemThanhToan");
+            }
+        }
+    }
+
+    private String chuanHoa(String giaTri) {
+        return giaTri == null ? "" : giaTri.trim();
+    }
+
+    private record ThongTinKhoa(String maPhieuSC, long soTienPhaiThu) {
     }
 
     private void ganBoLoc(PreparedStatement ps, String mauTim, HinhThucThanhToan hinhThuc,

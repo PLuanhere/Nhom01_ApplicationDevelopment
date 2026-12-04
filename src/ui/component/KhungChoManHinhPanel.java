@@ -43,7 +43,7 @@ public class KhungChoManHinhPanel extends JPanel {
                                 Runnable khiBamNutChinh) {
         setLayout(new BorderLayout(0, 14));
         setBackground(Color.WHITE);
-        setBorder(BorderFactory.createEmptyBorder(16, 22, 16, 22));
+        setBorder(BorderFactory.createEmptyBorder(15, 22, 16, 22));
         setDoubleBuffered(true);
 
         // 1. Dau trang: Tieu de + Mo ta + Nut chinh #116653
@@ -67,7 +67,7 @@ public class KhungChoManHinhPanel extends JPanel {
         lblSub.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
 
         pnlTieuDe.add(lblTitle);
-        pnlTieuDe.add(Box.createVerticalStrut(2));
+        pnlTieuDe.add(Box.createVerticalStrut(3));
         pnlTieuDe.add(lblSub);
 
         pnlHeader.add(pnlTieuDe, BorderLayout.WEST);
