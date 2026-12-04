@@ -42,6 +42,7 @@ import javax.swing.event.DocumentListener;
 import ui.component.NhanBoGocLabel;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
+import ui.dialog.suachua.BaoPhatSinhDialog;
 import utils.BieuTuongUtil;
 
 // Màn 03.2 cho thợ ghi vật tư thực dùng, kết quả sửa và báo hoàn tất.
@@ -62,6 +63,8 @@ public class ThucHienHangMucPanel extends JPanel {
     private final JScrollPane cuon;
     private HoSoThucHienHangMuc hoSo;
     private JTextArea txtKetQua;
+    private JTextArea txtBuocTiep;
+    private JButton btnPhatSinh;
     private JButton btnHoanTat;
     private boolean daSua;
     private boolean dangLuu;
@@ -365,18 +368,35 @@ public class ThucHienHangMucPanel extends JPanel {
         return khung;
     }
 
-    // Chỉ mở các màn đã có. Nút phát sinh giữ đúng vị trí của mẫu 05.5.
+    // Mở hộp thoại phát sinh hoặc báo hoàn tất hạng mục đang sửa.
     private JPanel taoNutCuoiMan() {
         JPanel hangNut = new JPanel(new BorderLayout(10, 0));
         hangNut.setOpaque(false);
-        JButton btnPhatSinh = ThemeFlatLaf.taoNutPhu("Báo lỗi phát sinh ngoài báo giá (JDialog)");
-        btnPhatSinh.setEnabled(false);
-        btnPhatSinh.setToolTipText("Dialog 05.5 chưa được nối trong bản này.");
+        btnPhatSinh = ThemeFlatLaf.taoNutPhu("Báo lỗi phát sinh ngoài báo giá");
+        btnPhatSinh.addActionListener(suKien -> moBaoPhatSinh());
         hangNut.add(btnPhatSinh, BorderLayout.WEST);
         btnHoanTat = ThemeFlatLaf.taoNutChinh("Báo hoàn tất hạng mục");
         btnHoanTat.addActionListener(suKien -> hoanTatHangMuc());
         hangNut.add(btnHoanTat, BorderLayout.EAST);
         return hangNut;
+    }
+
+    // Giữ các số lượng và kết quả đang nhập sau khi đóng hộp thoại.
+    private void moBaoPhatSinh() {
+        if (dangLuu || hoSo == null) {
+            return;
+        }
+        BaoPhatSinhDialog hopThoai = new BaoPhatSinhDialog(SwingUtilities.getWindowAncestor(this),
+                hoSo.hangMuc(), hoSo.nguoiKiemTra(), dao);
+        hopThoai.setVisible(true);
+        String maPhatSinh = hopThoai.getMaDaGui();
+        if (maPhatSinh != null) {
+            txtBuocTiep.setText(moTaBuocTiep(hoSo, true));
+            txtBuocTiep.setPreferredSize(null);
+            chuanBiDoan(txtBuocTiep, 252);
+            JOptionPane.showMessageDialog(this, "Đã gửi đề xuất " + maPhatSinh + ". Đang chờ khách duyệt.",
+                    "Báo phát sinh", JOptionPane.INFORMATION_MESSAGE);
+        }
     }
 
     // Dựng bốn cột và các đường phân cách ngang theo mẫu Figma.
@@ -489,10 +509,10 @@ public class ThucHienHangMucPanel extends JPanel {
         JLabel icon = new JLabel(BieuTuongUtil.iconThongTin(14, ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU));
         icon.setVerticalAlignment(JLabel.TOP);
         canhBao.add(icon, BorderLayout.WEST);
-        JTextArea thongTin = taoVanBan(moTaBuocTiep(duLieu), ThemeFlatLaf.FONT_CHU_NHO,
+        txtBuocTiep = taoVanBan(moTaBuocTiep(duLieu, duLieu.choDuyetPhatSinh()), ThemeFlatLaf.FONT_CHU_NHO,
                 ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU);
-        chuanBiDoan(thongTin, 252);
-        canhBao.add(thongTin, BorderLayout.CENTER);
+        chuanBiDoan(txtBuocTiep, 252);
+        canhBao.add(txtBuocTiep, BorderLayout.CENTER);
         themKhoi(noiDung, canhBao);
         the.add(noiDung, BorderLayout.NORTH);
         the.setPreferredSize(new Dimension(330, Math.max(340, the.getPreferredSize().height)));
@@ -500,16 +520,17 @@ public class ThucHienHangMucPanel extends JPanel {
     }
 
     // Mô tả công việc còn lại theo số mục và người đang phụ trách.
-    private String moTaBuocTiep(HoSoThucHienHangMuc duLieu) {
+    private String moTaBuocTiep(HoSoThucHienHangMuc duLieu, boolean choDuyet) {
         if (duLieu.hangMucConLai().isEmpty()) {
-            return duLieu.choDuyetPhatSinh()
+            return choDuyet
                     ? "Hồ sơ còn đề xuất phát sinh chờ khách duyệt. Xử lý đề xuất trước khi hoàn tất hạng mục cuối."
                     : "Đây là hạng mục cuối. Khi báo hoàn tất, hồ sơ sẽ chuyển sang NV kiểm tra nghiệm thu.";
         }
         ChiTietSuaChua muc = duLieu.hangMucConLai().get(0);
         String nguoiPhuTrach = muc.getThoThucHien() == null ? "" : " · " + muc.getThoThucHien().getHoTen();
         return "Ngoại lệ đa hạng mục: Hồ sơ còn " + duLieu.hangMucConLai().size() + " hạng mục chưa xong, gồm “"
-                + muc.getTenHangMuc() + "”" + nguoiPhuTrach + ". Xe chỉ chuyển nghiệm thu khi toàn bộ hạng mục xong.";
+                + muc.getTenHangMuc() + "”" + nguoiPhuTrach + ". Xe chỉ chuyển nghiệm thu khi toàn bộ hạng mục xong."
+                + (choDuyet ? " Hồ sơ còn đề xuất phát sinh chờ khách duyệt." : "");
     }
 
     // Kiểm tra form rồi ghi trong luồng nền, khóa thao tác khi đang lưu.
@@ -569,6 +590,7 @@ public class ThucHienHangMucPanel extends JPanel {
     private void khoaNhap(boolean khoa) {
         dangLuu = khoa;
         btnHoanTat.setEnabled(!khoa);
+        btnPhatSinh.setEnabled(!khoa);
         txtKetQua.setEditable(!khoa);
         for (JTextField oNhap : cacOThucDung.values()) {
             oNhap.setEditable(!khoa);

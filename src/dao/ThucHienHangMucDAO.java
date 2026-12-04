@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import session.SessionNguoiDung;
+import utils.SinhMaUtil;
 
 // Đọc chi tiết 03.2 và lưu hoàn tất hạng mục trong cùng giao dịch với kho.
 public class ThucHienHangMucDAO {
@@ -84,11 +85,54 @@ public class ThucHienHangMucDAO {
     public HoSoThucHienHangMuc taiHoSo(String maChiTiet) throws SQLException {
         String maTho = layMaTho();
         try (Connection ketNoi = ConnectDB.getInstance().moKetNoiDocNganHan()) {
-            ChiTietSuaChua hangMuc = docHangMuc(ketNoi, maChiTiet, maTho).hangMuc();
+            HangMucDangSua duLieu = docHangMuc(ketNoi, maChiTiet, maTho);
+            ChiTietSuaChua hangMuc = duLieu.hangMuc();
             String maPhieu = hangMuc.getPhieuSuaChua().getMaPhieuSC();
             return new HoSoThucHienHangMuc(hangMuc, docVatTu(ketNoi, maChiTiet, maPhieu),
                     docHangMucConLai(ketNoi, maPhieu, maChiTiet), coPhatSinhChoDuyet(ketNoi, maPhieu),
-                    docVatTuChoCap(ketNoi, hangMuc));
+                    docVatTuChoCap(ketNoi, hangMuc), duLieu.nguoiKiemTra());
+        }
+    }
+
+    // Ghi đề xuất và thông báo cùng giao dịch, kiểm lại phân công trước khi lưu.
+    public String baoPhatSinh(String maChiTiet, String maPhieuSC, String noiDung) throws SQLException {
+        String maTho = layMaTho();
+        String moTa = noiDung == null ? "" : noiDung.strip();
+        if (moTa.isEmpty() || moTa.length() > 1000) {
+            throw new SQLException("Nhập nội dung phát sinh từ 1 đến 1.000 ký tự.");
+        }
+        try (Connection ketNoi = ConnectDB.getInstance().moKetNoiGiaoDich()) {
+            ketNoi.setAutoCommit(false);
+            try {
+                khoaNhanVien(ketNoi, maTho);
+                khoaPhieu(ketNoi, maPhieuSC, maChiTiet, maTho);
+                HangMucDangSua duLieu = docHangMuc(ketNoi, maChiTiet, maTho);
+                NhanVien nguoiKiemTra = duLieu.nguoiKiemTra();
+                if (nguoiKiemTra == null) {
+                    throw new SQLException("Phiếu chưa được phân công nhân viên kiểm tra để nhận đề xuất.");
+                }
+                String maPhatSinh = SinhMaUtil.sinhMaMoi(ketNoi, "DeXuatPhatSinh", "MaPhatSinh", "PS-", 4);
+                ghi(ketNoi, """
+                        INSERT INTO dbo.DeXuatPhatSinh
+                            (MaPhatSinh, MaPhieuSC, LoaiPhatSinh, MoTaHuHong, DeXuatXuLy, TrangThai, NguoiBao)
+                        VALUES (?, ?, 'TRONG_SUA_CHUA', ?, ?, 'CHO_KHACH_DUYET', ?)
+                        """, maPhatSinh, maPhieuSC, moTa, "Lập báo giá bổ sung và xin khách duyệt.", maTho);
+                String maPhieuTiepNhan = duLieu.hangMuc().getPhieuSuaChua().getPhieuTiepNhan().getMaPhieu();
+                thongBaoDAO.taoThongBao(ketNoi, nguoiKiemTra.getMaNhanVien(),
+                        "Có phát sinh " + maPhatSinh + " cần báo giá",
+                        "Phiếu " + maPhieuTiepNhan + " có đề xuất ngoài báo giá từ thợ sửa chữa. "
+                                + "Vui lòng xem đề xuất " + maPhatSinh + " và xác nhận với khách.",
+                        "PHAT_SINH", maPhatSinh);
+                ketNoi.commit();
+                return maPhatSinh;
+            } catch (SQLException | RuntimeException loi) {
+                try {
+                    ketNoi.rollback();
+                } catch (SQLException loiHoanTac) {
+                    loi.addSuppressed(loiHoanTac);
+                }
+                throw loi;
+            }
         }
     }
 
