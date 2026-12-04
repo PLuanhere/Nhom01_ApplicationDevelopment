@@ -14,10 +14,13 @@ import java.awt.FlowLayout;
 import java.awt.Frame;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.EventObject;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import javax.swing.AbstractCellEditor;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -45,22 +48,24 @@ import ui.component.ThemeFlatLaf;
 import ui.dialog.quanly.NhanVienKyNangDialog;
 import utils.MatKhauUtil;
 
-/**
- * Man hinh 04.3: Quan ly Nhan vien Fulltime & Ky nang chuyen mon (phan trang 10 dong/trang).
- */
+/** Màn hình quản lý nhân viên và kỹ năng chuyên môn. */
 public class NhanVienPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final int COT_TRANG_THAI = 3;
-    private static final int COT_THAO_TAC = 4;
+    private static final int COT_MA_NV = 0;
+    private static final int COT_HO_TEN = 1;
+    private static final int COT_TRANG_THAI = 4;
+    private static final int COT_THAO_TAC = 5;
 
     private final transient NhanVienDAO nhanVienDAO = new NhanVienDAO();
     private final transient List<HoSoNhanVien> danhSachHienTai = new ArrayList<>();
     private final transient List<KyNang> danhMucKyNang = new ArrayList<>();
+    private final transient AtomicLong phienTaiDuLieu = new AtomicLong(0);
 
     private final JTextField txtTimKiem;
     private final JComboBox<MucLoc> cmbVaiTro;
     private final JComboBox<MucLoc> cmbTrangThai;
+    private final JButton btnDatLaiLoc;
     private final JButton btnThemNhanVien;
     private final DefaultTableModel modelBang;
     private final JTable tblNhanVien;
@@ -68,10 +73,9 @@ public class NhanVienPanel extends JPanel {
     private final Timer timerTimKiem;
 
     private int trangHienTai = 1;
+    private boolean dangDatLaiLoc;
 
-    /**
-     * Khoi tao man hinh Quan ly Nhan vien & Ky nang (04.3).
-     */
+    /** Khởi tạo màn hình quản lý nhân viên và kỹ năng. */
     public NhanVienPanel() {
         setLayout(new BorderLayout(0, 14));
         setBackground(ThemeFlatLaf.MAU_NEN_APP);
@@ -146,15 +150,25 @@ public class NhanVienPanel extends JPanel {
         cmbTrangThai.setFont(ThemeFlatLaf.FONT_CHU_NHO);
         cmbTrangThai.setPreferredSize(new Dimension(185, 34));
 
+        btnDatLaiLoc = taoNutNhoBang("Đặt lại");
+        btnDatLaiLoc.setToolTipText("Xóa bộ lọc và tải lại danh sách (F5)");
+        btnDatLaiLoc.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                datLaiBoLoc();
+            }
+        });
+
         pnlComboPhai.add(cmbVaiTro);
         pnlComboPhai.add(cmbTrangThai);
+        pnlComboPhai.add(btnDatLaiLoc);
 
         pnlBoLoc.add(txtTimKiem, BorderLayout.WEST);
         pnlBoLoc.add(pnlComboPhai, BorderLayout.EAST);
         pnlThe.add(pnlBoLoc, BorderLayout.NORTH);
 
-        // Bang 5 cot dung Figma 04.3
-        String[] cot = {"NHÂN VIÊN", "VAI TRÒ", "KỸ NĂNG PHÂN CÔNG", "TRẠNG THÁI", "THAO TÁC"};
+        // Bang 6 cot: tach rieng cot Ma NV va cot Ho va ten
+        String[] cot = {"MÃ NV", "HỌ VÀ TÊN", "VAI TRÒ", "KỸ NĂNG PHÂN CÔNG", "TRẠNG THÁI", "THAO TÁC"};
         modelBang = new DefaultTableModel(cot, 0) {
             private static final long serialVersionUID = 1L;
 
@@ -169,16 +183,33 @@ public class NhanVienPanel extends JPanel {
         tblNhanVien.setRowHeight(52);
         tblNhanVien.setRowSelectionAllowed(false);
 
-        tblNhanVien.getColumnModel().getColumn(0).setPreferredWidth(235);
-        tblNhanVien.getColumnModel().getColumn(1).setPreferredWidth(130);
-        tblNhanVien.getColumnModel().getColumn(2).setPreferredWidth(260);
-        tblNhanVien.getColumnModel().getColumn(COT_TRANG_THAI).setPreferredWidth(135);
-        tblNhanVien.getColumnModel().getColumn(COT_THAO_TAC).setPreferredWidth(215);
+        tblNhanVien.getColumnModel().getColumn(COT_MA_NV).setPreferredWidth(85);
+        tblNhanVien.getColumnModel().getColumn(COT_HO_TEN).setPreferredWidth(195);
+        tblNhanVien.getColumnModel().getColumn(2).setPreferredWidth(125);
+        tblNhanVien.getColumnModel().getColumn(3).setPreferredWidth(240);
+        tblNhanVien.getColumnModel().getColumn(COT_TRANG_THAI).setPreferredWidth(130);
+        tblNhanVien.getColumnModel().getColumn(COT_THAO_TAC).setPreferredWidth(210);
 
-        tblNhanVien.getColumnModel().getColumn(0).setCellRenderer(new RendererTenNhanVien());
+        tblNhanVien.getColumnModel().getColumn(COT_MA_NV).setCellRenderer(new RendererTenNhanVien());
+        tblNhanVien.getColumnModel().getColumn(COT_HO_TEN).setCellRenderer(new RendererTenNhanVien());
         tblNhanVien.getColumnModel().getColumn(COT_TRANG_THAI).setCellRenderer(new RendererTrangThai());
         tblNhanVien.getColumnModel().getColumn(COT_THAO_TAC).setCellRenderer(new RendererThaoTac());
         tblNhanVien.getColumnModel().getColumn(COT_THAO_TAC).setCellEditor(new EditorThaoTac());
+        tblNhanVien.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                    int viewRow = tblNhanVien.rowAtPoint(e.getPoint());
+                    int viewCol = tblNhanVien.columnAtPoint(e.getPoint());
+                    if (viewRow >= 0 && viewCol != COT_THAO_TAC) {
+                        int modelRow = tblNhanVien.convertRowIndexToModel(viewRow);
+                        if (modelRow >= 0 && modelRow < danhSachHienTai.size()) {
+                            moDialogNhanVien(danhSachHienTai.get(modelRow));
+                        }
+                    }
+                }
+            }
+        });
 
         JScrollPane scrBang = new JScrollPane(tblNhanVien);
         scrBang.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN, 1));
@@ -210,36 +241,57 @@ public class NhanVienPanel extends JPanel {
         ganSuKienLoc();
     }
 
-    /**
-     * Tai lai du lieu danh muc ky nang va bang nhan vien tu SQL Server.
-     */
+    /** Tải lại danh mục kỹ năng và danh sách nhân viên. */
     public void lamMoi() {
-        taiDuLieu();
+        taiDuLieu(true);
+    }
+
+    private void datLaiBoLoc() {
+        dangDatLaiLoc = true;
+        try {
+            timerTimKiem.stop();
+            txtTimKiem.setText("");
+            cmbVaiTro.setSelectedIndex(0);
+            cmbTrangThai.setSelectedIndex(0);
+            trangHienTai = 1;
+        } finally {
+            dangDatLaiLoc = false;
+        }
+        taiDuLieu(true);
     }
 
     private void ganSuKienLoc() {
         txtTimKiem.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
-                timerTimKiem.restart();
+                if (!dangDatLaiLoc) {
+                    timerTimKiem.restart();
+                }
             }
 
             @Override
             public void removeUpdate(DocumentEvent e) {
-                timerTimKiem.restart();
+                if (!dangDatLaiLoc) {
+                    timerTimKiem.restart();
+                }
             }
 
             @Override
             public void changedUpdate(DocumentEvent e) {
-                timerTimKiem.restart();
+                if (!dangDatLaiLoc) {
+                    timerTimKiem.restart();
+                }
             }
         });
 
         ActionListener locLai = new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
+                if (dangDatLaiLoc) {
+                    return;
+                }
                 trangHienTai = 1;
-                taiDuLieu();
+                taiDuLieu(false);
             }
         };
         cmbVaiTro.addActionListener(locLai);
@@ -247,6 +299,10 @@ public class NhanVienPanel extends JPanel {
     }
 
     private void taiDuLieu() {
+        taiDuLieu(false);
+    }
+
+    private void taiDuLieu(final boolean taiLaiDanhMucKyNang) {
         if (tblNhanVien.isEditing()) {
             tblNhanVien.getCellEditor().stopCellEditing();
         }
@@ -254,12 +310,14 @@ public class NhanVienPanel extends JPanel {
         final String vaiTro = ((MucLoc) cmbVaiTro.getSelectedItem()).ma;
         final String trangThai = ((MucLoc) cmbTrangThai.getSelectedItem()).ma;
         final int trangCanTai = trangHienTai;
+        final boolean canTaiKyNang = taiLaiDanhMucKyNang || danhMucKyNang.isEmpty();
+        final long phien = phienTaiDuLieu.incrementAndGet();
 
         Thread luong = new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    final List<KyNang> dsKyNang = nhanVienDAO.layTatCaKyNang();
+                    final List<KyNang> dsKyNang = canTaiKyNang ? nhanVienDAO.layTatCaKyNang() : null;
                     final int tong = nhanVienDAO.demNhanVien(tuKhoa, vaiTro, trangThai);
                     int tongTrang = Math.max(1, (int) Math.ceil((double) tong / PhanTrangPanel.SO_DONG_MOI_TRANG));
                     final int trangHopLe = Math.min(Math.max(1, trangCanTai), tongTrang);
@@ -269,12 +327,14 @@ public class NhanVienPanel extends JPanel {
                     SwingUtilities.invokeLater(new Runnable() {
                         @Override
                         public void run() {
-                            if (!isDisplayable()) {
+                            if (!isDisplayable() || phien != phienTaiDuLieu.get()) {
                                 return;
                             }
                             trangHienTai = trangHopLe;
-                            danhMucKyNang.clear();
-                            danhMucKyNang.addAll(dsKyNang);
+                            if (dsKyNang != null) {
+                                danhMucKyNang.clear();
+                                danhMucKyNang.addAll(dsKyNang);
+                            }
                             capNhatBang(ds, tong);
                         }
                     });
@@ -282,6 +342,9 @@ public class NhanVienPanel extends JPanel {
                     SwingUtilities.invokeLater(new Runnable() {
                         @Override
                         public void run() {
+                            if (!isDisplayable() || phien != phienTaiDuLieu.get()) {
+                                return;
+                            }
                             JOptionPane.showMessageDialog(
                                     NhanVienPanel.this,
                                     "Không tải được danh sách nhân viên: " + ex.getMessage(),
@@ -307,7 +370,8 @@ public class NhanVienPanel extends JPanel {
             TaiKhoan tk = hs.getTaiKhoan();
             String tenVaiTro = tk != null ? tk.getTenVaiTroHienThi() : dinhDangTenVaiTro(nv.getBoPhan());
             modelBang.addRow(new Object[] {
-                    nv.getHoTen() + " · " + nv.getMaNhanVien(),
+                    nv.getMaNhanVien(),
+                    nv.getHoTen(),
                     tenVaiTro,
                     hs.getChuoiKyNangHienThi(),
                     hs.getTrangThaiVanHanh(),

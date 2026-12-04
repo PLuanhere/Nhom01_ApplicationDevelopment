@@ -5,7 +5,6 @@ import entity.DichVu;
 import entity.KyNang;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Frame;
@@ -14,12 +13,16 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -38,13 +41,16 @@ import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
 import utils.BieuTuongUtil;
+import utils.DinhDangUtil;
 
-/**
- * Dialog Them / Chinh sua Dich vu & Bang gia tien cong (mo tu man 04.4).
- */
+/** Dialog thêm mới hoặc chỉnh sửa dịch vụ và đơn giá. */
 public class DichVuDialog extends JDialog {
 
     private static final long serialVersionUID = 1L;
@@ -53,7 +59,7 @@ public class DichVuDialog extends JDialog {
     private final transient DichVu dichVuChinhSua;
 
     private final JTextField txtTenDichVu;
-    private final JTextField txtNhomDichVu;
+    private final JComboBox<String> cmbNhomDichVu;
     private final JComboBox<MucKyNang> cmbKyNang;
     private final JComboBox<String> cmbDonViTinh;
     private final JTextField txtDonGia;
@@ -64,30 +70,30 @@ public class DichVuDialog extends JDialog {
     private final JButton btnLuu;
 
     private boolean daLuuThanhCong;
+    private boolean daChinhSuaDuLieu;
+    private boolean dangKhoiTao = true;
 
-    /**
-     * Khoi tao Dialog Them / Sua Dich vu.
-     *
-     * @param owner cua so cha
-     * @param dichVuDAO DAO quan ly dich vu
-     * @param dichVuChinhSua null neu them moi; co gia tri neu chinh sua
-     * @param danhMucKyNang danh sach ky nang chuyen mon trong DB
-     */
+    /** Khởi tạo dialog thêm hoặc sửa dịch vụ. */
     public DichVuDialog(Frame owner, DichVuDAO dichVuDAO, DichVu dichVuChinhSua, List<KyNang> danhMucKyNang) {
+        this(owner, dichVuDAO, dichVuChinhSua, danhMucKyNang, null);
+    }
+
+    /** Khởi tạo dialog thêm hoặc sửa dịch vụ có gợi ý nhóm dịch vụ. */
+    public DichVuDialog(Frame owner, DichVuDAO dichVuDAO, DichVu dichVuChinhSua,
+                        List<KyNang> danhMucKyNang, List<String> danhSachNhomDichVu) {
         super(owner, dichVuChinhSua == null
                 ? "Thêm dịch vụ mới"
                 : "Chỉnh sửa dịch vụ · " + dichVuChinhSua.getMaDichVu(), true);
         this.dichVuDAO = dichVuDAO;
         this.dichVuChinhSua = dichVuChinhSua;
 
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         setResizable(false);
+        getRootPane().putClientProperty("JRootPane.titleBarBackground", ThemeFlatLaf.MAU_TITLE_BAR);
+        getRootPane().putClientProperty("JRootPane.titleBarForeground", ThemeFlatLaf.MAU_SIDEBAR_CHU);
 
         JPanel pnlGoc = new JPanel(new BorderLayout());
         pnlGoc.setBackground(Color.WHITE);
-        pnlGoc.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN_DAM, 1));
-
-        pnlGoc.add(taoHeaderDialog(), BorderLayout.NORTH);
 
         JPanel pnlThan = new JPanel();
         pnlThan.setLayout(new BoxLayout(pnlThan, BoxLayout.Y_AXIS));
@@ -95,7 +101,32 @@ public class DichVuDialog extends JDialog {
         pnlThan.setBorder(BorderFactory.createEmptyBorder(16, 20, 14, 20));
 
         txtTenDichVu = ThemeFlatLaf.taoOThongTin("Ví dụ: Công thay má phanh trước", 32);
-        txtNhomDichVu = ThemeFlatLaf.taoOThongTin("Ví dụ: Gầm & Phanh, Bảo dưỡng nhanh...", 20);
+
+        Set<String> tapNhom = new LinkedHashSet<>();
+        if (danhSachNhomDichVu != null) {
+            for (String nhom : danhSachNhomDichVu) {
+                if (nhom != null && !nhom.trim().isEmpty()) {
+                    tapNhom.add(nhom.trim());
+                }
+            }
+        }
+        if (tapNhom.isEmpty()) {
+            tapNhom.add("Bảo dưỡng định kỳ");
+            tapNhom.add("Gầm & Phanh");
+            tapNhom.add("Động cơ");
+            tapNhom.add("Điện & Điều hòa");
+            tapNhom.add("Đồng & Sơn");
+        }
+        if (dichVuChinhSua != null && dichVuChinhSua.getNhomDichVu() != null
+                && !dichVuChinhSua.getNhomDichVu().trim().isEmpty()) {
+            tapNhom.add(dichVuChinhSua.getNhomDichVu().trim());
+        }
+        cmbNhomDichVu = new JComboBox<>(tapNhom.toArray(new String[0]));
+        cmbNhomDichVu.setEditable(true);
+        cmbNhomDichVu.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
+        if (dichVuChinhSua == null) {
+            cmbNhomDichVu.setSelectedIndex(-1);
+        }
 
         List<MucKyNang> dsChonKyNang = new ArrayList<>();
         dsChonKyNang.add(new MucKyNang(null, "Không yêu cầu kỹ năng riêng"));
@@ -111,7 +142,14 @@ public class DichVuDialog extends JDialog {
         cmbDonViTinh.setEditable(true);
         cmbDonViTinh.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
 
-        txtDonGia = ThemeFlatLaf.taoOThongTin("Ví dụ: 350000", 16);
+        txtDonGia = ThemeFlatLaf.taoOThongTin("Ví dụ: 350.000", 16);
+        txtDonGia.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                dinhDangLaiDonGia();
+            }
+        });
+
         spnThoiGianPhut = new JSpinner(new SpinnerNumberModel(30, 5, 1440, 5));
         spnThoiGianPhut.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
 
@@ -143,7 +181,7 @@ public class DichVuDialog extends JDialog {
         btnHuy.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                dispose();
+                xuLyDongDialog();
             }
         });
         btnLuu.addActionListener(new ActionListener() {
@@ -157,8 +195,18 @@ public class DichVuDialog extends JDialog {
         pnlChan.add(btnLuu);
         pnlGoc.add(pnlChan, BorderLayout.SOUTH);
 
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                xuLyDongDialog();
+            }
+        });
+
         setContentPane(pnlGoc);
         dienDuLieuBanDau();
+        ganTheoDoiThayDoi();
+        dangKhoiTao = false;
+        daChinhSuaDuLieu = false;
         caiDatPhimTat();
 
         pack();
@@ -170,31 +218,83 @@ public class DichVuDialog extends JDialog {
         return daLuuThanhCong;
     }
 
-    private JPanel taoHeaderDialog() {
-        JPanel pnlHeader = new JPanel(new BorderLayout(10, 0));
-        pnlHeader.setBackground(ThemeFlatLaf.MAU_TITLE_BAR);
-        pnlHeader.setBorder(BorderFactory.createEmptyBorder(11, 18, 11, 14));
+    private void danhDauDaChinhSua() {
+        if (!dangKhoiTao) {
+            daChinhSuaDuLieu = true;
+        }
+    }
 
-        String tieuDe = dichVuChinhSua == null
-                ? "Thêm dịch vụ & Bảng giá mới"
-                : "Chỉnh sửa dịch vụ · " + dichVuChinhSua.getMaDichVu();
-        JLabel lblTieuDe = new JLabel(tieuDe);
-        lblTieuDe.setFont(ThemeFlatLaf.FONT_CHU_DAM);
-        lblTieuDe.setForeground(ThemeFlatLaf.MAU_SIDEBAR_CHU);
-
-        JLabel lblDong = new JLabel(BieuTuongUtil.iconDong(13, ThemeFlatLaf.MAU_SIDEBAR_CHU));
-        lblDong.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        lblDong.setToolTipText("Đóng (Esc)");
-        lblDong.addMouseListener(new MouseAdapter() {
+    private void ganTheoDoiThayDoi() {
+        DocumentListener dl = new DocumentListener() {
             @Override
-            public void mouseClicked(MouseEvent e) {
-                dispose();
+            public void insertUpdate(DocumentEvent e) {
+                danhDauDaChinhSua();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                danhDauDaChinhSua();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                danhDauDaChinhSua();
+            }
+        };
+        txtTenDichVu.getDocument().addDocumentListener(dl);
+        txtDonGia.getDocument().addDocumentListener(dl);
+        txaMoTa.getDocument().addDocumentListener(dl);
+
+        ActionListener al = new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                danhDauDaChinhSua();
+            }
+        };
+        cmbNhomDichVu.addActionListener(al);
+        cmbKyNang.addActionListener(al);
+        cmbDonViTinh.addActionListener(al);
+        cmbHieuLuc.addActionListener(al);
+        spnThoiGianPhut.addChangeListener(new ChangeListener() {
+            @Override
+            public void stateChanged(ChangeEvent e) {
+                danhDauDaChinhSua();
             }
         });
+    }
 
-        pnlHeader.add(lblTieuDe, BorderLayout.CENTER);
-        pnlHeader.add(lblDong, BorderLayout.EAST);
-        return pnlHeader;
+    private void dinhDangLaiDonGia() {
+        String raw = txtDonGia.getText().trim().replace(".", "").replace(",", "").replace(" ", "");
+        if (!raw.matches("\\d{1,15}")) {
+            return;
+        }
+        long gia = Long.parseLong(raw);
+        boolean trangThaiCu = dangKhoiTao;
+        dangKhoiTao = true;
+        try {
+            txtDonGia.setText(dinhDangTienKhongDonVi(gia));
+        } finally {
+            dangKhoiTao = trangThaiCu;
+        }
+    }
+
+    private static String dinhDangTienKhongDonVi(long soTien) {
+        return DinhDangUtil.dinhDangTien(soTien).replace(" đ", "");
+    }
+
+    private void xuLyDongDialog() {
+        if (daChinhSuaDuLieu && !daLuuThanhCong) {
+            int chon = JOptionPane.showConfirmDialog(
+                    this,
+                    "Thông tin dịch vụ đang chỉnh sửa chưa được lưu. Bạn có chắc chắn muốn đóng?",
+                    "Xác nhận đóng",
+                    JOptionPane.YES_NO_OPTION
+            );
+            if (chon != JOptionPane.YES_OPTION) {
+                return;
+            }
+        }
+        dispose();
     }
 
     private JPanel taoLuoiForm() {
@@ -203,7 +303,7 @@ public class DichVuDialog extends JDialog {
         pnlLuoi.setAlignmentX(LEFT_ALIGNMENT);
 
         themTruong(pnlLuoi, 0, 0, 2, "Tên dịch vụ *", txtTenDichVu);
-        themTruong(pnlLuoi, 0, 1, 1, "Nhóm dịch vụ *", txtNhomDichVu);
+        themTruong(pnlLuoi, 0, 1, 1, "Nhóm dịch vụ * (Chọn hoặc gõ mới)", cmbNhomDichVu);
         themTruong(pnlLuoi, 1, 1, 1, "Kỹ năng yêu cầu (phân công thợ)", cmbKyNang);
         themTruong(pnlLuoi, 0, 2, 1, "Đơn vị tính *", cmbDonViTinh);
         themTruong(pnlLuoi, 1, 2, 1, "Đơn giá tiền công (VNĐ) *", txtDonGia);
@@ -264,9 +364,9 @@ public class DichVuDialog extends JDialog {
             return;
         }
         txtTenDichVu.setText(dichVuChinhSua.getTenDichVu());
-        txtNhomDichVu.setText(dichVuChinhSua.getNhomDichVu());
+        cmbNhomDichVu.setSelectedItem(dichVuChinhSua.getNhomDichVu());
         cmbDonViTinh.setSelectedItem(dichVuChinhSua.getDonViTinh());
-        txtDonGia.setText(String.valueOf(dichVuChinhSua.getDonGia()));
+        txtDonGia.setText(dinhDangTienKhongDonVi(dichVuChinhSua.getDonGia()));
         spnThoiGianPhut.setValue(dichVuChinhSua.getThoiGianDuKienPhut());
         cmbHieuLuc.setSelectedIndex(dichVuChinhSua.isHoatDong() ? 0 : 1);
         txaMoTa.setText(dichVuChinhSua.getMoTa());
@@ -292,7 +392,7 @@ public class DichVuDialog extends JDialog {
 
             @Override
             public void actionPerformed(ActionEvent e) {
-                dispose();
+                xuLyDongDialog();
             }
         });
     }
@@ -304,9 +404,10 @@ public class DichVuDialog extends JDialog {
             return;
         }
 
-        String nhom = txtNhomDichVu.getText().trim().replaceAll("\\s+", " ");
+        Object rawNhom = cmbNhomDichVu.getEditor().getItem();
+        String nhom = rawNhom == null ? "" : rawNhom.toString().trim().replaceAll("\\s+", " ");
         if (nhom.isEmpty() || nhom.length() > 100) {
-            baoLoiVaFocus("Nhóm dịch vụ không được để trống (tối đa 100 ký tự).", txtNhomDichVu);
+            baoLoiVaFocus("Nhóm dịch vụ không được để trống (tối đa 100 ký tự).", cmbNhomDichVu);
             return;
         }
 
@@ -380,6 +481,7 @@ public class DichVuDialog extends JDialog {
                             @Override
                             public void run() {
                                 daLuuThanhCong = true;
+                                daChinhSuaDuLieu = false;
                                 JOptionPane.showMessageDialog(
                                         DichVuDialog.this,
                                         "Đã thêm dịch vụ mới " + maMoi + " thành công.",
@@ -395,6 +497,7 @@ public class DichVuDialog extends JDialog {
                             @Override
                             public void run() {
                                 daLuuThanhCong = true;
+                                daChinhSuaDuLieu = false;
                                 JOptionPane.showMessageDialog(
                                         DichVuDialog.this,
                                         "Đã cập nhật dịch vụ " + dv.getMaDichVu() + " thành công.",

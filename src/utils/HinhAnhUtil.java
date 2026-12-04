@@ -7,14 +7,21 @@ import java.awt.Image;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 import javax.swing.ImageIcon;
 
 /**
- * Tai va thu phong hinh anh san pham / phu tung tu thu muc resources/images/.
+ * Tai, thu phong va sao chep hinh anh san pham / phu tung vao thu muc resources/images/phutung/.
  */
 public class HinhAnhUtil {
 
-    public static final String ANH_MAC_DINH = "resources/images/phutung/mac_dinh.png";
+    public static final String THU_MUC_ANH_PHU_TUNG = "resources/images/phutung";
+    public static final String ANH_MAC_DINH = THU_MUC_ANH_PHU_TUNG + "/mac_dinh.png";
 
     private HinhAnhUtil() {
     }
@@ -37,6 +44,35 @@ public class HinhAnhUtil {
             }
         }
         return taoAnhMacDinhTrongBoNho(rong, cao);
+    }
+
+    /** Sao chép ảnh vào resources/images/phutung/ và trả về đường dẫn tương đối. */
+    public static String saoChepAnhPhuTung(File tepNguon, String maPhuTung) throws IOException {
+        if (tepNguon == null || !tepNguon.isFile()) {
+            throw new IOException("Tệp hình ảnh không tồn tại.");
+        }
+        String tenGoc = tepNguon.getName().toLowerCase(Locale.ROOT);
+        String duoi;
+        if (tenGoc.endsWith(".png")) {
+            duoi = "png";
+        } else if (tenGoc.endsWith(".jpg")) {
+            duoi = "jpg";
+        } else if (tenGoc.endsWith(".jpeg")) {
+            duoi = "jpeg";
+        } else {
+            throw new IOException("Chỉ hỗ trợ ảnh định dạng .png, .jpg hoặc .jpeg.");
+        }
+
+        String maSach = (maPhuTung == null || maPhuTung.isBlank())
+                ? "pt"
+                : maPhuTung.trim().replaceAll("[^A-Za-z0-9_-]", "").toLowerCase(Locale.ROOT);
+        Path thuMucDich = Paths.get(THU_MUC_ANH_PHU_TUNG);
+        Files.createDirectories(thuMucDich);
+
+        String tenTepDich = maSach + "_" + System.currentTimeMillis() + "." + duoi;
+        Path dich = thuMucDich.resolve(tenTepDich);
+        Files.copy(tepNguon.toPath(), dich, StandardCopyOption.REPLACE_EXISTING);
+        return THU_MUC_ANH_PHU_TUNG + "/" + tenTepDich;
     }
 
     private static ImageIcon taoAnhMacDinhTrongBoNho(int rong, int cao) {
