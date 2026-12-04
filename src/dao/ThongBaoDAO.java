@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import utils.SinhMaUtil;
 
 /**
  * DAO quan ly thong bao cham do (dbo.ThongBao).
@@ -85,6 +86,25 @@ public class ThongBaoDAO {
             }
         }
         return danhSach;
+    }
+
+    /**
+     * Hop dong dung chung (6 tham so): tu sinh ma TB-xxxx bang SinhMaUtil ben trong cung JDBC Transaction.
+     *
+     * @param conn ket noi dang mo Transaction
+     * @param nguoiNhan ma nhan vien nhan thong bao
+     * @param tieuDe tieu de thong bao
+     * @param noiDung noi dung chi tiet
+     * @param loai loai thong bao theo rang buoc CK_ThongBao_Loai
+     * @param maLienKet ma chung tu/ho so lien ket
+     * @return ma thong bao vua sinh
+     * @throws SQLException neu truy van ghi DB that bai
+     */
+    public String taoThongBao(Connection conn, String nguoiNhan, String tieuDe,
+                              String noiDung, String loai, String maLienKet) throws SQLException {
+        String maThongBao = SinhMaUtil.sinhMaMoi(conn, "ThongBao", "MaThongBao", "TB-", 4);
+        taoThongBao(conn, maThongBao, nguoiNhan, tieuDe, noiDung, loai, maLienKet);
+        return maThongBao;
     }
 
     /**
