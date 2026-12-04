@@ -79,7 +79,8 @@ public class XemInHoaDonPanel extends JPanel {
         pnlTrang.setBackground(Color.WHITE);
         pnlTrang.setBorder(BorderFactory.createEmptyBorder(15, 22, 16, 22));
 
-        JPanel pnlDau = new JPanel(new BorderLayout(0, 3));
+        JPanel pnlDau = new JPanel();
+        pnlDau.setLayout(new BoxLayout(pnlDau, BoxLayout.Y_AXIS));
         pnlDau.setOpaque(false);
         JLabel lblTieuDe = new JLabel("Xem / In hóa đơn");
         lblTieuDe.setFont(ThemeFlatLaf.FONT_TIEU_DE_LON);
@@ -87,8 +88,9 @@ public class XemInHoaDonPanel extends JPanel {
         JLabel lblMoTa = new JLabel("Chứng từ chỉ đọc từ snapshot tại thời điểm lập hóa đơn.");
         lblMoTa.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
         lblMoTa.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
-        pnlDau.add(lblTieuDe, BorderLayout.NORTH);
-        pnlDau.add(lblMoTa, BorderLayout.SOUTH);
+        pnlDau.add(lblTieuDe);
+        pnlDau.add(Box.createVerticalStrut(3));
+        pnlDau.add(lblMoTa);
         pnlTrang.add(pnlDau, BorderLayout.NORTH);
 
         pnlVungHoaDon.setBackground(ThemeFlatLaf.MAU_NEN_APP);

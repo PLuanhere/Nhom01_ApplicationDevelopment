@@ -18,6 +18,19 @@ import utils.SinhMaUtil;
 public class HoaDonDAO {
     public static final int SO_DONG_MOI_TRANG = 10;
 
+    public enum SapXepHoSo {
+        MOI_NHAT,
+        LAU_NHAT
+    }
+
+    public enum TrangThaiLocHoaDon {
+        TAT_CA,
+        SAN_SANG_LAP,
+        CHO_THANH_TOAN,
+        DA_THANH_TOAN,
+        MIEN_THU_0D
+    }
+
     public record HoSoLapHoaDon(String maPhieuSC, String maPhieuTiepNhan, String maKhachHang,
             String tenKhachHang, String soDienThoai, String maXe, String bienSo, String tenXe,
             LocalDateTime thoiDiemHoanTat, String maHoaDon, String loaiHoaDon, String trangThaiHoaDon) {
@@ -37,7 +50,15 @@ public class HoaDonDAO {
     }
 
     public TrangHoSo layTrangHoSoChoLap(String tuKhoa, int trang) throws SQLException {
+        return layTrangHoSoChoLap(tuKhoa, trang, SapXepHoSo.MOI_NHAT, TrangThaiLocHoaDon.TAT_CA);
+    }
+
+    public TrangHoSo layTrangHoSoChoLap(String tuKhoa, int trang, SapXepHoSo sapXep,
+                                         TrangThaiLocHoaDon trangThaiLoc) throws SQLException {
         String mauTim = "%" + chuanHoa(tuKhoa) + "%";
+        SapXepHoSo sapXepHopLe = sapXep == null ? SapXepHoSo.MOI_NHAT : sapXep;
+        TrangThaiLocHoaDon trangThaiHopLe = trangThaiLoc == null
+                ? TrangThaiLocHoaDon.TAT_CA : trangThaiLoc;
         String dieuKien = " FROM dbo.PhieuSuaChua sc "
                 + "JOIN dbo.PhieuTiepNhan p ON p.MaPhieu = sc.MaPhieuTiepNhan "
                 + "JOIN dbo.KhachHang k ON k.MaKH = p.MaKH "
@@ -49,7 +70,8 @@ public class HoaDonDAO {
                 + "h.ThoiDiemLap DESC, h.MaHoaDon DESC) hd "
                 + "WHERE sc.TrangThai IN ('DA_NGHIEM_THU', 'DA_THANH_TOAN') "
                 + "AND (sc.MaPhieuSC LIKE ? OR p.MaPhieu LIKE ? OR k.HoTen LIKE ? "
-                + "OR k.SoDienThoai LIKE ? OR x.BienSo LIKE ?) ";
+                + "OR k.SoDienThoai LIKE ? OR x.BienSo LIKE ?) "
+                + taoDieuKienTrangThai(trangThaiHopLe);
         try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan()) {
             int tongBanGhi;
             try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*)" + dieuKien)) {
@@ -64,7 +86,7 @@ public class HoaDonDAO {
             String sql = "SELECT sc.MaPhieuSC, p.MaPhieu, k.MaKH, k.HoTen, k.SoDienThoai, "
                     + "x.MaXe, x.BienSo, x.HangXe, x.Model, sc.ThoiDiemHoanTat, "
                     + "hd.MaHoaDon, hd.LoaiHoaDon, hd.TrangThai AS TrangThaiHoaDon "
-                    + dieuKien + "ORDER BY sc.ThoiDiemHoanTat, sc.MaPhieuSC "
+                    + dieuKien + taoThuTuSapXep(sapXepHopLe)
                     + "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
             List<HoSoLapHoaDon> danhSach = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -84,6 +106,22 @@ public class HoaDonDAO {
             }
             return new TrangHoSo(trangHopLe, tongBanGhi, List.copyOf(danhSach));
         }
+    }
+
+    private String taoDieuKienTrangThai(TrangThaiLocHoaDon trangThai) {
+        return switch (trangThai) {
+            case SAN_SANG_LAP -> "AND hd.MaHoaDon IS NULL ";
+            case CHO_THANH_TOAN -> "AND hd.TrangThai = 'CHO_THANH_TOAN' ";
+            case DA_THANH_TOAN -> "AND hd.TrangThai = 'DA_THANH_TOAN' ";
+            case MIEN_THU_0D -> "AND hd.TrangThai = 'MIEN_THU_0D' ";
+            case TAT_CA -> "";
+        };
+    }
+
+    private String taoThuTuSapXep(SapXepHoSo sapXep) {
+        return sapXep == SapXepHoSo.LAU_NHAT
+                ? "ORDER BY sc.ThoiDiemHoanTat ASC, sc.MaPhieuSC ASC "
+                : "ORDER BY sc.ThoiDiemHoanTat DESC, sc.MaPhieuSC DESC ";
     }
 
     public List<DuLieuChiTietHoaDon> layChiPhiThucTe(String maPhieuSC) throws SQLException {

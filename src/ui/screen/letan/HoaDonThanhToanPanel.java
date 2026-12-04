@@ -4,7 +4,9 @@ import com.formdev.flatlaf.FlatClientProperties;
 import dao.HoaDonDAO;
 import dao.HoaDonDAO.HoaDonTomTat;
 import dao.HoaDonDAO.HoSoLapHoaDon;
+import dao.HoaDonDAO.SapXepHoSo;
 import dao.HoaDonDAO.TrangHoSo;
+import dao.HoaDonDAO.TrangThaiLocHoaDon;
 import entity.DuLieuChiTietHoaDon;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -12,24 +14,24 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.sql.SQLException;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import session.SessionNguoiDung;
+import ui.component.BangTuyBienPanel;
+import ui.component.DongBangPanel;
 import ui.component.NhanBoGocLabel;
 import ui.component.PhanTrangPanel;
 import ui.component.TheBoGocPanel;
@@ -52,7 +54,13 @@ public class HoaDonThanhToanPanel extends JPanel {
     private final XemInHoaDonPanel pnlXemHoaDon;
     private final JTextField txtTim = ThemeFlatLaf.taoOTimKiem(
             "Tìm mã phiếu, khách hàng, số điện thoại hoặc biển số...", 30);
-    private final JPanel pnlDong = taoCotDoc();
+    private final JComboBox<String> cmbSapXep = new JComboBox<>(new String[] {
+            "Mới nhất", "Cũ nhất"
+    });
+    private final JComboBox<String> cmbTrangThai = new JComboBox<>(new String[] {
+            "Tất cả trạng thái", "Sẵn sàng lập", "Chờ thanh toán", "Đã thanh toán", "Miễn thu 0 đ"
+    });
+    private final BangTuyBienPanel pnlBang = new BangTuyBienPanel(taoDauBang());
     private final PhanTrangPanel phanTrang = new PhanTrangPanel(13);
     private final Timer henTimKiem;
 
@@ -112,7 +120,8 @@ public class HoaDonThanhToanPanel extends JPanel {
     }
 
     private JPanel taoTieuDe() {
-        JPanel pnlTieuDe = new JPanel(new BorderLayout(0, 3));
+        JPanel pnlTieuDe = new JPanel();
+        pnlTieuDe.setLayout(new BoxLayout(pnlTieuDe, BoxLayout.Y_AXIS));
         pnlTieuDe.setOpaque(false);
         JLabel lblTieuDe = new JLabel("Hóa đơn & thanh toán");
         lblTieuDe.setFont(ThemeFlatLaf.FONT_TIEU_DE_LON);
@@ -120,8 +129,9 @@ public class HoaDonThanhToanPanel extends JPanel {
         JLabel lblMoTa = new JLabel("Lập hóa đơn cho hồ sơ đã nghiệm thu và theo dõi trạng thái thanh toán.");
         lblMoTa.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
         lblMoTa.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
-        pnlTieuDe.add(lblTieuDe, BorderLayout.NORTH);
-        pnlTieuDe.add(lblMoTa, BorderLayout.SOUTH);
+        pnlTieuDe.add(lblTieuDe);
+        pnlTieuDe.add(Box.createVerticalStrut(3));
+        pnlTieuDe.add(lblMoTa);
         return pnlTieuDe;
     }
 
@@ -150,20 +160,7 @@ public class HoaDonThanhToanPanel extends JPanel {
                 BorderFactory.createEmptyBorder(10, 14, 10, 14)));
         pnlKhung.add(pnlLoc, BorderLayout.NORTH);
 
-        JPanel pnlVungBang = new JPanel(new BorderLayout());
-        pnlVungBang.setBackground(Color.WHITE);
-        pnlVungBang.add(taoDauBang(), BorderLayout.NORTH);
-
-        JPanel pnlNenDong = new JPanel(new BorderLayout());
-        pnlNenDong.setBackground(Color.WHITE);
-        pnlNenDong.add(pnlDong, BorderLayout.NORTH);
-        JScrollPane scrBang = new JScrollPane(pnlNenDong,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        scrBang.setBorder(BorderFactory.createEmptyBorder());
-        scrBang.getViewport().setBackground(Color.WHITE);
-        scrBang.getVerticalScrollBar().setUnitIncrement(16);
-        pnlVungBang.add(scrBang, BorderLayout.CENTER);
-        pnlKhung.add(pnlVungBang, BorderLayout.CENTER);
+        pnlKhung.add(pnlBang, BorderLayout.CENTER);
 
         phanTrang.datSuKienChuyenTrang(this::lamMoi);
         phanTrang.capNhatDuLieu(1, 0);
@@ -175,9 +172,9 @@ public class HoaDonThanhToanPanel extends JPanel {
     private JPanel taoThanhLoc() {
         JPanel pnlLoc = new JPanel(new BorderLayout(12, 0));
         pnlLoc.setOpaque(false);
-        txtTim.setPreferredSize(new Dimension(390, 34));
-        txtTim.setMinimumSize(new Dimension(260, 34));
-        txtTim.setMaximumSize(new Dimension(500, 34));
+        txtTim.setPreferredSize(new Dimension(350, 34));
+        txtTim.setMinimumSize(new Dimension(240, 34));
+        txtTim.setMaximumSize(new Dimension(430, 34));
         txtTim.putClientProperty(FlatClientProperties.STYLE,
                 "arc: 10; focusWidth: 0; borderColor: #D1DFDC; focusedBorderColor: #9CD8BC; margin: 4,10,4,10");
         txtTim.getDocument().addDocumentListener(new DocumentListener() {
@@ -196,28 +193,44 @@ public class HoaDonThanhToanPanel extends JPanel {
                 lenLichTimKiem();
             }
         });
+
+        cauHinhBoLoc(cmbSapXep, 126);
+        cauHinhBoLoc(cmbTrangThai, 168);
+        cmbSapXep.addActionListener(e -> lenLichTimKiem());
+        cmbTrangThai.addActionListener(e -> lenLichTimKiem());
+
         pnlLoc.add(txtTim, BorderLayout.WEST);
 
-        NhanBoGocLabel lblGioiHan = ThemeFlatLaf.taoNhanTrangThai(
-                "10 hồ sơ / trang · Phân trang SQL", ThemeFlatLaf.MAU_CHINH_NHE, ThemeFlatLaf.MAU_CHINH);
-        JPanel pnlNhan = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 3));
-        pnlNhan.setOpaque(false);
-        pnlNhan.add(lblGioiHan);
-        pnlLoc.add(pnlNhan, BorderLayout.EAST);
+        JPanel pnlBoLoc = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        pnlBoLoc.setOpaque(false);
+        pnlBoLoc.add(cmbSapXep);
+        pnlBoLoc.add(cmbTrangThai);
+        pnlLoc.add(pnlBoLoc, BorderLayout.EAST);
         return pnlLoc;
     }
 
-    private JPanel taoDauBang() {
-        JPanel pnlDau = taoDongBang(new Color(0xE8EFED), 34, false);
+    private void cauHinhBoLoc(JComboBox<String> cmbBoLoc, int chieuRong) {
+        cmbBoLoc.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
+        cmbBoLoc.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
+        cmbBoLoc.setBackground(Color.WHITE);
+        cmbBoLoc.setPreferredSize(new Dimension(chieuRong, 34));
+        cmbBoLoc.setMinimumSize(new Dimension(chieuRong, 34));
+        cmbBoLoc.putClientProperty(FlatClientProperties.STYLE,
+                "arc: 10; borderColor: #D1DFDC; focusedBorderColor: #9CD8BC; padding: 4,10,4,10");
+    }
+
+    private DongBangPanel taoDauBang() {
+        DongBangPanel pnlDau = new DongBangPanel(
+                DO_RONG_COT, ThemeFlatLaf.MAU_NEN_CHI_DOC, 34, true, true);
         String[] tenCot = {"PHIẾU SỬA CHỮA", "KHÁCH HÀNG", "XE", "HOÀN TẤT NGHIỆM THU", "TRẠNG THÁI", "THAO TÁC"};
         for (int i = 0; i < tenCot.length; i++) {
-            themCot(pnlDau, taoNhan(tenCot[i], Font.BOLD, ThemeFlatLaf.MAU_CHU_PHU), i);
+            pnlDau.themCot(taoNhan(tenCot[i], Font.BOLD, ThemeFlatLaf.MAU_CHU_PHU), i);
         }
         return pnlDau;
     }
 
     private JPanel taoDongHoSo(HoSoLapHoaDon hoSo, boolean keDuoi) {
-        JPanel pnlDongHoSo = taoDongBang(Color.WHITE, 58, keDuoi);
+        DongBangPanel pnlDongHoSo = new DongBangPanel(DO_RONG_COT, Color.WHITE, 58, false, keDuoi);
 
         JPanel pnlMa = taoCotDoc();
         pnlMa.add(taoNhan(hoSo.maPhieuSC(), Font.BOLD, ThemeFlatLaf.MAU_CHU_CHINH));
@@ -225,7 +238,7 @@ public class HoaDonThanhToanPanel extends JPanel {
         lblMaTiepNhan.setFont(ThemeFlatLaf.FONT_CHU_NHO);
         pnlMa.add(Box.createVerticalStrut(3));
         pnlMa.add(lblMaTiepNhan);
-        themCot(pnlDongHoSo, pnlMa, 0);
+        pnlDongHoSo.themCot(pnlMa, 0);
 
         JPanel pnlKhach = taoCotDoc();
         pnlKhach.add(taoNhan(hoSo.tenKhachHang(), Font.BOLD, ThemeFlatLaf.MAU_CHU_CHINH));
@@ -233,7 +246,7 @@ public class HoaDonThanhToanPanel extends JPanel {
         lblSoDienThoai.setFont(ThemeFlatLaf.FONT_CHU_NHO);
         pnlKhach.add(Box.createVerticalStrut(3));
         pnlKhach.add(lblSoDienThoai);
-        themCot(pnlDongHoSo, pnlKhach, 1);
+        pnlDongHoSo.themCot(pnlKhach, 1);
 
         JPanel pnlXe = taoCotDoc();
         pnlXe.add(taoNhan(hoSo.bienSo(), Font.BOLD, ThemeFlatLaf.MAU_CHU_CHINH));
@@ -241,15 +254,15 @@ public class HoaDonThanhToanPanel extends JPanel {
         lblTenXe.setFont(ThemeFlatLaf.FONT_CHU_NHO);
         pnlXe.add(Box.createVerticalStrut(3));
         pnlXe.add(lblTenXe);
-        themCot(pnlDongHoSo, pnlXe, 2);
+        pnlDongHoSo.themCot(pnlXe, 2);
 
-        themCot(pnlDongHoSo, taoNhan(DinhDangUtil.dinhDangNgayGio(hoSo.thoiDiemHoanTat()),
+        pnlDongHoSo.themCot(taoNhan(DinhDangUtil.dinhDangNgayGio(hoSo.thoiDiemHoanTat()),
                 Font.PLAIN, ThemeFlatLaf.MAU_CHU_PHU), 3);
 
         JPanel pnlTrangThai = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         pnlTrangThai.setOpaque(false);
         pnlTrangThai.add(taoNhanTrangThai(hoSo));
-        themCot(pnlDongHoSo, pnlTrangThai, 4);
+        pnlDongHoSo.themCot(pnlTrangThai, 4);
 
         JButton btnThaoTac = taoNutThaoTac(hoSo);
         btnThaoTac.putClientProperty(FlatClientProperties.STYLE,
@@ -257,7 +270,7 @@ public class HoaDonThanhToanPanel extends JPanel {
         JPanel pnlThaoTac = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         pnlThaoTac.setOpaque(false);
         pnlThaoTac.add(btnThaoTac);
-        themCot(pnlDongHoSo, pnlThaoTac, 5);
+        pnlDongHoSo.themCot(pnlThaoTac, 5);
         return pnlDongHoSo;
     }
 
@@ -319,10 +332,19 @@ public class HoaDonThanhToanPanel extends JPanel {
         int lan = lanYeuCau;
         int trang = trangYeuCau;
         String tuKhoa = txtTim.getText().trim();
+        SapXepHoSo sapXep = cmbSapXep.getSelectedIndex() == 1
+                ? SapXepHoSo.LAU_NHAT : SapXepHoSo.MOI_NHAT;
+        TrangThaiLocHoaDon trangThaiLoc = switch (cmbTrangThai.getSelectedIndex()) {
+            case 1 -> TrangThaiLocHoaDon.SAN_SANG_LAP;
+            case 2 -> TrangThaiLocHoaDon.CHO_THANH_TOAN;
+            case 3 -> TrangThaiLocHoaDon.DA_THANH_TOAN;
+            case 4 -> TrangThaiLocHoaDon.MIEN_THU_0D;
+            default -> TrangThaiLocHoaDon.TAT_CA;
+        };
         themDongThongTin("Đang tải danh sách hồ sơ…");
         Thread luong = new Thread(() -> {
             try {
-                TrangHoSo ketQua = hoaDonDAO.layTrangHoSoChoLap(tuKhoa, trang);
+                TrangHoSo ketQua = hoaDonDAO.layTrangHoSoChoLap(tuKhoa, trang, sapXep, trangThaiLoc);
                 SwingUtilities.invokeLater(() -> {
                     if (lan == lanYeuCau) {
                         hienTrang(ketQua);
@@ -333,7 +355,7 @@ public class HoaDonThanhToanPanel extends JPanel {
                 SwingUtilities.invokeLater(() -> {
                     if (lan == lanYeuCau) {
                         themDongThongTin("Không tải được danh sách hóa đơn.");
-                        pnlDong.setToolTipText(ex.getMessage());
+                        pnlBang.datLoi(ex.getMessage());
                         phanTrang.capNhatDuLieu(1, 0);
                     }
                     ketThucTaiTrang(lan);
@@ -352,18 +374,16 @@ public class HoaDonThanhToanPanel extends JPanel {
     }
 
     private void hienTrang(TrangHoSo trang) {
-        pnlDong.removeAll();
-        pnlDong.setToolTipText(null);
+        pnlBang.xoaDuLieu();
         List<HoSoLapHoaDon> danhSach = trang.danhSach();
         for (int i = 0; i < danhSach.size(); i++) {
-            pnlDong.add(taoDongHoSo(danhSach.get(i), i < danhSach.size() - 1));
+            pnlBang.themDong(taoDongHoSo(danhSach.get(i), i < danhSach.size() - 1));
         }
         if (danhSach.isEmpty()) {
             themDongThongTin("Không có hồ sơ phù hợp để lập hóa đơn.");
         }
         phanTrang.capNhatDuLieu(trang.trang(), trang.tongBanGhi());
-        pnlDong.revalidate();
-        pnlDong.repaint();
+        pnlBang.capNhatHienThi();
     }
 
     private void moXemTruocVaLapHoaDon(HoSoLapHoaDon hoSo, JButton btnLapHoaDon) {
@@ -539,41 +559,8 @@ public class HoaDonThanhToanPanel extends JPanel {
         }
     }
 
-    private JPanel taoDongBang(Color mauNen, int chieuCao, boolean keDuoi) {
-        JPanel pnlDongBang = new JPanel(new GridBagLayout());
-        pnlDongBang.setBackground(mauNen);
-        pnlDongBang.setOpaque(true);
-        pnlDongBang.setPreferredSize(new Dimension(1, chieuCao));
-        pnlDongBang.setMaximumSize(new Dimension(Integer.MAX_VALUE, chieuCao));
-        if (keDuoi) {
-            pnlDongBang.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeFlatLaf.MAU_VIEN));
-        }
-        return pnlDongBang;
-    }
-
-    private void themCot(JPanel pnlDongBang, java.awt.Component noiDung, int viTri) {
-        JPanel pnlCot = new JPanel(new BorderLayout());
-        pnlCot.setOpaque(false);
-        pnlCot.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 12));
-        pnlCot.add(noiDung, BorderLayout.CENTER);
-        GridBagConstraints rangBuoc = new GridBagConstraints();
-        rangBuoc.gridx = viTri;
-        rangBuoc.gridy = 0;
-        rangBuoc.weightx = DO_RONG_COT[viTri];
-        rangBuoc.weighty = 1;
-        rangBuoc.fill = GridBagConstraints.BOTH;
-        pnlDongBang.add(pnlCot, rangBuoc);
-    }
-
     private void themDongThongTin(String noiDung) {
-        pnlDong.removeAll();
-        JPanel pnlThongTin = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 15));
-        pnlThongTin.setOpaque(false);
-        JLabel lblThongTin = taoNhan(noiDung, Font.PLAIN, ThemeFlatLaf.MAU_CHU_PHU);
-        pnlThongTin.add(lblThongTin);
-        pnlDong.add(pnlThongTin);
-        pnlDong.revalidate();
-        pnlDong.repaint();
+        pnlBang.hienThongTin(noiDung);
     }
 
     private JPanel taoCotDoc() {
