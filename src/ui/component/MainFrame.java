@@ -17,6 +17,7 @@ import ui.screen.suachua.ViecCuaToiPanel;
 import ui.screen.suachua.SuaLaiHangMucPanel;
 import ui.screen.suachua.LichSuLamViecPanel;
 import ui.screen.suachua.ThucHienHangMucPanel;
+import ui.screen.letan.PhieuTiepNhanPanel;
 import entity.TaiKhoan;
 import entity.ThongBao;
 import java.awt.BorderLayout;
@@ -490,7 +491,7 @@ public class MainFrame extends JFrame {
 
                 @Override
                 public void actionPerformed(ActionEvent e) {
-                    chuyenManHinh("LT_HO_SO");
+                    chuyenManHinh("LT_TIEP_NHAN");
                 }
             });
         }
@@ -633,6 +634,9 @@ public class MainFrame extends JFrame {
 
     private String layTieuDeNhomVaiTro(String vaiTro) {
         if ("LE_TAN".equals(vaiTro)) {
+            mapTenManHinh.put("LT_TIEP_NHAN", "Tiếp nhận xe");
+            dangKyManHinh("LT_TIEP_NHAN", new PhieuTiepNhanPanel(
+                    () -> chuyenManHinh("LT_HO_SO"), this::lamMoiThongBaoVaTrangThaiSql));
             return "LỄ TÂN";
         }
         if ("NHAN_VIEN_KIEM_TRA".equals(vaiTro)) {
@@ -834,7 +838,10 @@ public class MainFrame extends JFrame {
             lichSuLamViecPanel = new LichSuLamViecPanel(taiKhoan);
             dangKyManHinh(ma, lichSuLamViecPanel);
         } else {
-            pnlNoiDung.add(new KhungChoManHinhPanel(maFigma, tieuDeTrang, moTa, nutChinh, phuTrach, goiY, laTongQuan), ma);
+            Runnable tiepNhan = "LT_TONG_QUAN".equals(ma) || "LT_HO_SO".equals(ma)
+                    ? () -> chuyenManHinh("LT_TIEP_NHAN") : null;
+            pnlNoiDung.add(new KhungChoManHinhPanel(maFigma, tieuDeTrang, moTa, nutChinh,
+                    phuTrach, goiY, laTongQuan, tiepNhan), ma);
         }
     }
 }
