@@ -4,7 +4,8 @@ import java.util.List;
 
 // Hồ sơ đang sửa, gồm hạng mục được giao và các vật tư đã xuất cho hạng mục.
 public record HoSoThucHienHangMuc(ChiTietSuaChua hangMuc, List<VatTuDaCap> vatTu,
-        List<ChiTietSuaChua> hangMucConLai, boolean choDuyetPhatSinh, List<VatTuChoCap> vatTuChoCap) {
+        List<ChiTietSuaChua> hangMucConLai, boolean choDuyetPhatSinh, List<VatTuChoCap> vatTuChoCap,
+        NhanVien nguoiKiemTra) {
 
     // Số lượng được khách duyệt còn có thể cấp theo mã phụ tùng và đơn giá.
     public record VatTuChoCap(PhuTung phuTung, long donGia, double soLuongConLai) {
