@@ -57,6 +57,9 @@ public class PhieuTiepNhanPanel extends JPanel {
     private final Runnable sauKhiLuu;
     private boolean dangTai;
     private boolean daLuu;
+    private PhieuTiepNhan phieuGoc;
+    private JPanel pnlChon;
+    private final JLabel lblPhieuGoc = new JLabel(" ");
 
     public PhieuTiepNhanPanel(Runnable quayLai, Runnable sauKhiLuu) {
         this.sauKhiLuu = sauKhiLuu;
@@ -69,8 +72,9 @@ public class PhieuTiepNhanPanel extends JPanel {
         JButton btnQuayLai = ThemeFlatLaf.taoNutPhu("Quay lại hồ sơ");
         btnQuayLai.addActionListener(e -> quayLai.run());
         pnlDau.add(lblTieuDe, BorderLayout.WEST); pnlDau.add(btnQuayLai, BorderLayout.EAST);
+        pnlDau.add(lblPhieuGoc, BorderLayout.SOUTH);
         add(pnlDau, BorderLayout.NORTH);
-        JPanel pnlChon = taoKhung("1. Chọn khách hàng & xe có sẵn");
+        pnlChon = taoKhung("1. Chọn khách hàng & xe có sẵn");
         JButton btnTim = ThemeFlatLaf.taoNutPhu("Tra cứu");
         JButton btnThemKhach = ThemeFlatLaf.taoNutPhu("+ Thêm khách mới");
         JButton btnThemXe = ThemeFlatLaf.taoNutPhu("+ Thêm xe mới");
@@ -424,7 +428,7 @@ public class PhieuTiepNhanPanel extends JPanel {
                 txtKm.requestFocusInWindow(); throw new IllegalArgumentException("Số km phải là số nguyên không âm.");
             }
             PhieuTiepNhan phieu = new PhieuTiepNhanDAO().luu((Xe) cmbXe.getSelectedItem(), km,
-                    noiDungTinhTrang(), txaTaiSan.getText(), txaYeuCau.getText(), chkXacNhan.isSelected());
+                    noiDungTinhTrang(), txaTaiSan.getText(), txaYeuCau.getText(), chkXacNhan.isSelected(), phieuGoc);
             daLuu = true;
             henTraCuu.stop();
             btnMoi.setVisible(true);
@@ -446,6 +450,8 @@ public class PhieuTiepNhanPanel extends JPanel {
 
     private void phieuMoi() {
         if (!daLuu) { return; }
+        phieuGoc = null; lblPhieuGoc.setText(" ");
+        datChoPhep(pnlChon, true);
         henTraCuu.stop();
         dangTai = true;
         txtTimKhach.setText(""); cmbKhach.removeAllItems(); cmbXe.removeAllItems();
@@ -462,6 +468,35 @@ public class PhieuTiepNhanPanel extends JPanel {
         txtGioNhan.setText("");
         chkXacNhan.setSelected(false); btnLuu.setEnabled(false); lblKetQua.setText("Chưa lưu phiếu.");
         lblKetQua.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
+    }
+
+    /** Mở lượt mới từ xe/lịch sử; hỏi trước khi thay một phiếu còn đang nhập. */
+    public boolean moTiepNhan(Xe xe, PhieuTiepNhan goc) {
+        if (!daLuu && (!txtKm.getText().isBlank() || !txaYeuCau.getText().isBlank()
+                || !txaTaiSan.getText().isBlank() || !txaTinhTrang.getText().isBlank() || cmbXe.getSelectedItem() != null)
+                && JOptionPane.showConfirmDialog(this, "Bỏ phiếu chưa lưu để mở lượt tiếp nhận khác?", "Phiếu đang nhập",
+                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) { return false; }
+        daLuu = true; phieuMoi();
+        phieuGoc = goc;
+        if (xe != null) {
+            dangTai = true;
+            cmbKhach.addItem(xe.getKhachHang()); cmbKhach.setSelectedItem(xe.getKhachHang()); cmbKhach.setEnabled(true);
+            cmbXe.addItem(xe); cmbXe.setSelectedItem(xe); cmbXe.setEnabled(true);
+            dangTai = false; capNhatHoSo();
+        }
+        if (goc != null) {
+            lblPhieuGoc.setText("Xe quay lại · Hồ sơ gốc: " + goc.getMaPhieu() + " · Nhập rõ lý do quay lại ở Yêu cầu của khách.");
+            lblPhieuGoc.setForeground(ThemeFlatLaf.MAU_CAM_CHU);
+            datChoPhep(pnlChon, false);
+        }
+        return true;
+    }
+
+    private void datChoPhep(java.awt.Container pnl, boolean choPhep) {
+        for (java.awt.Component c : pnl.getComponents()) {
+            c.setEnabled(choPhep);
+            if (c instanceof java.awt.Container con) { datChoPhep(con, choPhep); }
+        }
     }
 
     private void baoLoi(Exception ex) {
