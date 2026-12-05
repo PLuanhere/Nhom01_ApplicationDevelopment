@@ -46,6 +46,10 @@ public class BaoGiaPanel extends JPanel {
     private final JTabbedPane tabDanhSach = new JTabbedPane();
     private final DefaultTableModel mauCanCu = mau("Mã phiếu", "Biển số", "Khách hàng", "Kết luận kiểm tra");
     private final DefaultTableModel mauBaoGia = mau("Mã báo giá", "Phiếu", "Biển số", "Trạng thái", "Tổng tiền");
+    private final DefaultTableModel mauPhatSinh = mau("Mã phát sinh", "Phiếu", "Hư hỏng", "Trạng thái", "Giá phát sinh");
+    private final JTable tblPhatSinh = bang(mauPhatSinh);
+    private final dao.PhatSinhDAO phatSinhDAO = new dao.PhatSinhDAO();
+    private List<entity.HoSoPhatSinh> phatSinh = new ArrayList<>();
     private final JTable tblCanCu = bang(mauCanCu);
     private final JTable tblBaoGia = bang(mauBaoGia);
     private final PhanTrangPanel pnlTrang = new PhanTrangPanel(true, "hồ sơ", true);
@@ -86,6 +90,32 @@ public class BaoGiaPanel extends JPanel {
     private final JButton btnTuChoi = ThemeFlatLaf.taoNutCanhBao("Khách từ chối toàn bộ");
     private final JButton btnDieuChinh = ThemeFlatLaf.taoNutPhu("Tạo phiên bản điều chỉnh");
     private boolean dangMo;
+    private final java.awt.event.AWTEventListener khiBamNgoaiO = suKien -> {
+        if (!(suKien instanceof java.awt.event.MouseEvent chuot)
+                || chuot.getID() != java.awt.event.MouseEvent.MOUSE_PRESSED
+                || !isShowing() || !tblDong.isEditing()) {
+            return;
+        }
+        java.awt.Component dich = chuot.getComponent();
+        java.awt.Component oNhap = tblDong.getEditorComponent();
+        if (SwingUtilities.getWindowAncestor(dich) == SwingUtilities.getWindowAncestor(this)
+                && dich != oNhap && !SwingUtilities.isDescendingFrom(dich, oNhap)) {
+            tblDong.getCellEditor().stopCellEditing();
+        }
+    };
+
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        // JLabel và vùng trống không nhận focus; bắt click để kết thúc nhập cả ở các vùng này.
+        java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(khiBamNgoaiO, java.awt.AWTEvent.MOUSE_EVENT_MASK);
+    }
+
+    @Override
+    public void removeNotify() {
+        java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(khiBamNgoaiO);
+        super.removeNotify();
+    }
 
     public BaoGiaPanel(Runnable sauKhiLuu) {
         this.sauKhiLuu = sauKhiLuu;
@@ -158,6 +188,7 @@ public class BaoGiaPanel extends JPanel {
         pnlDau.add(GiaoDienBaoGia.hang(txtTim, btnTim, btnMo), BorderLayout.CENTER); pnl.add(pnlDau, BorderLayout.NORTH);
         tabDanhSach.addTab("Kiểm tra hoàn tất · chưa lập giá", GiaoDienBaoGia.cuon(tblCanCu));
         tabDanhSach.addTab("Báo giá & lịch sử phiên bản", GiaoDienBaoGia.cuon(tblBaoGia)); pnl.add(tabDanhSach, BorderLayout.CENTER);
+        tabDanhSach.addTab("Phát sinh trong sửa chữa", GiaoDienBaoGia.cuon(tblPhatSinh));
         JPanel pnlCuoi = new JPanel(new BorderLayout()); pnlCuoi.setOpaque(false);
         pnlCuoi.add(lblTrangThai, BorderLayout.NORTH); pnlCuoi.add(pnlTrang, BorderLayout.SOUTH); pnl.add(pnlCuoi, BorderLayout.SOUTH);
         btnTim.addActionListener(e -> { trang = 1; lamMoi(); }); txtTim.addActionListener(e -> btnTim.doClick());
@@ -218,6 +249,12 @@ public class BaoGiaPanel extends JPanel {
     public void lamMoi() {
         if (dangNhapGia) { return; }
         try {
+            if (tabDanhSach.getSelectedIndex() == 2) {
+                int tong = phatSinhDAO.dem(txtTim.getText()); trang = Math.min(trang, Math.max(1, (tong + 9) / 10));
+                phatSinh = phatSinhDAO.danhSach(txtTim.getText(), trang); mauPhatSinh.setRowCount(0);
+                for (entity.HoSoPhatSinh ps : phatSinh) { mauPhatSinh.addRow(new Object[] { ps.maPhatSinh(), ps.phieu().getPhieuTiepNhan().getMaPhieu(), ps.moTa(), HoSoLeTan.tenTrangThai(ps.trangThai()), GiaoDienBaoGia.tien(ps.tongTien()) }); }
+                pnlTrang.capNhatDuLieu(trang, tong); lblTrangThai.setText(tong == 0 ? "Không có phát sinh thuộc hồ sơ bạn phụ trách." : "Mở đề xuất để định giá và ghi nhận khách duyệt; đề xuất chờ xử lý hiển thị trước."); return;
+            }
             if (tabDanhSach.getSelectedIndex() == 0) {
                 int tong = dao.demCanCu(txtTim.getText()); trang = Math.min(trang, Math.max(1, (tong + 9) / 10));
                 canCu = dao.layCanCu(txtTim.getText(), trang); mauCanCu.setRowCount(0);
@@ -233,6 +270,11 @@ public class BaoGiaPanel extends JPanel {
     }
 
     private void moDongChon() {
+        if (tabDanhSach.getSelectedIndex() == 2) {
+            int i = tblPhatSinh.getSelectedRow();
+            if (i < 0) { thongBao("Chọn một đề xuất phát sinh."); return; }
+            moPhatSinh(phatSinh.get(tblPhatSinh.convertRowIndexToModel(i)).maPhatSinh()); return;
+        }
         dangMo = true;
         try {
             if (tabDanhSach.getSelectedIndex() == 0) {
@@ -279,6 +321,18 @@ public class BaoGiaPanel extends JPanel {
             thongBao(ex.getMessage());
             return false;
         }
+    }
+
+    public boolean moPhatSinh(String maLienKet) {
+        if (!coTheRoiMan()) { return false; }
+        try {
+            entity.HoSoPhatSinh ps = phatSinhDAO.lay(maLienKet);
+            dangNhapGia = false; coThayDoi = false;
+            boThe.show(pnlThe, "DS"); tabDanhSach.setSelectedIndex(2); lamMoi();
+            new ui.dialog.kiemtra.PhatSinhDialog(SwingUtilities.getWindowAncestor(this), ps, () -> {
+                lamMoi(); sauKhiLuu.run();
+            }).setVisible(true); return true;
+        } catch (SQLException | RuntimeException ex) { thongBao(ex.getMessage()); return false; }
     }
 
     private void hienChiTiet() throws SQLException {

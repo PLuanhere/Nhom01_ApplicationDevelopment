@@ -349,11 +349,14 @@ public class MainFrame extends JFrame {
     private boolean moManHinhTuThongBao(ThongBao thongBao) {
         String maManHinh = anhXaManHinhTuThongBao(thongBao.getLoai());
         String maPhieu = "KT_NGHIEM_THU".equals(maManHinh) ? thongBao.getMaLienKet() : null;
-        boolean coDichQuanLy = ("KT_BAO_GIA".equals(maManHinh) && "BAO_GIA".equals(thongBao.getLoai()))
+        boolean coDichQuanLy = ("KT_BAO_GIA".equals(maManHinh) && ("BAO_GIA".equals(thongBao.getLoai()) || "PHAT_SINH".equals(thongBao.getLoai())))
                 || ("QL_KHO".equals(maManHinh) && "KHO".equals(thongBao.getLoai()))
                 || ("QL_QUAY_LAI".equals(maManHinh) && thongBao.getMaLienKet() != null && !thongBao.getMaLienKet().isBlank())
                 || ("QL_XE_XUONG".equals(maManHinh) && "SUA_CHUA".equals(thongBao.getLoai()));
         boolean daChuyen = chuyenManHinhNoiBo(maManHinh, maPhieu, null, coDichQuanLy);
+        if (daChuyen && "KT_BAO_GIA".equals(maManHinh) && "PHAT_SINH".equals(thongBao.getLoai()) && baoGiaPanel != null) {
+            return baoGiaPanel.moPhatSinh(thongBao.getMaLienKet());
+        }
         if (daChuyen && "KT_BAO_GIA".equals(maManHinh) && "BAO_GIA".equals(thongBao.getLoai()) && baoGiaPanel != null) {
             return baoGiaPanel.moTuThongBao(thongBao.getMaLienKet());
         }
