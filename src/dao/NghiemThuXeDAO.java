@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -31,12 +32,6 @@ public class NghiemThuXeDAO {
     public static final String DAT = "DAT";
     public static final String CHUA_DAT = "CHUA_DAT";
 
-    private static final String DIEU_KIEN_CHO = """
-            FROM dbo.PhieuSuaChua sc
-            JOIN dbo.PhieuTiepNhan tn ON tn.MaPhieu = sc.MaPhieuTiepNhan
-            WHERE sc.TrangThai = 'CHO_NGHIEM_THU' AND tn.TrangThaiHoSo = 'CHO_NGHIEM_THU'
-              AND tn.MaNhanVienKiemTra = ?
-            """;
     private static final String COT_PHIEU = """
             SELECT sc.MaPhieuSC, sc.MaBaoGia, sc.HanHoanThanh, sc.TrangThai, sc.ThoiDiemPhatHanh,
                    sc.ThoiDiemHoanTat, tn.MaPhieu, tn.YeuCauKhachHang, tn.ThoiGianNhan,
@@ -51,14 +46,20 @@ public class NghiemThuXeDAO {
             WHERE sc.TrangThai = 'CHO_NGHIEM_THU' AND tn.TrangThaiHoSo = 'CHO_NGHIEM_THU'
               AND tn.MaNhanVienKiemTra = ?
             """;
+    private static final String DIEU_KIEN_TIM = """
+              AND (? = N'' OR CHARINDEX(?, UPPER(sc.MaPhieuSC)) > 0 OR CHARINDEX(?, UPPER(tn.MaPhieu)) > 0
+                   OR CHARINDEX(NULLIF(?, N''),
+                       REPLACE(REPLACE(REPLACE(UPPER(x.BienSo), N'-', N''), N'.', N''), N' ', N'')) > 0)
+            """;
 
     private final ThongBaoDAO thongBaoDAO = new ThongBaoDAO();
 
-    // Đếm phiếu thuộc nhân viên đang đăng nhập để hiển thị phân trang.
-    public int demPhieuCho() throws SQLException {
+    // Đếm phiếu khớp từ khóa của nhân viên đang đăng nhập.
+    public int demPhieuCho(String tuKhoa) throws SQLException {
+        String maNhanVien = layMaNguoiKiemTra();
         try (Connection ketNoi = ConnectDB.getInstance().moKetNoiDocNganHan();
-                PreparedStatement lenh = ketNoi.prepareStatement("SELECT COUNT(*) " + DIEU_KIEN_CHO)) {
-            lenh.setString(1, layMaNguoiKiemTra());
+                PreparedStatement lenh = ketNoi.prepareStatement("SELECT COUNT(*) " + BANG_PHIEU + DIEU_KIEN_TIM)) {
+            ganThamSoTim(lenh, maNhanVien, tuKhoa);
             try (ResultSet duLieu = lenh.executeQuery()) {
                 duLieu.next();
                 return duLieu.getInt(1);
@@ -66,17 +67,18 @@ public class NghiemThuXeDAO {
         }
     }
 
-    // Lấy một trang hàng chờ theo thứ tự hạn hoàn thành.
-    public List<PhieuSuaChua> layPhieuCho(int trang, int soDong) throws SQLException {
-        String sql = COT_PHIEU + BANG_PHIEU + """
+    // Lọc toàn bộ hàng chờ trước khi lấy một trang theo hạn hoàn thành.
+    public List<PhieuSuaChua> layPhieuCho(int trang, int soDong, String tuKhoa) throws SQLException {
+        String maNhanVien = layMaNguoiKiemTra();
+        String sql = COT_PHIEU + BANG_PHIEU + DIEU_KIEN_TIM + """
                 ORDER BY sc.HanHoanThanh, sc.MaPhieuSC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
                 """;
         List<PhieuSuaChua> danhSach = new ArrayList<>();
         try (Connection ketNoi = ConnectDB.getInstance().moKetNoiDocNganHan();
                 PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
-            lenh.setString(1, layMaNguoiKiemTra());
-            lenh.setInt(2, (trang - 1) * soDong);
-            lenh.setInt(3, soDong);
+            ganThamSoTim(lenh, maNhanVien, tuKhoa);
+            lenh.setInt(6, (trang - 1) * soDong);
+            lenh.setInt(7, soDong);
             try (ResultSet duLieu = lenh.executeQuery()) {
                 while (duLieu.next()) {
                     danhSach.add(docPhieu(duLieu));
@@ -84,6 +86,16 @@ public class NghiemThuXeDAO {
             }
         }
         return danhSach;
+    }
+
+    // Dùng cùng từ khóa cho số phiếu và bỏ dấu phân cách khi tìm biển số.
+    private void ganThamSoTim(PreparedStatement lenh, String maNhanVien, String tuKhoa) throws SQLException {
+        String chu = tuKhoa.strip().toUpperCase(Locale.ROOT);
+        lenh.setString(1, maNhanVien);
+        lenh.setNString(2, chu);
+        lenh.setNString(3, chu);
+        lenh.setNString(4, chu);
+        lenh.setNString(5, chu.replace("-", "").replace(".", "").replace(" ", ""));
     }
 
     // Mở phiếu chờ nghiệm thu cùng từng hạng mục và vật tư thực tế.
