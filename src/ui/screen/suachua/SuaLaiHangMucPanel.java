@@ -207,9 +207,9 @@ public class SuaLaiHangMucPanel extends JPanel {
         TheBoGocPanel the = taoThe(new BorderLayout(0, 6), 14, 14);
         JPanel chu = taoCot();
         themKhoi(chu, taoNhan("Bước tiếp theo", ThemeFlatLaf.FONT_TIEU_DE_VUA, ThemeFlatLaf.MAU_CHU_CHINH));
-        themKhoi(chu, taoDoan("Sau khi báo xong, hồ sơ sẽ về hàng chờ nghiệm thu của "
-                + tenNhanVien(hoSo.nguoiKiemTra()) + " khi tất cả hạng mục đã hoàn tất và hết phát sinh chờ duyệt. "
-                + "Hồ sơ chỉ được lập hóa đơn sau khi nghiệm thu đạt.",
+        themKhoi(chu, taoDoan("Sau khi báo xong, hạng mục này sẽ được gửi cho "
+                + tenNhanVien(hoSo.nguoiKiemTra()) + " để nghiệm thu lại. Hồ sơ chỉ chuyển sang lập hóa đơn "
+                + "khi tất cả hạng mục đạt và đã xử lý xong các phát sinh chờ duyệt.",
                 ThemeFlatLaf.FONT_CHU_NHO, ThemeFlatLaf.MAU_CHU_PHU, 290));
         the.add(chu, BorderLayout.NORTH);
         the.setPreferredSize(new Dimension(330, Math.max(238, the.getPreferredSize().height)));
@@ -280,7 +280,7 @@ public class SuaLaiHangMucPanel extends JPanel {
                     dangLuu = false;
                     txtKhacPhuc.setText("");
                     String chu = choNghiemThu ? "Đã báo xong. Hồ sơ đã chuyển sang Chờ nghiệm thu."
-                            : "Đã báo xong hạng mục. Hồ sơ vẫn còn hạng mục khác cần xử lý.";
+                            : "Đã gửi hạng mục đi nghiệm thu lại. Các việc còn lại của hồ sơ tiếp tục được xử lý riêng.";
                     JOptionPane.showMessageDialog(this, chu, "Sửa lại hạng mục", JOptionPane.INFORMATION_MESSAGE);
                     quayLai.run();
                 });
