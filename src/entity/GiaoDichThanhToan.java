@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 /**
- * Giao dịch thanh toán của hóa đơn, hỗ trợ tiền mặt, chuyển khoản và miễn thu 0 đồng.
+ * Giao dịch thanh toán của hóa đơn, chỉ hỗ trợ tiền mặt và miễn thu 0 đồng.
  */
 public class GiaoDichThanhToan {
 
@@ -13,8 +13,6 @@ public class GiaoDichThanhToan {
     private HinhThucThanhToan hinhThuc;
     private long soTienPhaiThu;
     private long soTienKhachDua;
-    private String noiDungChuyenKhoan;
-    private String maThamChieuGateway;
     private TrangThaiGiaoDich trangThai;
     private NhanVien nguoiThucHien;
     private LocalDateTime thoiDiemThanhToan;
@@ -23,15 +21,13 @@ public class GiaoDichThanhToan {
     }
 
     public GiaoDichThanhToan(String maGiaoDich, HoaDon hoaDon, HinhThucThanhToan hinhThuc, long soTienPhaiThu,
-                             long soTienKhachDua, String noiDungChuyenKhoan, String maThamChieuGateway,
-                             TrangThaiGiaoDich trangThai, NhanVien nguoiThucHien, LocalDateTime thoiDiemThanhToan) {
+                             long soTienKhachDua, TrangThaiGiaoDich trangThai,
+                             NhanVien nguoiThucHien, LocalDateTime thoiDiemThanhToan) {
         this.maGiaoDich = batBuocCoNoiDung(maGiaoDich, "Mã giao dịch");
         this.hoaDon = batBuocCoHoaDon(hoaDon);
         this.hinhThuc = batBuocCoHinhThuc(hinhThuc);
         this.soTienPhaiThu = kiemTraTienKhongAm(soTienPhaiThu, "Số tiền phải thu");
         this.soTienKhachDua = kiemTraTienKhongAm(soTienKhachDua, "Số tiền khách đưa");
-        this.noiDungChuyenKhoan = chuanHoaChuoi(noiDungChuyenKhoan);
-        this.maThamChieuGateway = chuanHoaChuoi(maThamChieuGateway);
         this.trangThai = batBuocCoTrangThai(trangThai);
         this.nguoiThucHien = batBuocCoNhanVien(nguoiThucHien);
         if (thoiDiemThanhToan == null) {
@@ -91,24 +87,6 @@ public class GiaoDichThanhToan {
             return 0;
         }
         return soTienKhachDua - soTienPhaiThu;
-    }
-
-    public String getNoiDungChuyenKhoan() {
-        return noiDungChuyenKhoan;
-    }
-
-    public void setNoiDungChuyenKhoan(String noiDungChuyenKhoan) {
-        kiemTraChoPhepChinhSua();
-        this.noiDungChuyenKhoan = chuanHoaChuoi(noiDungChuyenKhoan);
-    }
-
-    public String getMaThamChieuGateway() {
-        return maThamChieuGateway;
-    }
-
-    public void setMaThamChieuGateway(String maThamChieuGateway) {
-        kiemTraChoPhepChinhSua();
-        this.maThamChieuGateway = chuanHoaChuoi(maThamChieuGateway);
     }
 
     public TrangThaiGiaoDich getTrangThai() {
@@ -191,10 +169,6 @@ public class GiaoDichThanhToan {
             throw new IllegalArgumentException(tenTruong + " không được để trống.");
         }
         return giaTri.trim();
-    }
-
-    private String chuanHoaChuoi(String giaTri) {
-        return giaTri == null ? "" : giaTri.trim();
     }
 
     private long kiemTraTienKhongAm(long giaTri, String tenTruong) {

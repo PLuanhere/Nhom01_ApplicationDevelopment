@@ -2,7 +2,6 @@ package entity;
 
 public enum HinhThucThanhToan {
     TIEN_MAT("TIEN_MAT"),
-    CHUYEN_KHOAN("CHUYEN_KHOAN_VIETQR"),
     MIEN_THU("MIEN_THU");
 
     private final String maCSDLHienTai;
@@ -21,11 +20,6 @@ public enum HinhThucThanhToan {
         }
 
         String maChuanHoa = maCSDL.trim().toUpperCase();
-        if ("CHUYEN_KHOAN".equals(maChuanHoa)
-                || "CHUYEN_KHOAN_VIETQR".equals(maChuanHoa)) {
-            return CHUYEN_KHOAN;
-        }
-
         for (HinhThucThanhToan hinhThuc : values()) {
             if (hinhThuc.maCSDLHienTai.equals(maChuanHoa)) {
                 return hinhThuc;

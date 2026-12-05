@@ -18,6 +18,7 @@ import ui.screen.quanly.NhanVienPanel;
 import ui.screen.quanly.TongQuanXuongPanel;
 import ui.screen.quanly.XeQuayLaiNgoaiLePanel;
 import ui.screen.quanly.XeTrongXuongPanel;
+import ui.screen.quanly.BaoCaoThongKePanel;
 import ui.screen.suachua.ViecCuaToiPanel;
 import ui.screen.suachua.SuaLaiHangMucPanel;
 import ui.screen.suachua.LichSuLamViecPanel;
@@ -90,6 +91,7 @@ public class MainFrame extends JFrame {
     private NhanVienPanel nhanVienPanel;
     private DichVuPanel dichVuPanel;
     private KhoVatTuPanel khoVatTuPanel;
+    private BaoCaoThongKePanel baoCaoThongKePanel;
     private PhieuTiepNhanPanel phieuTiepNhanPanel;
     private TrangChuLeTanPanel trangChuLeTanPanel;
     private HoSoLeTanPanel hoSoLeTanPanel;
@@ -699,7 +701,7 @@ public class MainFrame extends JFrame {
                     "Tra cứu lịch sử sửa chữa theo biển số và tiếp nhận xe quay lại bảo hành.",
                     "+ Thêm khách hàng", "Hoàng",
                     "Chọn một khách hàng để xem danh sách xe, lịch sử sửa và nút tiếp nhận quay lại.", false);
-            themMuc(ds, "LT_HOA_DON", "Hóa đơn", "01.7–01.9",
+            themMuc(ds, "LT_HOA_DON", "Hóa đơn", "01.7–01.8",
                     "Hóa đơn",
                     "Tách rõ phiếu sửa chữa chờ lập hóa đơn và các hóa đơn đã phát hành để thanh toán hoặc xem/in.",
                     "Lập hóa đơn mới", "Vũ",
@@ -774,7 +776,7 @@ public class MainFrame extends JFrame {
                     "Đối chiếu biên bản kiểm tra lại trước khi phê duyệt miễn thu 0 đ cho Lễ tân bàn giao.", false);
             themMuc(ds, "QL_THONG_KE", "Báo cáo thống kê", "04.8",
                     "Thống kê doanh thu & Báo cáo đã lưu",
-                    "Thống kê doanh thu tiền mặt, lọc nhanh theo kỳ, xem giao dịch và lưu bản chụp báo cáo.",
+                    "Thống kê doanh thu theo ngày/tháng, xem tiêu chí, kết luận và lưu bản chụp báo cáo.",
                     "Lưu bản chụp báo cáo", "Vũ",
                     "Chọn kỳ nhanh (Hôm nay / 7 ngày / Tháng này) để xem biểu đồ và danh sách giao dịch chi tiết.", false);
         }
@@ -878,6 +880,9 @@ public class MainFrame extends JFrame {
         } else if ("QL_QUAY_LAI".equals(ma)) {
             xeQuayLaiNgoaiLePanel = new XeQuayLaiNgoaiLePanel(this::lamMoiThongBaoVaTrangThaiSql);
             dangKyManHinh(ma, xeQuayLaiNgoaiLePanel);
+        } else if ("QL_THONG_KE".equals(ma)) {
+            baoCaoThongKePanel = new BaoCaoThongKePanel();
+            dangKyManHinh(ma, baoCaoThongKePanel);
         } else if ("SC_VIEC".equals(ma)) {
             viecCuaToiPanel = new ViecCuaToiPanel(taiKhoan, this::lamMoiThongBaoVaTrangThaiSql,
                     this::moThucHienHangMuc, this::moSuaLaiHangMuc);
