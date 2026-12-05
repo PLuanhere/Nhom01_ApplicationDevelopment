@@ -46,6 +46,8 @@ import ui.component.NhanBoGocLabel;
 import ui.component.PhanTrangPanel;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
+import ui.component.DongBangPanel;
+import ui.component.BangTuyBienPanel;
 import utils.BieuTuongUtil;
 
 // Màn 03.1 cho Nhân viên sửa chữa, theo bố cục Tổng quan & Việc của tôi.
@@ -68,10 +70,9 @@ public class ViecCuaToiPanel extends JPanel {
     private final transient Consumer<String> moSuaLaiHangMuc;
     private final Map<Nhom, JButton> cacTab = new EnumMap<>(Nhom.class);
     private final Map<Nhom, JLabel> cacSoTongQuan = new EnumMap<>(Nhom.class);
-    private final JPanel pnlDong = new JPanel();
+    private final BangTuyBienPanel pnlDong = BangTuyBienPanel.taoTrongTrang(taoDauBang());
     private final JPanel pnlChiTiet = new JPanel(new BorderLayout(8, 8));
     private final PhanTrangPanel phanTrang = new PhanTrangPanel(true, "hạng mục");
-    private final JLabel lblTrangThai = taoNhan("", ThemeFlatLaf.FONT_CHU_THUONG, ThemeFlatLaf.MAU_CHU_PHU);
     private final JTextField txtTimKiem = ThemeFlatLaf.taoOTimKiem("Tìm biển số hoặc mã phiếu...", 0);
     private final Timer henTimKiem;
     private Nhom nhomDangChon = Nhom.TAT_CA;
@@ -171,11 +172,10 @@ public class ViecCuaToiPanel extends JPanel {
             return;
         }
         if (loi != null) {
-            pnlDong.removeAll();
+            pnlDong.xoaDuLieu();
             hienTrangThai(loi);
             phanTrang.capNhatDuLieu(1, 0);
-            pnlDong.revalidate();
-            pnlDong.repaint();
+            pnlDong.capNhatHienThi();
             return;
         }
         trang = ketQua.trang();
@@ -305,9 +305,6 @@ public class ViecCuaToiPanel extends JPanel {
 
         TheBoGocPanel bang = new TheBoGocPanel(new BorderLayout(), 5, NEN_BANG, ThemeFlatLaf.MAU_VIEN);
         bang.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
-        bang.add(taoDauBang(), BorderLayout.NORTH);
-        pnlDong.setLayout(new BoxLayout(pnlDong, BoxLayout.Y_AXIS));
-        pnlDong.setOpaque(false);
         bang.add(pnlDong, BorderLayout.CENTER);
         khung.add(bang, BorderLayout.CENTER);
 
@@ -365,13 +362,8 @@ public class ViecCuaToiPanel extends JPanel {
     }
 
     // Hiện một dòng tiêu đề dùng chung tỷ lệ cột với các dòng dữ liệu.
-    private JPanel taoDauBang() {
-        JPanel dong = taoDong(ThemeFlatLaf.MAU_STATUS_BAR, 30);
-        for (int cot = 0; cot < TIEU_DE_COT.length; cot++) {
-            themCot(dong, taoNhan(TIEU_DE_COT[cot], ThemeFlatLaf.FONT_CHU_DAM.deriveFont(10f),
-                    ThemeFlatLaf.MAU_CHU_PHU), cot);
-        }
-        return dong;
+    private DongBangPanel taoDauBang() {
+        return DongBangPanel.taoDauBang(DO_RONG_COT, TIEU_DE_COT);
     }
 
     // Hiện thẻ, số đếm và dữ liệu đúng trang.
@@ -380,16 +372,15 @@ public class ViecCuaToiPanel extends JPanel {
             muc.getValue().setText(String.format(Locale.ROOT, "%02d", duLieu.dem(muc.getKey())));
         }
         capNhatTab(duLieu);
-        pnlDong.removeAll();
+        pnlDong.xoaDuLieu();
         for (HangMucDuocPhanCong hangMuc : duLieu.danhSach()) {
-            pnlDong.add(taoDongHangMuc(hangMuc));
+            pnlDong.themDong(taoDongHangMuc(hangMuc));
         }
         if (duLieu.danhSach().isEmpty()) {
             hienTrangThai("Không có hạng mục phù hợp.");
         }
         phanTrang.capNhatDuLieu(trang, duLieu.dem(nhomDangChon));
-        pnlDong.revalidate();
-        pnlDong.repaint();
+        pnlDong.capNhatHienThi();
     }
 
     // Căn giữa theo chiều dọc, dùng màu hàng và nút riêng theo trạng thái.
@@ -402,23 +393,16 @@ public class ViecCuaToiPanel extends JPanel {
             case DANG_CHO -> ThemeFlatLaf.MAU_CAM_NEN;
             default -> NEN_BANG;
         };
-        JPanel dong = taoDong(nen, 51);
+        DongBangPanel dong = new DongBangPanel(DO_RONG_COT, nen, 53, false, true);
         String ten = chiTiet.getTenHangMuc() + " · " + chiTiet.getPhieuSuaChua().getPhieuTiepNhan().getMaPhieu();
-        JPanel tenVaCham = new JPanel(new BorderLayout(6, 0));
-        tenVaCham.setOpaque(false);
-        JTextArea lblTen = taoVanBan(ten);
-        lblTen.setFont(ThemeFlatLaf.FONT_CHU_DAM);
-        lblTen.setToolTipText(ten);
-        tenVaCham.add(lblTen, BorderLayout.CENTER);
-        if ((nhom == Nhom.VIEC_MOI && hangMuc.isChuaDoc()) || nhom == Nhom.SUA_LAI) {
-            tenVaCham.add(new JLabel(BieuTuongUtil.iconChamTron(8, ThemeFlatLaf.MAU_DO_DAM)), BorderLayout.WEST);
-        }
-        themCot(dong, tenVaCham, 0);
+        boolean canChamDo = (nhom == Nhom.VIEC_MOI && hangMuc.isChuaDoc()) || nhom == Nhom.SUA_LAI;
+        Icon chamDo = canChamDo ? BieuTuongUtil.iconChamTron(8, ThemeFlatLaf.MAU_DO_DAM) : null;
+        dong.themCotVanBan(ten, ThemeFlatLaf.FONT_CHU_DAM, ThemeFlatLaf.MAU_CHU_CHINH, chamDo, 0);
         String kyNang = chiTiet.getKyNangYeuCau() == null ? "—" : chiTiet.getKyNangYeuCau().getTenKyNang();
-        themCot(dong, taoNhan(kyNang, ThemeFlatLaf.FONT_CHU_NHO, ThemeFlatLaf.MAU_CHU_PHU), 1);
-        themCot(dong, taoNhan(dinhDangLich(hangMuc), ThemeFlatLaf.FONT_CHU_NHO, ThemeFlatLaf.MAU_CHU_CHINH), 2);
-        themCot(dong, taoNhanTrangThai(hangMuc), 3);
-        themCot(dong, taoNutThaoTac(hangMuc), 4);
+        dong.themCot(taoNhan(kyNang, ThemeFlatLaf.FONT_CHU_NHO, ThemeFlatLaf.MAU_CHU_PHU), 1);
+        dong.themCot(taoNhan(dinhDangLich(hangMuc), ThemeFlatLaf.FONT_CHU_NHO, ThemeFlatLaf.MAU_CHU_CHINH), 2);
+        dong.themCotGon(taoNhanTrangThai(hangMuc), 3);
+        dong.themCotGon(taoNutThaoTac(hangMuc), 4);
         return dong;
     }
 
@@ -426,7 +410,7 @@ public class ViecCuaToiPanel extends JPanel {
     private JComponent taoNhanTrangThai(HangMucDuocPhanCong hangMuc) {
         return switch (hangMuc.getNhom()) {
             case SUA_LAI -> taoBadge("Cần sửa lại (Không đạt NT)", ThemeFlatLaf.MAU_DO_DAM, Color.WHITE);
-            case VIEC_MOI -> taoBadge("Việc mới · Vừa tự động phân", ThemeFlatLaf.MAU_CHINH, Color.WHITE);
+            case VIEC_MOI -> taoBadge("Việc mới · Vừa tự động phân", ThemeFlatLaf.MAU_CHINH_NHE, ThemeFlatLaf.MAU_CHINH);
             case DANG_SUA -> taoBadge("Đang sửa chữa", ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN,
                     ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU);
             default -> hangMuc.getChiTiet().getThoiDiemDuKienBatDau() == null
@@ -565,45 +549,7 @@ public class ViecCuaToiPanel extends JPanel {
 
     // Gắn thông báo tải, lỗi hoặc danh sách rỗng vào vùng bảng.
     private void hienTrangThai(String chu) {
-        lblTrangThai.setText(chu);
-        lblTrangThai.setBorder(BorderFactory.createEmptyBorder(15, 12, 15, 12));
-        pnlDong.add(lblTrangThai);
-    }
-
-    // Tạo dòng có đường phân cách ngang và chiều cao thiết kế.
-    private JPanel taoDong(Color nen, int chieuCao) {
-        JPanel dong = new JPanel(new GridBagLayout());
-        dong.setBackground(nen);
-        dong.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeFlatLaf.MAU_VIEN));
-        dong.setPreferredSize(new Dimension(0, chieuCao));
-        dong.setMaximumSize(new Dimension(Integer.MAX_VALUE, chieuCao));
-        return dong;
-    }
-
-    // Chia cột đồng nhất giữa header và thân bảng, canh giữa theo chiều dọc.
-    private void themCot(JPanel dong, JComponent noiDung, int viTri) {
-        JPanel o = new JPanel(new BorderLayout());
-        o.setOpaque(false);
-        o.setPreferredSize(new Dimension(0, noiDung.getPreferredSize().height));
-        o.setMinimumSize(new Dimension(0, 0));
-        JPanel can = new JPanel(new GridBagLayout());
-        can.setOpaque(false);
-        GridBagConstraints viTriNoiDung = new GridBagConstraints();
-        viTriNoiDung.weightx = 1;
-        viTriNoiDung.anchor = GridBagConstraints.WEST;
-        if (noiDung instanceof JPanel) {
-            viTriNoiDung.fill = GridBagConstraints.HORIZONTAL;
-        }
-        can.add(noiDung, viTriNoiDung);
-        o.add(can, BorderLayout.CENTER);
-
-        GridBagConstraints cot = new GridBagConstraints();
-        cot.gridx = viTri;
-        cot.weightx = DO_RONG_COT[viTri];
-        cot.weighty = 1;
-        cot.fill = GridBagConstraints.BOTH;
-        cot.insets = new java.awt.Insets(0, 12, 0, 0);
-        dong.add(o, cot);
+        pnlDong.hienThongTin(chu);
     }
 
     // Xếp các khối dọc và cho mỗi khối giãn theo chiều ngang.

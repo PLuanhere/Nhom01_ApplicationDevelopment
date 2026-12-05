@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Rectangle;
 import java.awt.event.FocusAdapter;
@@ -34,16 +35,35 @@ public class BangTuyBienPanel extends JPanel {
     private final JPanel pnlDong = new JPanel();
     private final JPanel pnlNenDong = new JPanel(new BorderLayout());
     private final JScrollPane scrBang;
+    private final boolean trongTrang;
     private final List<DongBangPanel> danhSachDong = new ArrayList<>();
     private DongBangPanel dongDangChon;
     private int chiSoDangChon = -1;
 
     public BangTuyBienPanel(DongBangPanel pnlDauBang) {
+        this(pnlDauBang, false);
+    }
+
+    // Trang đã có vùng cuộn riêng dùng bảng vừa nội dung và giữ focus tại ô đang nhập.
+    public static BangTuyBienPanel taoTrongTrang(DongBangPanel pnlDauBang) {
+        return new BangTuyBienPanel(pnlDauBang, true);
+    }
+
+    private BangTuyBienPanel(DongBangPanel pnlDauBang, boolean trongTrang) {
         super(new BorderLayout());
+        this.trongTrang = trongTrang;
         setBackground(Color.WHITE);
 
         pnlDong.setLayout(new BoxLayout(pnlDong, BoxLayout.Y_AXIS));
         pnlDong.setOpaque(false);
+        if (trongTrang) {
+            scrBang = null;
+            add(pnlDauBang, BorderLayout.NORTH);
+            add(pnlDong, BorderLayout.CENTER);
+            setAlignmentX(LEFT_ALIGNMENT);
+            return;
+        }
+
         pnlNenDong.setBackground(Color.WHITE);
         pnlNenDong.add(pnlDong, BorderLayout.NORTH);
         pnlNenDong.addMouseListener(new MouseAdapter() {
@@ -64,6 +84,11 @@ public class BangTuyBienPanel extends JPanel {
         add(scrBang, BorderLayout.CENTER);
     }
 
+    @Override
+    public Dimension getMaximumSize() {
+        return trongTrang ? new Dimension(Integer.MAX_VALUE, getPreferredSize().height) : super.getMaximumSize();
+    }
+
     public void xoaDuLieu() {
         pnlDong.removeAll();
         pnlDong.setToolTipText(null);
@@ -73,8 +98,11 @@ public class BangTuyBienPanel extends JPanel {
     }
 
     public void themDong(Component pnlDongMoi) {
+        if (pnlDongMoi instanceof JComponent thanhPhan) {
+            thanhPhan.setAlignmentX(LEFT_ALIGNMENT);
+        }
         pnlDong.add(pnlDongMoi);
-        if (pnlDongMoi instanceof DongBangPanel dong) {
+        if (!trongTrang && pnlDongMoi instanceof DongBangPanel dong) {
             cauHinhDongCoTheChon(dong);
             danhSachDong.add(dong);
         }
@@ -97,8 +125,8 @@ public class BangTuyBienPanel extends JPanel {
     }
 
     public void capNhatHienThi() {
-        pnlDong.revalidate();
-        pnlDong.repaint();
+        revalidate();
+        repaint();
     }
 
     public int getChiSoDongDangChon() {

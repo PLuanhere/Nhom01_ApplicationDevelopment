@@ -11,6 +11,8 @@ import session.SessionNguoiDung;
 import ui.component.NhanBoGocLabel;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
+import ui.component.DongBangPanel;
+import ui.component.BangTuyBienPanel;
 import utils.BieuTuongUtil;
 
 import java.awt.BorderLayout;
@@ -57,14 +59,14 @@ public class ChiTietNghiemThuPanel extends JPanel {
     private static final String DAT = NghiemThuXeDAO.DAT;
     private static final String CHUA_DAT = NghiemThuXeDAO.CHUA_DAT;
     private static final String CHUA_CHON = "CHUA_NGHIEM_THU";
-    private static final Color MAU_DONG_CHUA_DAT = new Color(0xFFF5F5);
-    private static final Color MAU_TIEU_DE_BANG = new Color(0xE8EFED);
-    private static final int[] TI_LE_COT = {25, 21, 15, 39};
+    private static final Color MAU_DONG_CHUA_DAT = ThemeFlatLaf.MAU_DO_THE_TB;
+    private static final double[] TI_LE_COT = {25, 21, 19, 35};
 
     private final PhieuNghiemThu phieu;
     private final NghiemThuXeDAO nghiemThuDAO;
     private final Runnable sauKhiLuu;
-    private final JPanel bang = new JPanel(new GridBagLayout());
+    private final BangTuyBienPanel bang = BangTuyBienPanel.taoTrongTrang(DongBangPanel.taoDauBang(TI_LE_COT,
+            "HẠNG MỤC & THỢ SỬA", "VẬT TƯ THỰC DÙNG", "KẾT QUẢ", "LÝ DO CHƯA ĐẠT (NẾU CÓ)"));
     private final JPanel oThongKe = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
     private final JButton nutLuu = ThemeFlatLaf.taoNutChinh("");
     private final JTextArea quyTacTra = taoVanBan("", ThemeFlatLaf.FONT_CHU_NHO, ThemeFlatLaf.MAU_CHU_CHINH);
@@ -83,7 +85,6 @@ public class ChiTietNghiemThuPanel extends JPanel {
         JPanel noiDung = taoCot();
         noiDung.add(taoTieuDe(quayLai));
         noiDung.add(Box.createVerticalStrut(12));
-        noiDung.add(taoCacBuoc());
         noiDung.add(Box.createVerticalStrut(12));
         noiDung.add(taoThongTinXe());
         noiDung.add(Box.createVerticalStrut(12));
@@ -134,28 +135,6 @@ public class ChiTietNghiemThuPanel extends JPanel {
         return hang;
     }
 
-    // Căn giữa dọc và dàn đều khoảng trống giữa sáu bước theo Figma.
-    private JPanel taoCacBuoc() {
-        String[] cacBuoc = {"1 Tiếp nhận", "2 Kiểm tra & Báo giá", "3 Sửa chữa",
-                "4 Nghiệm thu", "5 Hóa đơn & Thu tiền", "6 Bàn giao"};
-        TheBoGocPanel thanh = taoThe(new BorderLayout(), 6, 12, 14, 12, 14);
-        JPanel hang = new JPanel();
-        hang.setOpaque(false);
-        hang.setLayout(new BoxLayout(hang, BoxLayout.X_AXIS));
-        for (int viTri = 0; viTri < cacBuoc.length; viTri++) {
-            if (viTri > 0) {
-                hang.add(Box.createHorizontalGlue());
-            }
-            Color nen = viTri == 3 ? ThemeFlatLaf.MAU_CHINH : ThemeFlatLaf.MAU_CHINH_NHE;
-            Color chu = viTri == 3 ? Color.WHITE : ThemeFlatLaf.MAU_CHINH;
-            JLabel nhan = viTri < 4 ? taoNhanBoGoc(cacBuoc[viTri], nen, chu, null, 3, 8)
-                    : taoNhan(cacBuoc[viTri], ThemeFlatLaf.FONT_CHU_NHO, ThemeFlatLaf.MAU_CHU_PHU);
-            hang.add(nhan);
-        }
-        thanh.add(hang);
-        return thanh;
-    }
-
     // Căn giữa biển số, cụm thông tin xe và nhãn trạng thái.
     private JPanel taoThongTinXe() {
         PhieuTiepNhan tiepNhan = phieu.getPhieuSuaChua().getPhieuTiepNhan();
@@ -196,17 +175,10 @@ public class ChiTietNghiemThuPanel extends JPanel {
                 ThemeFlatLaf.FONT_TIEU_DE_VUA, ThemeFlatLaf.MAU_CHU_CHINH), BorderLayout.NORTH);
 
         TheBoGocPanel vienBang = taoThe(new BorderLayout(), 5, 1, 1, 1, 1);
-        bang.setOpaque(false);
-        String[] tieuDe = {"HẠNG MỤC & THỢ SỬA", "VẬT TƯ THỰC DÙNG", "KẾT QUẢ", "LÝ DO CHƯA ĐẠT (NẾU CÓ)"};
-        for (int cot = 0; cot < tieuDe.length; cot++) {
-            JLabel nhan = taoNhan(tieuDe[cot], ThemeFlatLaf.FONT_CHU_NHO_DAM.deriveFont(10f),
-                    ThemeFlatLaf.MAU_CHU_PHU);
-            themO(nhan, cot, 0, MAU_TIEU_DE_BANG, 8);
-        }
         for (DongNghiemThu hangMuc : phieu.getDanhSachDong()) {
             DongNhap dong = new DongNhap(hangMuc);
             cacDong.add(dong);
-            dong.themVaoBang(cacDong.size());
+            dong.themVaoBang();
         }
         bang.addComponentListener(new ComponentAdapter() {
             // Tính lại chiều cao dòng theo chiều rộng cột khi đổi kích thước cửa sổ.
@@ -279,50 +251,19 @@ public class ChiTietNghiemThuPanel extends JPanel {
         return the;
     }
 
-    // Thêm ô vào lưới chung để tiêu đề và các dòng luôn thẳng cột.
-    private JPanel themO(JComponent noiDung, int cot, int dong, Color nen, int demDoc) {
-        JPanel o = new JPanel(new GridBagLayout());
-        o.setBackground(nen);
-        o.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(dong == 0 ? 0 : 1, 0, 0, 0, ThemeFlatLaf.MAU_VIEN),
-                BorderFactory.createEmptyBorder(demDoc, 10, demDoc, 6)));
-        GridBagConstraints can = new GridBagConstraints();
-        can.anchor = GridBagConstraints.WEST;
-        can.fill = GridBagConstraints.HORIZONTAL;
-        can.weightx = 1;
-        o.add(noiDung, can);
-
-        GridBagConstraints viTri = new GridBagConstraints();
-        viTri.gridx = cot;
-        viTri.gridy = dong;
-        viTri.fill = GridBagConstraints.BOTH;
-        viTri.weightx = TI_LE_COT[cot];
-        bang.add(o, viTri);
-        return o;
-    }
-
-    // Giữ tỷ lệ cột của bản thiết kế và cho nội dung dài tự xuống dòng.
+    // Đo lại nội dung xuống dòng theo cùng tỷ lệ cột của bảng dùng chung.
     private void capNhatChieuRongBang() {
         int rong = bang.getWidth();
         if (rong <= 0) {
             return;
         }
-        GridBagLayout boCuc = (GridBagLayout) bang.getLayout();
         int[] doRong = new int[TI_LE_COT.length];
         for (int cot = 0; cot < doRong.length; cot++) {
-            doRong[cot] = rong * TI_LE_COT[cot] / 100;
+            doRong[cot] = (int) Math.floor(rong * TI_LE_COT[cot] / 100);
         }
-        int rongNutCanThem = Math.max(0, 118 - doRong[2]);
-        doRong[2] += rongNutCanThem;
-        doRong[3] -= rongNutCanThem;
-        if (java.util.Arrays.equals(boCuc.columnWidths, doRong)) {
-            return;
-        }
-        boCuc.columnWidths = doRong;
         for (DongNhap dong : cacDong) {
             dong.datChieuRong(doRong);
         }
-        bang.revalidate();
     }
 
     // Tính bộ đếm, lời nhắc và nút lưu từ các lựa chọn hiện tại.
@@ -496,7 +437,7 @@ public class ChiTietNghiemThuPanel extends JPanel {
                 }
             }
         };
-        private final JPanel[] cacO = new JPanel[4];
+        private final DongBangPanel dongBang = new DongBangPanel(TI_LE_COT, Color.WHITE, 50, false, true);
         private final String ketQuaBanDau;
         private String ketQua;
         private int rongLyDo = 160;
@@ -545,11 +486,9 @@ public class ChiTietNghiemThuPanel extends JPanel {
         }
 
         // Tạo các ô của dòng, với nút chọn vừa bằng chiều dài nhãn.
-        private void themVaoBang(int viTri) {
-            cacO[0] = themO(tenHangMuc, 0, viTri, Color.WHITE, 9);
-            cacO[1] = themO(vatTu, 1, viTri, Color.WHITE, 9);
-            JPanel oNut = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-            oNut.setOpaque(false);
+        private void themVaoBang() {
+            dongBang.themCotCanGiuaDoc(tenHangMuc, 0);
+            dongBang.themCotCanGiuaDoc(vatTu, 1);
             nutKetQua.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
             nutKetQua.setBorderPainted(false);
             nutKetQua.setMargin(new Insets(2, 8, 2, daChot ? 8 : 21));
@@ -557,9 +496,9 @@ public class ChiTietNghiemThuPanel extends JPanel {
             nutKetQua.setHorizontalTextPosition(SwingConstants.RIGHT);
             nutKetQua.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             nutKetQua.addActionListener(suKien -> moLuaChon());
-            oNut.add(nutKetQua);
-            cacO[2] = themO(oNut, 2, viTri, Color.WHITE, 9);
-            cacO[3] = themO(oLyDo, 3, viTri, Color.WHITE, 9);
+            dongBang.themCotGon(nutKetQua, 2);
+            dongBang.themCotCanGiuaDoc(oLyDo, 3);
+            bang.themDong(dongBang);
             datChieuRong(new int[]{180, 150, 108, 230});
             capNhatMau();
         }
@@ -610,9 +549,7 @@ public class ChiTietNghiemThuPanel extends JPanel {
         private void capNhatMau() {
             boolean dat = DAT.equals(ketQua);
             boolean chuaDat = CHUA_DAT.equals(ketQua);
-            for (JPanel o : cacO) {
-                o.setBackground(chuaDat ? MAU_DONG_CHUA_DAT : Color.WHITE);
-            }
+            dongBang.setBackground(chuaDat ? MAU_DONG_CHUA_DAT : Color.WHITE);
             nutKetQua.setText(dat ? "Đạt" : chuaDat ? "Chưa đạt" : "Chọn kết quả");
             nutKetQua.setBackground(dat ? ThemeFlatLaf.MAU_CHINH_NHE
                     : chuaDat ? ThemeFlatLaf.MAU_DO_DAM : ThemeFlatLaf.MAU_NEN_CHI_DOC);
@@ -649,16 +586,29 @@ public class ChiTietNghiemThuPanel extends JPanel {
         private void henDoLyDo() {
             SwingUtilities.invokeLater(() -> {
                 datDoRongVanBan(oLyDo, rongLyDo);
-                bang.revalidate();
+                capNhatChieuCaoDong();
             });
         }
 
         // Tính lại số dòng theo bề rộng của các cột.
         private void datChieuRong(int[] rong) {
-            datDoRongVanBan(tenHangMuc, rong[0] - 16);
-            datDoRongVanBan(vatTu, rong[1] - 16);
-            rongLyDo = rong[3] - 16;
+            datDoRongVanBan(tenHangMuc, rong[0] - 24);
+            datDoRongVanBan(vatTu, rong[1] - 24);
+            rongLyDo = rong[3] - 24;
             datDoRongVanBan(oLyDo, rongLyDo);
+            capNhatChieuCaoDong();
+        }
+
+        // Giữ đủ chỗ cho nội dung xuống dòng và ô lý do khi được mở.
+        private void capNhatChieuCaoDong() {
+            int caoChu = Math.max(tenHangMuc.getPreferredSize().height, vatTu.getPreferredSize().height);
+            int caoLyDo = oLyDo.isVisible() ? oLyDo.getPreferredSize().height : 0;
+            int cao = Math.max(50, Math.max(caoChu, caoLyDo) + 15);
+            if (dongBang.getPreferredSize().height != cao) {
+                dongBang.setPreferredSize(new Dimension(1, cao));
+                dongBang.setMaximumSize(new Dimension(Integer.MAX_VALUE, cao));
+                bang.revalidate();
+            }
         }
 
         // Xác định bản nháp đã khác lần tải gần nhất.

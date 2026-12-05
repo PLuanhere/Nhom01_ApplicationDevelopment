@@ -9,14 +9,14 @@ import entity.PhieuTiepNhan;
 import ui.component.PhanTrangPanel;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
+import ui.component.DongBangPanel;
+import ui.component.BangTuyBienPanel;
 import utils.DinhDangUtil;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.function.Consumer;
@@ -42,12 +42,12 @@ public class NghiemThuXePanel extends JPanel {
         "PHIẾU SỬA CHỮA / TIẾP NHẬN", "KHÁCH HÀNG", "XE / BIỂN SỐ", "BÁO XONG LÚC", "HẠNG MỤC CHỜ",
         "LƯỢT NGHIỆM THU", "THAO TÁC"
     };
-    private static final int[] DO_RONG_COT = {21, 13, 16, 13, 10, 13, 14};
+    private static final double[] DO_RONG_COT = {21, 13, 16, 13, 10, 13, 14};
     private final NghiemThuXeDAO nghiemThuDAO = new NghiemThuXeDAO();
     private final PhanTrangPanel phanTrang = new PhanTrangPanel(0);
     private final JTextField txtTim = ThemeFlatLaf.taoOTimKiem("Tìm biển số hoặc mã phiếu...", 0);
     private final JButton btnLamMoi = ThemeFlatLaf.taoNutPhu("Làm mới");
-    private final JPanel danhSachPanel = new JPanel();
+    private final BangTuyBienPanel danhSachPanel = BangTuyBienPanel.taoTrongTrang(taoDauBang());
     private final JPanel manDanhSach;
     private final Timer henTimKiem;
     private final Consumer<String> capNhatTieuDe;
@@ -162,8 +162,6 @@ public class NghiemThuXePanel extends JPanel {
         tieuDe.add(taoNhan("Chọn một phiếu đã sửa xong để đánh giá từng hạng mục.", false));
         trang.add(tieuDe, BorderLayout.NORTH);
 
-        danhSachPanel.setOpaque(false);
-        danhSachPanel.setLayout(new BoxLayout(danhSachPanel, BoxLayout.Y_AXIS));
         JPanel thanhTim = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         thanhTim.setOpaque(false);
         txtTim.setPreferredSize(new Dimension(320, 34));
@@ -175,11 +173,8 @@ public class NghiemThuXePanel extends JPanel {
         TheBoGocPanel the = new TheBoGocPanel(new BorderLayout(0, 12), 7, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
         the.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
         the.add(thanhTim, BorderLayout.NORTH);
-        JPanel bang = new JPanel(new BorderLayout());
-        bang.setOpaque(false);
-        bang.add(taoDauBang(), BorderLayout.NORTH);
-        bang.add(danhSachPanel, BorderLayout.CENTER);
-        the.add(bang, BorderLayout.CENTER);
+        danhSachPanel.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN));
+        the.add(danhSachPanel, BorderLayout.CENTER);
         the.add(phanTrang, BorderLayout.SOUTH);
         JPanel than = new JPanel(new BorderLayout());
         than.setOpaque(false);
@@ -190,15 +185,16 @@ public class NghiemThuXePanel extends JPanel {
 
     // Chỉ thay các dòng kết quả để không mất con trỏ khi đang gõ.
     private void hienThiDanhSach(List<DongPhieuCho> danhSach, int tong, boolean coTuKhoa) {
-        danhSachPanel.removeAll();
+        danhSachPanel.xoaDuLieu();
         if (danhSach.isEmpty()) {
             String thongBao = coTuKhoa ? "Không tìm thấy phiếu chờ nghiệm thu phù hợp."
                     : "Không có phiếu chờ nghiệm thu.";
             themDongThongTin(thongBao);
         }
         for (DongPhieuCho duLieu : danhSach) {
-            danhSachPanel.add(taoDongDanhSach(duLieu));
+            danhSachPanel.themDong(taoDongDanhSach(duLieu));
         }
+        danhSachPanel.capNhatHienThi();
         phanTrang.capNhatDuLieu(trangHienTai, tong);
         phanTrang.setVisible(true);
         manDanhSach.revalidate();
@@ -208,7 +204,7 @@ public class NghiemThuXePanel extends JPanel {
     // Giữ thanh tìm kiếm và tiêu đề cột khi hiển thị trạng thái tải hoặc lỗi.
     private void hienTrangThaiDanhSach(String chu) {
         phanTrang.setVisible(false);
-        danhSachPanel.removeAll();
+        danhSachPanel.xoaDuLieu();
         themDongThongTin(chu);
         manDanhSach.revalidate();
         manDanhSach.repaint();
@@ -216,79 +212,42 @@ public class NghiemThuXePanel extends JPanel {
 
     // Đặt thông báo trống hoặc lỗi ngay dưới tiêu đề bảng.
     private void themDongThongTin(String chu) {
-        JPanel dong = new JPanel(new BorderLayout());
-        dong.setOpaque(false);
-        dong.setBorder(BorderFactory.createEmptyBorder(14, 12, 14, 12));
-        dong.add(taoNhan(chu, false), BorderLayout.WEST);
-        danhSachPanel.add(dong);
+        danhSachPanel.hienThongTin(chu);
     }
 
     // Vẽ hàng tiêu đề cố định ở ngoài vùng thay đổi dữ liệu.
-    private JPanel taoDauBang() {
-        JPanel dau = taoHangBang(ThemeFlatLaf.MAU_STATUS_BAR, 8);
-        for (int i = 0; i < TEN_COT.length; i++) {
-            JLabel nhan = taoNhan(TEN_COT[i], false);
-            nhan.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
-            themCot(dau, nhan, i);
-        }
-        return dau;
+    private DongBangPanel taoDauBang() {
+        return DongBangPanel.taoDauBang(DO_RONG_COT, TEN_COT);
     }
 
     // Hiển thị mỗi thông tin dưới đúng tiêu đề cột của nó.
     private JPanel taoDongDanhSach(DongPhieuCho duLieu) {
         PhieuSuaChua phieu = duLieu.phieu();
         PhieuTiepNhan tiepNhan = phieu.getPhieuTiepNhan();
-        JPanel dong = taoHangBang(Color.WHITE, 8);
+        DongBangPanel dong = new DongBangPanel(DO_RONG_COT, Color.WHITE, 52, false, true);
         String maPhieu = phieu.getMaPhieuSC() + " / " + tiepNhan.getMaPhieu();
         JLabel ma = taoNhan(maPhieu, false);
         ma.setFont(ThemeFlatLaf.FONT_CHU_DAM);
         ma.setToolTipText(maPhieu);
-        themCot(dong, ma, 0);
+        dong.themCot(ma, 0);
         String tenKhach = tiepNhan.getKhachHang().getHoTen();
         JLabel khach = taoNhan(tenKhach, false);
         khach.setToolTipText(tenKhach);
-        themCot(dong, khach, 1);
+        dong.themCot(khach, 1);
         String tenXe = tiepNhan.getXe().getBienSo() + " · " + tiepNhan.getXe().ghepTenXe();
         JLabel xe = taoNhan(tenXe, false);
         xe.setToolTipText(tenXe);
-        themCot(dong, xe, 2);
-        themCot(dong, taoNhan(DinhDangUtil.dinhDangNgayGio(duLieu.lucBaoXong()), false), 3);
-        themCot(dong, taoNhan(String.valueOf(duLieu.soHangMucCho()), false), 4);
+        dong.themCot(xe, 2);
+        dong.themCot(taoNhan(DinhDangUtil.dinhDangNgayGio(duLieu.lucBaoXong()), false), 3);
+        dong.themCot(taoNhan(String.valueOf(duLieu.soHangMucCho()), false), 4);
         String luot = duLieu.soHangMucCho() == 0 ? "Chờ chốt hồ sơ" : "Nghiệm thu lần " + duLieu.luotNghiemThu();
         JLabel nhanLuot = taoNhan(luot, false);
         nhanLuot.setToolTipText(luot);
-        themCot(dong, nhanLuot, 5);
+        dong.themCot(nhanLuot, 5);
         JButton nutMo = ThemeFlatLaf.taoNutChinh("Mở nghiệm thu");
         nutMo.addActionListener(suKien -> moPhieu(phieu.getMaPhieuSC()));
-        JPanel thaoTac = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        thaoTac.setOpaque(false);
-        thaoTac.add(nutMo);
-        themCot(dong, thaoTac, 6);
+        dong.themCotGon(nutMo, 6);
         return dong;
-    }
-
-    // Dùng chung đệm và đường kẻ cho tiêu đề và các hàng dữ liệu.
-    private JPanel taoHangBang(Color nen, int demDoc) {
-        JPanel dong = new JPanel(new GridBagLayout());
-        dong.setBackground(nen);
-        dong.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeFlatLaf.MAU_VIEN),
-                BorderFactory.createEmptyBorder(demDoc, 12, demDoc, 12)));
-        return dong;
-    }
-
-    // Chia chiều rộng theo cùng tỷ lệ để dữ liệu thẳng cột với tiêu đề.
-    private void themCot(JPanel dong, JComponent noiDung, int cot) {
-        JPanel o = new JPanel(new BorderLayout());
-        o.setOpaque(false);
-        o.setPreferredSize(new Dimension(0, noiDung.getPreferredSize().height));
-        o.add(noiDung);
-        GridBagConstraints viTri = new GridBagConstraints();
-        viTri.gridx = cot;
-        viTri.weightx = DO_RONG_COT[cot];
-        viTri.fill = GridBagConstraints.HORIZONTAL;
-        viTri.insets.right = cot == TEN_COT.length - 1 ? 0 : 12;
-        dong.add(o, viTri);
     }
 
     // Gắn phiếu vừa tải vào chi tiết và cập nhật breadcrumb.

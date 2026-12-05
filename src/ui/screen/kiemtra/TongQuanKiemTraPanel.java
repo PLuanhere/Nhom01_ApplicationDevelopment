@@ -13,7 +13,6 @@ import java.awt.Dimension;
 import java.awt.Cursor;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
 import java.awt.GridBagLayout;
 import java.awt.GridBagConstraints;
@@ -39,14 +38,13 @@ import utils.BieuTuongUtil;
 public class TongQuanKiemTraPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final Color MAU_CHU = new Color(0x132A2A);
-    private static final Color MAU_PHU = new Color(0x4E6564);
-    private static final Color MAU_VIEN = new Color(0xD1DFDC);
-    private static final Color MAU_DO = new Color(0xDC2626);
-    private static final Color MAU_VIEN_DO = new Color(0xFCA5A5);
-    private static final Color MAU_XANH = new Color(0x116653);
-    private static final Color MAU_THONG_TIN = new Color(0x075985);
-    private static final String TEN_FONT = layTenFont();
+    private static final Color MAU_CHU = ThemeFlatLaf.MAU_CHU_CHINH;
+    private static final Color MAU_PHU = ThemeFlatLaf.MAU_CHU_PHU;
+    private static final Color MAU_VIEN = ThemeFlatLaf.MAU_VIEN;
+    private static final Color MAU_DO = ThemeFlatLaf.MAU_DO_DAM;
+    private static final Color MAU_VIEN_DO = ThemeFlatLaf.MAU_DO_VIEN;
+    private static final Color MAU_XANH = ThemeFlatLaf.MAU_CHINH;
+    private static final Color MAU_THONG_TIN = ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU;
 
     public enum DichDenKpi {
         CHO_KIEM_TRA, TRE_HAN, BAO_GIA, NGHIEM_THU
@@ -61,8 +59,8 @@ public class TongQuanKiemTraPanel extends JPanel {
 
     // Các nhãn được cập nhật sau khi truy vấn SQL hoàn tất.
     private final JLabel lblChoKiemTra = taoNhan("—", 26, true, MAU_CHU);
-    private final JLabel lblTreHan = taoNhan("—", 26, true, new Color(0x991B1B));
-    private final JLabel lblChoChotGia = taoNhan("—", 26, true, new Color(0x92400E));
+    private final JLabel lblTreHan = taoNhan("—", 26, true, ThemeFlatLaf.MAU_DO_CHU);
+    private final JLabel lblChoChotGia = taoNhan("—", 26, true, ThemeFlatLaf.MAU_CAM_CHU);
     private final JLabel lblChoNghiemThu = taoNhan("—", 26, true, MAU_XANH);
     private final JLabel lblGoiY = taoNhan("Đang tải dữ liệu tổng quan…", 11, false, MAU_THONG_TIN);
     private final JLabel lblDaKiemTra = taoNhan("—", 12, true, MAU_CHU);
@@ -102,15 +100,15 @@ public class TongQuanKiemTraPanel extends JPanel {
         kpi.setOpaque(false);
         kpi.add(taoTheKpi("Chờ kiểm tra", lblChoKiemTra, "Phiếu mới được phân công", Color.WHITE, MAU_VIEN, DichDenKpi.CHO_KIEM_TRA));
         kpi.add(taoTheKpi("Trễ hạn trả kết quả", lblTreHan, "Đã quá giờ hẹn — xử lý ngay!",
-                new Color(0xFEE2E2), MAU_VIEN_DO, DichDenKpi.TRE_HAN));
+                ThemeFlatLaf.MAU_DO_NEN, MAU_VIEN_DO, DichDenKpi.TRE_HAN));
         kpi.add(taoTheKpi("Chờ khách chốt giá", lblChoChotGia, "Đã báo giá — chờ phản hồi",
-                new Color(0xFEF3C7), new Color(0xFCD34D), DichDenKpi.BAO_GIA));
+                ThemeFlatLaf.MAU_CAM_NEN, ThemeFlatLaf.MAU_CAM_VIEN, DichDenKpi.BAO_GIA));
         kpi.add(taoTheKpi("Chờ nghiệm thu sau sửa", lblChoNghiemThu, "Thợ vừa báo hoàn tất",
-                new Color(0xE2F3EB), new Color(0x9CD8BC), DichDenKpi.NGHIEM_THU));
+                ThemeFlatLaf.MAU_CHINH_NHE, ThemeFlatLaf.MAU_CHINH_VIEN, DichDenKpi.NGHIEM_THU));
         themKhoi(noiDung, kpi, 12);
 
         TheBoGocPanel banner = new TheBoGocPanel(new BorderLayout(8, 0), 6,
-                new Color(0xE0F2FE), new Color(0xBAE6FD));
+                ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN, ThemeFlatLaf.MAU_XANH_HUONG_DAN_VIEN);
         banner.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
         banner.add(new JLabel(BieuTuongUtil.iconThongTin(15, new Color(0x0284C7))), BorderLayout.WEST);
         banner.add(lblGoiY, BorderLayout.CENTER);
@@ -360,7 +358,7 @@ public class TongQuanKiemTraPanel extends JPanel {
             }
         }
 
-        TheBoGocPanel the = new TheBoGocPanel(new BorderLayout(12, 0), 6, new Color(0xFDF4F4), MAU_VIEN_DO);
+        TheBoGocPanel the = new TheBoGocPanel(new BorderLayout(12, 0), 6, ThemeFlatLaf.MAU_DO_THE_TB, MAU_VIEN_DO);
         the.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
         JPanel chu = taoCot();
         JPanel dongDau = new JPanel(new BorderLayout(8, 0));
@@ -396,7 +394,7 @@ public class TongQuanKiemTraPanel extends JPanel {
 
     // Dùng nút FlatLaf sẵn có và đặt lại kích thước, font, bán kính theo Figma.
     private void cauHinhNut(JButton nut, boolean laNutChinh) {
-        nut.setFont(new Font(TEN_FONT, Font.BOLD, 12));
+        nut.setFont(ThemeFlatLaf.FONT_CHU_DAM);
         nut.putClientProperty(FlatClientProperties.STYLE, laNutChinh
                 ? "arc: 10; margin: 6,13,6,13; hoverBackground: #0D5242; pressedBackground: #093F33"
                 : "arc: 10; margin: 6,13,6,13; borderColor: #D1DFDC; hoverBackground: #F2F5F4");
@@ -420,20 +418,10 @@ public class TongQuanKiemTraPanel extends JPanel {
         }
     }
 
-    // Dùng Noto Sans của Figma nếu hệ điều hành có font này.
-    private static String layTenFont() {
-        for (String tenFont : GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()) {
-            if ("Noto Sans".equals(tenFont)) {
-                return tenFont;
-            }
-        }
-        return ThemeFlatLaf.TEN_FONT;
-    }
-
     // Tạo nhãn với kiểu chữ và màu được chỉ định.
     private static JLabel taoNhan(String noiDung, int coChu, boolean chuDam, Color mau) {
         JLabel nhan = new JLabel(noiDung);
-        nhan.setFont(new Font(TEN_FONT, chuDam ? Font.BOLD : Font.PLAIN, coChu));
+        nhan.setFont(ThemeFlatLaf.FONT_CHU_THUONG.deriveFont(chuDam ? Font.BOLD : Font.PLAIN, (float) coChu));
         nhan.setForeground(mau);
         return nhan;
     }
@@ -441,7 +429,7 @@ public class TongQuanKiemTraPanel extends JPanel {
     // Dùng nhãn bo góc của dự án cho chấm đếm và loại thông báo.
     private static NhanBoGocLabel taoNhanMau(String noiDung, Color nen, int coChu, int boGoc) {
         NhanBoGocLabel nhan = new NhanBoGocLabel(noiDung, boGoc, nen, Color.WHITE, null, 1, 6);
-        nhan.setFont(new Font(TEN_FONT, Font.BOLD, coChu));
+        nhan.setFont(ThemeFlatLaf.FONT_CHU_DAM.deriveFont((float) coChu));
         return nhan;
     }
 

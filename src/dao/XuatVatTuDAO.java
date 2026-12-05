@@ -1,0 +1,122 @@
+package dao;
+
+import connectDB.ConnectDB;
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import utils.SinhMaUtil;
+
+// Xuất phần vật tư còn lại đã được khách duyệt cho một hạng mục sửa chữa.
+class XuatVatTuDAO {
+    private static final String SQL_CHO_CAP = """
+            WITH DaCap AS (
+                SELECT MaPhieuSC, MaChiTietSC, MaPhuTung, DonGia, SUM(SoLuongCap) AS SoLuong
+                FROM dbo.PhuTungSuDung GROUP BY MaPhieuSC, MaChiTietSC, MaPhuTung, DonGia
+            )
+            SELECT sc.MaPhieuSC, p.MaPhuTung, p.TenPhuTung, d.DonGia,
+                   CAST(SUM(d.SoLuong) AS decimal(18,2)) - COALESCE(CAST(dc.SoLuong AS decimal(18,2)), 0) AS SoLuongCon
+            FROM dbo.PhieuSuaChua sc
+            JOIN dbo.ChiTietSuaChua c ON c.MaPhieuSC = sc.MaPhieuSC
+            JOIN dbo.BaoGia bg ON bg.MaBaoGia = sc.MaBaoGia
+            JOIN dbo.ChiTietBaoGia d ON d.MaBaoGia = bg.MaBaoGia AND d.MaDichVu = c.MaDichVu
+            JOIN dbo.PhuTung p ON p.MaPhuTung = d.MaPhuTung
+            JOIN dbo.PhieuTiepNhan tn ON tn.MaPhieu = sc.MaPhieuTiepNhan
+            LEFT JOIN DaCap dc ON dc.MaPhieuSC = sc.MaPhieuSC AND dc.MaChiTietSC = c.MaChiTietSC
+                              AND dc.MaPhuTung = d.MaPhuTung AND dc.DonGia = d.DonGia
+            WHERE bg.TrangThai IN ('DA_DUYET_TOAN_PHAN', 'DA_DUYET_MOT_PHAN')
+              AND tn.TrangThaiHoSo = 'DANG_SUA_CHUA'
+              AND sc.TrangThai IN ('DANG_SUA', 'CAN_SUA_LAI')
+              AND c.TrangThaiSua = 'DANG_SUA' AND c.TrangThaiPhanCong = 'DA_GIAO' AND c.LaPhatSinh = 0
+              AND c.MaThoThucHien = ? AND c.MaChiTietSC = ?
+              AND d.DaChon = 1 AND d.LoaiHangMuc = 'PHU_TUNG'
+            GROUP BY sc.MaPhieuSC, p.MaPhuTung, p.TenPhuTung, d.DonGia, dc.SoLuong
+            HAVING SUM(d.SoLuong) > COALESCE(dc.SoLuong, 0)
+            ORDER BY p.MaPhuTung, d.DonGia
+            """;
+
+    // Cấp phần còn lại trong giao dịch bắt đầu sửa hoặc khi mở lại việc đang sửa từ bản cũ.
+    void capTheoPhieu(Connection ketNoi, String maChiTiet, String maTho) throws SQLException {
+        for (VatTuChoCap dong : docChoXuat(ketNoi, maChiTiet, maTho)) {
+            ghiCapVatTu(ketNoi, dong, maChiTiet, maTho);
+        }
+    }
+
+    // Đối chiếu theo bản giá đã chốt, đúng dịch vụ, hạng mục và thợ được giao.
+    private List<VatTuChoCap> docChoXuat(Connection ketNoi, String maChiTiet, String maTho) throws SQLException {
+        List<VatTuChoCap> danhSach = new ArrayList<>();
+        try (PreparedStatement lenh = ketNoi.prepareStatement(SQL_CHO_CAP)) {
+            lenh.setString(1, maTho);
+            lenh.setString(2, maChiTiet);
+            try (ResultSet dong = lenh.executeQuery()) {
+                while (dong.next()) {
+                    danhSach.add(new VatTuChoCap(dong.getString("MaPhieuSC"), dong.getString("MaPhuTung"),
+                            dong.getNString("TenPhuTung"), dong.getLong("DonGia"), dong.getBigDecimal("SoLuongCon")));
+                }
+            }
+        }
+        return danhSach;
+    }
+
+    // Trừ tồn và giữ chỗ, lưu chứng từ cấp và ghi biến động kho.
+    private void ghiCapVatTu(Connection ketNoi, VatTuChoCap dong, String maChiTiet, String nguoiLay)
+            throws SQLException {
+        String sql = """
+                UPDATE dbo.PhuTung
+                SET SoLuongTon = SoLuongTon - ?, SoLuongGiuCho = SoLuongGiuCho - ?
+                OUTPUT deleted.SoLuongTon, inserted.SoLuongTon
+                WHERE MaPhuTung = ? AND SoLuongTon >= ? AND SoLuongGiuCho >= ?
+                """;
+        double tonTruoc;
+        double tonSau;
+        try (PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
+            lenh.setBigDecimal(1, dong.soLuong());
+            lenh.setBigDecimal(2, dong.soLuong());
+            lenh.setString(3, dong.maPhuTung());
+            lenh.setBigDecimal(4, dong.soLuong());
+            lenh.setBigDecimal(5, dong.soLuong());
+            try (ResultSet ton = lenh.executeQuery()) {
+                if (!ton.next()) {
+                    throw new SQLException("Tồn hoặc lượng giữ chỗ không đủ cho " + dong.tenPhuTung() + ".");
+                }
+                tonTruoc = ton.getDouble(1);
+                tonSau = ton.getDouble(2);
+            }
+        }
+        String maCap = SinhMaUtil.sinhMaMoi(ketNoi, "PhuTungSuDung", "MaCapVatTu", "CVT-", 4);
+        try (PreparedStatement lenh = ketNoi.prepareStatement("""
+                INSERT dbo.PhuTungSuDung (MaCapVatTu, MaPhieuSC, MaChiTietSC, MaPhuTung, SoLuongCap,
+                    SoLuongThucDung, DonGia, NguoiThucHien) VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+                """)) {
+            lenh.setString(1, maCap);
+            lenh.setString(2, dong.maPhieu());
+            lenh.setString(3, maChiTiet);
+            lenh.setString(4, dong.maPhuTung());
+            lenh.setBigDecimal(5, dong.soLuong());
+            lenh.setLong(6, dong.donGia());
+            lenh.setString(7, nguoiLay);
+            lenh.executeUpdate();
+        }
+        String maBienDong = SinhMaUtil.sinhMaMoi(ketNoi, "BienDongKho", "MaBienDong", "BDK-", 4);
+        try (PreparedStatement lenh = ketNoi.prepareStatement("""
+                INSERT dbo.BienDongKho (MaBienDong, MaPhuTung, LoaiBienDong, SoLuongThayDoi, TonTruoc,
+                    TonSau, MaChungTu, NguoiThucHien, LyDo) VALUES (?, ?, 'CAP_SUA_CHUA', ?, ?, ?, ?, ?, ?)
+                """)) {
+            lenh.setString(1, maBienDong);
+            lenh.setString(2, dong.maPhuTung());
+            lenh.setBigDecimal(3, dong.soLuong().negate());
+            lenh.setDouble(4, tonTruoc);
+            lenh.setDouble(5, tonSau);
+            lenh.setString(6, maCap);
+            lenh.setString(7, nguoiLay);
+            lenh.setNString(8, "Cấp theo báo giá cho " + dong.maPhieu() + " · " + maChiTiet);
+            lenh.executeUpdate();
+        }
+    }
+    // Thông tin phần vật tư chưa cấp theo giá đã duyệt.
+    private record VatTuChoCap(String maPhieu, String maPhuTung, String tenPhuTung, long donGia, BigDecimal soLuong) {
+    }
+}

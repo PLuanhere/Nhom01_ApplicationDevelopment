@@ -187,9 +187,10 @@ public class ViecCuaToiDAO {
                     }
                 }
                 capNhatPhieuDangSua(ketNoi, maChiTiet);
+                new XuatVatTuDAO().capTheoPhieu(ketNoi, maChiTiet, maTho);
                 danhDauDaDoc(ketNoi, maTho, maChiTiet);
                 ketNoi.commit();
-            } catch (SQLException loi) {
+            } catch (SQLException | RuntimeException loi) {
                 try {
                     ketNoi.rollback();
                 } catch (SQLException loiHoanTac) {

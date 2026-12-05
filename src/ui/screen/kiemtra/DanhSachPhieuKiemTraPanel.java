@@ -9,12 +9,9 @@ import entity.TaiKhoan;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
-import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GraphicsEnvironment;
-import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -24,14 +21,11 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
@@ -42,12 +36,13 @@ import ui.component.NhanBoGocLabel;
 import ui.component.PhanTrangPanel;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
+import ui.component.DongBangPanel;
+import ui.component.BangTuyBienPanel;
 import utils.BieuTuongUtil;
 
 // Màn 02.2: tìm, lọc và mở các phiếu được giao cho nhân viên kiểm tra.
 public class DanhSachPhieuKiemTraPanel extends JPanel {
     private static final long serialVersionUID = 1L;
-    private static final String TEN_FONT = layTenFont();
     private static final DateTimeFormatter DINH_DANG_GIO = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DINH_DANG_NGAY = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final double[] DO_RONG_COT = {210, 300, 150, 200, 160};
@@ -70,7 +65,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     private final CardLayout boCuc = new CardLayout();
     private final JPanel pnlCacTrang = new JPanel(boCuc);
     private final JPanel pnlChiTiet = new JPanel(new BorderLayout());
-    private final JPanel pnlDong = taoCotDoc();
+    private final BangTuyBienPanel pnlDong = BangTuyBienPanel.taoTrongTrang(taoDauBang());
     private final PhanTrangPanel phanTrang = new PhanTrangPanel(DEM_VIEN_BANG + DEM_NGANG_DONG);
     private final JTextField txtTim = ThemeFlatLaf.taoOTimKiem("Tìm biển số hoặc mã phiếu...", 25);
     private final JToggleButton[] nutTab = new JToggleButton[BoLoc.values().length];
@@ -128,10 +123,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
 
         JPanel bang = new TheBoGocPanel(new BorderLayout(), 5, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
         bang.setBorder(BorderFactory.createEmptyBorder(2, DEM_VIEN_BANG, 1, DEM_VIEN_BANG));
-        JPanel ruotBang = taoCotDoc();
-        bang.add(ruotBang);
-        themKhoi(ruotBang, taoDauBang(), 0);
-        themKhoi(ruotBang, pnlDong, 0);
+        bang.add(pnlDong);
         themKhoi(benTrong, bang, 12);
         themKhoi(benTrong, phanTrang, 0);
         phanTrang.datSuKienChuyenTrang(this::lamMoi);
@@ -159,7 +151,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         for (BoLoc muc : BoLoc.values()) {
             int i = muc.ordinal();
             JToggleButton nut = new JToggleButton(TEN_TAB[i]);
-            nut.setFont(new Font(TEN_FONT, Font.BOLD, 12));
+            nut.setFont(ThemeFlatLaf.FONT_CHU_DAM);
             nut.setFocusPainted(false);
             nut.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 7));
             nut.setContentAreaFilled(false);
@@ -196,7 +188,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     private JPanel taoThanhTimKiem() {
         JPanel thanh = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         thanh.setOpaque(false);
-        txtTim.setFont(new Font(TEN_FONT, Font.PLAIN, 11));
+        txtTim.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
         txtTim.putClientProperty(FlatClientProperties.STYLE,
                 "arc: 10; focusWidth: 0; borderColor: #D1DFDC; focusedBorderColor: #9CD8BC; margin: 4,10,4,10");
         JLabel kinhLup = new JLabel(BieuTuongUtil.iconKinhLup(13, new Color(0x7E9493)));
@@ -296,7 +288,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
                 SwingUtilities.invokeLater(() -> {
                     if (lan == lanYeuCau) {
                         themDongThongTin("Không tải được phiếu kiểm tra.");
-                        pnlDong.setToolTipText(ex.getMessage());
+                        pnlDong.datLoi(ex.getMessage());
                         phanTrang.capNhatDuLieu(1, 0);
                     }
                     ketThucTaiTrang(lan);
@@ -317,7 +309,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
 
     // Thay dữ liệu ở bảng và cập nhật số lượng của các tab.
     private void hienTrang(TrangPhieu trang) {
-        pnlDong.removeAll();
+        pnlDong.xoaDuLieu();
         pnlDong.setToolTipText(null);
         for (BoLoc muc : BoLoc.values()) {
             demTab[muc.ordinal()].setText(String.valueOf(trang.getSoLuong(muc)));
@@ -325,14 +317,13 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         LocalDateTime hienTai = LocalDateTime.now();
         int soDong = trang.getDanhSach().size();
         for (int i = 0; i < soDong; i++) {
-            themKhoi(pnlDong, taoDongPhieu(trang.getDanhSach().get(i), hienTai, i < soDong - 1), 0);
+            pnlDong.themDong(taoDongPhieu(trang.getDanhSach().get(i), hienTai, i < soDong - 1));
         }
         if (trang.getDanhSach().isEmpty()) {
             themDongThongTin("Không có phiếu phù hợp.");
         }
         phanTrang.capNhatDuLieu(trang.getTrang(), trang.getSoLuong(boLoc));
-        pnlDong.revalidate();
-        pnlDong.repaint();
+        pnlDong.capNhatHienThi();
     }
 
     // Dùng màu xanh cho tab đang chọn và đỏ cho số phiếu cần chú ý.
@@ -352,33 +343,29 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     }
 
     // Dùng cùng tỉ lệ cột cho tiêu đề và các dòng nội dung.
-    private JPanel taoDauBang() {
-        JPanel dong = taoDongBang(new Color(0xE8EFED), 31, true);
-        String[] cot = {"PHIẾU / BIỂN SỐ", "XE & YÊU CẦU KHÁCH", "GIỜ NHẬN / HẸN", "TRẠNG THÁI", "THAO TÁC"};
-        for (int i = 0; i < cot.length; i++) {
-            themCot(dong, taoNhan(cot[i], 10, Font.BOLD, ThemeFlatLaf.MAU_CHU_PHU), i);
-        }
-        return dong;
+    private DongBangPanel taoDauBang() {
+        return DongBangPanel.taoDauBang(DO_RONG_COT, "PHIẾU / BIỂN SỐ", "XE & YÊU CẦU KHÁCH",
+                "GIỜ NHẬN / HẸN", "TRẠNG THÁI", "THAO TÁC");
     }
 
     // Gắn trạng thái, chấm đỏ và thao tác của đúng đối tượng phiếu.
     private JPanel taoDongPhieu(PhieuTiepNhan phieu, LocalDateTime hienTai, boolean keDuoi) {
         long phutTre = phieu.tinhSoPhutTre(hienTai);
         Color nen = phutTre > 0 ? MAU_DONG_TRE : phieu.isPhieuMoi() ? MAU_DONG_MOI : Color.WHITE;
-        JPanel dong = taoDongBang(nen, 52, keDuoi);
+        DongBangPanel dong = new DongBangPanel(DO_RONG_COT, nen, 52, false, keDuoi);
         JLabel ma = taoNhan(phieu.getMaPhieu() + " · " + phieu.getXe().getBienSo(), 12, Font.BOLD,
                 ThemeFlatLaf.MAU_CHU_CHINH);
         if (phieu.isPhieuMoi()) {
             ma.setIcon(BieuTuongUtil.iconChamTron(8, ThemeFlatLaf.MAU_DO_DAM));
             ma.setIconTextGap(5);
         }
-        themCot(dong, ma, 0);
+        dong.themCot(ma, 0);
 
         String yeuCau = phieu.getXe().ghepTenXe() + " · " + phieu.getYeuCauKhachHang();
         if (phieu.isXeQuayLai() && phieu.getPhieuGoc() != null) {
             yeuCau += " (Liên kết " + phieu.getPhieuGoc().getMaPhieu() + ")";
         }
-        themCot(dong, taoOYeuCau(dong, yeuCau), 1);
+        dong.themCotVanBan(yeuCau, ThemeFlatLaf.FONT_CHU_THUONG, ThemeFlatLaf.MAU_CHU_CHINH, null, 1);
 
         String gioHen = phieu.getGioHen() == null ? "Chưa hẹn" : "Hẹn " + DINH_DANG_GIO.format(phieu.getGioHen());
         JLabel gio = taoNhan(DINH_DANG_GIO.format(phieu.getThoiGianNhan()) + " · " + gioHen,
@@ -386,25 +373,16 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         if (phieu.getGioHen() != null) {
             gio.setToolTipText("Hẹn " + DINH_DANG_NGAY.format(phieu.getGioHen()));
         }
-        themCot(dong, gio, 2);
+        dong.themCot(gio, 2);
 
-        JPanel trangThai = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        trangThai.setOpaque(false);
-        trangThai.add(taoTrangThai(phieu, phutTre));
-        themCot(dong, trangThai, 3);
+        dong.themCotGon(taoTrangThai(phieu, phutTre), 3);
 
         boolean nutPhu = phieu.isXeQuayLai() || phieu.isDaKiemTra();
         String tenNut = phieu.isXeQuayLai() ? "Mở đối chiếu" : phieu.isDaKiemTra() ? "Xem phiếu"
                 : phutTre > 0 ? "Kiểm tra ngay" : "Mở kiểm tra";
         JButton nut = nutPhu ? ThemeFlatLaf.taoNutPhu(tenNut) : ThemeFlatLaf.taoNutChinh(tenNut);
-        nut.setFont(new Font(TEN_FONT, Font.BOLD, 12));
-        nut.setBorderPainted(nutPhu);
-        nut.putClientProperty(FlatClientProperties.STYLE, "arc: 9; margin: 6,13,6,13; borderColor: #D1DFDC");
         nut.addActionListener(e -> moPhieu(phieu));
-        JPanel thaoTac = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        thaoTac.setOpaque(false);
-        thaoTac.add(nut);
-        themCot(dong, thaoTac, 4);
+        dong.themCotGon(nut, 4);
         return dong;
     }
 
@@ -490,81 +468,9 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         luong.start();
     }
 
-    // Xuống dòng theo chiều rộng thực của cột và tăng chiều cao hàng khi cần.
-    private JTextArea taoOYeuCau(JPanel dong, String noiDung) {
-        JTextArea o = new JTextArea(noiDung);
-        o.setFont(new Font(TEN_FONT, Font.PLAIN, 12));
-        o.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
-        o.setOpaque(false);
-        o.setEditable(false);
-        o.setLineWrap(true);
-        o.setWrapStyleWord(true);
-        o.setBorder(BorderFactory.createEmptyBorder());
-        o.setFocusable(false);
-        Runnable canChieuCao = () -> {
-            int rong = o.getWidth();
-            if (rong <= 0) {
-                return;
-            }
-            o.setSize(rong, Short.MAX_VALUE);
-            int caoChu = o.getPreferredSize().height;
-            int caoDong = Math.max(52, caoChu + 20);
-            JPanel oCot = (JPanel) o.getParent();
-            if (oCot.getPreferredSize().height != caoChu || dong.getPreferredSize().height != caoDong) {
-                oCot.setPreferredSize(new Dimension(0, caoChu));
-                dong.setPreferredSize(new Dimension(1, caoDong));
-                dong.setMaximumSize(new Dimension(Integer.MAX_VALUE, caoDong));
-                for (Container cha = dong.getParent(); cha != null && cha != this; cha = cha.getParent()) {
-                    if (cha.getLayout() instanceof BoxLayout boCucDoc) {
-                        boCucDoc.invalidateLayout(cha);
-                    }
-                }
-                revalidate();
-            }
-            o.setSize(rong, caoChu);
-        };
-        dong.addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent e) {
-                SwingUtilities.invokeLater(canChieuCao);
-            }
-        });
-        return o;
-    }
-
-    // Vẽ một hàng với đường phân cách ngang và chiều cao theo Figma.
-    private JPanel taoDongBang(Color nen, int cao, boolean keDuoi) {
-        JPanel dong = new JPanel(new GridBagLayout());
-        dong.setBackground(nen);
-        dong.setPreferredSize(new Dimension(1, cao));
-        dong.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, keDuoi ? 1 : 0, 0, ThemeFlatLaf.MAU_VIEN),
-                BorderFactory.createEmptyBorder(0, DEM_NGANG_DONG, 0, DEM_NGANG_DONG)));
-        return dong;
-    }
-
-    // Chia chiều rộng theo cột, cho phép rút gọn chữ khi cửa sổ nhỏ.
-    private void themCot(JPanel dong, JComponent noiDung, int cot) {
-        JPanel o = new JPanel(new BorderLayout());
-        o.setOpaque(false);
-        o.setPreferredSize(new Dimension(0, noiDung.getPreferredSize().height));
-        o.add(noiDung, BorderLayout.CENTER);
-        GridBagConstraints viTri = new GridBagConstraints();
-        viTri.gridx = cot;
-        viTri.weightx = DO_RONG_COT[cot];
-        viTri.fill = GridBagConstraints.HORIZONTAL;
-        viTri.insets.right = cot == DO_RONG_COT.length - 1 ? 0 : 14;
-        dong.add(o, viTri);
-    }
-
     // Hiển thị trạng thái chờ tải, lỗi hoặc danh sách trống.
     private void themDongThongTin(String thongTin) {
-        pnlDong.removeAll();
-        JLabel nhan = taoNhan(thongTin, 12, Font.PLAIN, ThemeFlatLaf.MAU_CHU_PHU);
-        nhan.setBorder(BorderFactory.createEmptyBorder(14, DEM_NGANG_DONG, 14, DEM_NGANG_DONG));
-        themKhoi(pnlDong, nhan, 0);
-        pnlDong.revalidate();
-        pnlDong.repaint();
+        pnlDong.hienThongTin(thongTin);
     }
 
     // Tạo cột bố cục dùng BoxLayout như các màn Swing của nhóm.
@@ -595,21 +501,11 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         }
     }
 
-    // Ưu tiên Noto Sans theo thiết kế và dùng font của nhóm khi chưa cài.
-    private static String layTenFont() {
-        for (String ten : GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()) {
-            if ("Noto Sans".equals(ten)) {
-                return ten;
-            }
-        }
-        return ThemeFlatLaf.TEN_FONT;
-    }
-
     // Đặt rõ font và màu thay vì lấy typography mặc định của Swing.
     private static JLabel taoNhan(String chu, int co, int kieu, Color mau) {
         JLabel nhan = new JLabel(chu);
         nhan.putClientProperty("html.disable", true);
-        nhan.setFont(new Font(TEN_FONT, kieu, co));
+        nhan.setFont(ThemeFlatLaf.FONT_CHU_THUONG.deriveFont(kieu, (float) co));
         nhan.setForeground(mau);
         nhan.setToolTipText(chu);
         return nhan;
@@ -618,7 +514,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     // Dùng component bo góc chung cho nhãn trạng thái và số đếm.
     private static NhanBoGocLabel taoNhanMau(String chu, int boGoc, Color nen, Color mauChu) {
         NhanBoGocLabel nhan = new NhanBoGocLabel(chu, boGoc, nen, mauChu, null, 2, 7);
-        nhan.setFont(new Font(TEN_FONT, Font.BOLD, 11));
+        nhan.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
         return nhan;
     }
 }
