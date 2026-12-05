@@ -8,8 +8,6 @@ import entity.Xe;
 import entity.PhieuTiepNhan;
 import ui.component.ThemeFlatLaf;
 import ui.component.TheBoGocPanel;
-import ui.dialog.letan.ThemKhachHangDialog;
-import ui.dialog.letan.ThemXeDialog;
 import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -29,13 +27,12 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import java.awt.event.HierarchyEvent;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
-/** Phiếu mới chọn hồ sơ có sẵn; mọi thao tác tạo khách/xe nằm ở dialog riêng. */
+/** Lập phiếu từ hồ sơ có sẵn; khách và xe được quản lý tại trang Khách hàng & xe. */
 public class PhieuTiepNhanPanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private final JTextField txtTimKhach = ThemeFlatLaf.taoOTimKiem("Tên / mã khách / số điện thoại", 25);
@@ -77,8 +74,6 @@ public class PhieuTiepNhanPanel extends JPanel {
         add(pnlDau, BorderLayout.NORTH);
         pnlChon = taoKhung("1. Chọn khách hàng & xe có sẵn");
         JButton btnTim = ThemeFlatLaf.taoNutPhu("Tra cứu");
-        JButton btnThemKhach = ThemeFlatLaf.taoNutPhu("+ Thêm khách mới");
-        JButton btnThemXe = ThemeFlatLaf.taoNutPhu("+ Thêm xe mới");
         JPanel pnlChonNoiDung = new JPanel(new GridBagLayout());
         pnlChonNoiDung.setOpaque(false);
         themO(pnlChonNoiDung, 0, 0, 2, oCoNhan("Tra cứu khách · tên / mã khách / số điện thoại", hang(txtTimKhach, btnTim)));
@@ -86,9 +81,7 @@ public class PhieuTiepNhanPanel extends JPanel {
         themO(pnlChonNoiDung, 1, 0, 2, lblTraCuu);
         themO(pnlChonNoiDung, 2, 0, 1, oCoNhan("Khách hàng *", cmbKhach));
         themO(pnlChonNoiDung, 2, 1, 1, oCoNhan("Xe của khách đã chọn *", cmbXe));
-        themO(pnlChonNoiDung, 3, 0, 1, btnThemKhach);
-        themO(pnlChonNoiDung, 3, 1, 1, btnThemXe);
-        themO(pnlChonNoiDung, 4, 0, 2, chuPhu("Danh sách xe chỉ gồm xe của khách đã chọn. Chưa có hồ sơ? Bấm Thêm mới; nội dung phiếu vẫn được giữ."));
+        themO(pnlChonNoiDung, 3, 0, 2, chuPhu("Chỉ chọn khách và xe đã có hồ sơ. Nếu chưa có, tạo tại trang Khách hàng & xe rồi quay lại tra cứu."));
         pnlChon.add(pnlChonNoiDung, BorderLayout.CENTER);
 
         JPanel pnlThongTin = taoKhung("2. Thông tin lúc nhận xe · nhập trực tiếp");
@@ -171,7 +164,6 @@ public class PhieuTiepNhanPanel extends JPanel {
         });
         cmbKhach.addActionListener(e -> { if (!dangTai) { taiXe(); huyXacNhan(); } });
         cmbXe.addActionListener(e -> { capNhatHoSo(); huyXacNhan(); });
-        btnThemKhach.addActionListener(e -> themKhach()); btnThemXe.addActionListener(e -> themXe());
         btnLuu.addActionListener(e -> luu());
         DocumentListener khiSua = new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { huyXacNhan(); }
@@ -360,7 +352,7 @@ public class PhieuTiepNhanPanel extends JPanel {
             datGoiYChon(cmbKhach, ds.isEmpty() ? "Không tìm thấy khách" : "Chọn khách trong kết quả tra cứu");
             dangTai = false; taiXe();
             lblTraCuu.setForeground(ds.isEmpty() ? ThemeFlatLaf.MAU_CAM_CHU : ThemeFlatLaf.MAU_CHINH);
-            lblTraCuu.setText(ds.isEmpty() ? "Không tìm thấy khách phù hợp. Thử từ khóa khác hoặc bấm Thêm khách mới."
+            lblTraCuu.setText(ds.isEmpty() ? "Không tìm thấy khách. Thử từ khóa khác hoặc tạo hồ sơ tại trang Khách hàng & xe."
                     : "Tìm thấy " + ds.size() + " khách (tối đa 30). Chọn trong danh sách Khách hàng; có thể nhập thêm để lọc.");
             if (!ds.isEmpty() && cmbKhach.isShowing()) {
                 // Dùng chính popup của combo cho cả gợi ý và thao tác bấm mũi tên.
@@ -403,29 +395,9 @@ public class PhieuTiepNhanPanel extends JPanel {
             for (Xe xe : new XeDAO().timKiem((KhachHang) cmbKhach.getSelectedItem(), "")) { cmbXe.addItem(xe); }
             cmbXe.setSelectedIndex(-1);
             cmbXe.setEnabled(cmbXe.getItemCount() > 0);
-            datGoiYChon(cmbXe, cmbXe.getItemCount() > 0 ? "Chọn xe của khách" : "Khách chưa có xe · bấm Thêm xe mới");
+            datGoiYChon(cmbXe, cmbXe.getItemCount() > 0 ? "Chọn xe của khách" : "Chưa có xe · tạo tại trang Khách hàng & xe");
             capNhatHoSo();
         } catch (SQLException | RuntimeException ex) { baoLoi(ex); }
-    }
-
-    private void themKhach() {
-        ThemKhachHangDialog win = new ThemKhachHangDialog(SwingUtilities.getWindowAncestor(this));
-        win.setVisible(true);
-        if (win.getKetQua() != null) {
-            dangTai = true; cmbKhach.addItem(win.getKetQua()); cmbKhach.setSelectedItem(win.getKetQua());
-            cmbKhach.setEnabled(true);
-            dangTai = false; taiXe();
-        }
-    }
-
-    private void themXe() {
-        KhachHang khach = (KhachHang) cmbKhach.getSelectedItem();
-        if (khach == null) { baoLoi(new IllegalArgumentException("Hãy chọn khách hàng trước.")); return; }
-        ThemXeDialog win = new ThemXeDialog(SwingUtilities.getWindowAncestor(this), khach);
-        win.setVisible(true);
-        if (win.getKetQua() != null) {
-            cmbXe.addItem(win.getKetQua()); cmbXe.setSelectedItem(win.getKetQua()); cmbXe.setEnabled(true);
-        }
     }
 
     private void luu() {
@@ -438,7 +410,7 @@ public class PhieuTiepNhanPanel extends JPanel {
             }
             if (cmbXe.getSelectedItem() == null) {
                 throw loiNhap(cmbXe.isEnabled() ? cmbXe : cmbKhach,
-                        "Chưa chọn xe tiếp nhận. Hãy chọn xe của khách hoặc thêm xe mới.");
+                        "Chưa chọn xe tiếp nhận. Hãy chọn xe đã có; nếu thiếu, tạo tại trang Khách hàng & xe.");
             }
             if (txtKm.getText().isBlank()) {
                 throw loiNhap(txtKm, "Chưa nhập số kilomet hiện tại.");
