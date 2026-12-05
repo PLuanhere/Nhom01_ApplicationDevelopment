@@ -222,6 +222,43 @@ public class BaoGiaPanel extends JPanel {
                 baoCao = new KiemTraXeDAO().taiBaoCao(daDoc.getPhieuTiepNhan(), SessionNguoiDung.getMaNhanVien());
                 dangNhapGia = false;
             }
+            hienChiTiet();
+        } catch (SQLException | RuntimeException ex) { thongBao(ex.getMessage()); }
+        finally { dangMo = false; }
+    }
+
+    /** Mở đúng hồ sơ, độc lập trang và bộ lọc đang chọn trên danh sách. */
+    public boolean moTheoPhieu(String maPhieu) {
+        if (maPhieu == null || maPhieu.isBlank()) {
+            thongBao("Chưa có mã hồ sơ báo giá.");
+            return false;
+        }
+        if (!coTheRoiMan()) { return false; }
+        dangMo = true;
+        try {
+            BaoGia bg = dao.timMoiNhatTheoPhieu(maPhieu);
+            BaoCaoKiemTra bc = bg == null ? dao.layCanCuTheoPhieu(maPhieu) : bg.getBaoCaoKiemTra();
+            baoCao = new KiemTraXeDAO().taiBaoCao(bc.getPhieu(), SessionNguoiDung.getMaNhanVien());
+            daDoc = bg;
+            dangNhapGia = bg == null;
+            hienChiTiet();
+            return true;
+        } catch (SQLException | RuntimeException ex) {
+            thongBao(ex.getMessage());
+            return false;
+        } finally { dangMo = false; }
+    }
+
+    public boolean moTuThongBao(String maLienKet) {
+        try {
+            return moTheoPhieu(dao.timPhieuTuLienKet(maLienKet));
+        } catch (SQLException | RuntimeException ex) {
+            thongBao(ex.getMessage());
+            return false;
+        }
+    }
+
+    private void hienChiTiet() throws SQLException {
             cacDong.clear(); duocChon.clear();
             if (daDoc != null) {
                 cacDong.addAll(daDoc.getChiTiet());
@@ -236,8 +273,6 @@ public class BaoGiaPanel extends JPanel {
             for (entity.ChiTietKiemTra ct : baoCao.getHangMuc()) { noiDung.append("\n").append(ct.getTen()).append(": ").append(ct.getGhiChu()); }
             txaKetQuaKiemTra.setText(noiDung.toString()); txaKetQuaKiemTra.setCaretPosition(0);
             coThayDoi = false; trangDong = 1; doiCheDo(); veDong(); boThe.show(pnlThe, "CT");
-        } catch (SQLException | RuntimeException ex) { thongBao(ex.getMessage()); }
-        finally { dangMo = false; }
     }
 
     private void doiCheDo() {

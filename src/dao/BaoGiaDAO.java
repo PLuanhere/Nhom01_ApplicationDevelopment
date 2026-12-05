@@ -149,6 +149,49 @@ public class BaoGiaDAO {
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) { return docBaoGia(c, ma); }
     }
 
+    /** Mở đúng phiên bản gần nhất của hồ sơ thuộc người kiểm tra đang đăng nhập. */
+    public BaoGia timMoiNhatTheoPhieu(String maPhieu) throws SQLException {
+        quyen();
+        String sql = "SELECT TOP (1) g.MaBaoGia FROM dbo.BaoGia g "
+                + "JOIN dbo.PhieuTiepNhan p ON p.MaPhieu=g.MaPhieuTiepNhan "
+                + "WHERE p.MaPhieu=? AND p.MaNhanVienKiemTra=? ORDER BY g.NgayLap DESC,g.PhienBan DESC,g.MaBaoGia DESC";
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, maPhieu); ps.setString(2, SessionNguoiDung.getMaNhanVien());
+            String ma = null;
+            try (ResultSet rs = ps.executeQuery()) { if (rs.next()) { ma = rs.getString(1); } }
+            return ma == null ? null : docBaoGia(c, ma);
+        }
+    }
+
+    public String timPhieuTuLienKet(String maLienKet) throws SQLException {
+        quyen();
+        String sql = "SELECT p.MaPhieu FROM dbo.PhieuTiepNhan p WHERE p.MaNhanVienKiemTra=? AND "
+                + "(p.MaPhieu=? OR EXISTS(SELECT 1 FROM dbo.BaoGia g WHERE g.MaPhieuTiepNhan=p.MaPhieu AND g.MaBaoGia=?) "
+                + "OR EXISTS(SELECT 1 FROM dbo.BaoCaoKiemTra b WHERE b.MaPhieuTiepNhan=p.MaPhieu AND b.MaBaoCao=?))";
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, SessionNguoiDung.getMaNhanVien());
+            for (int i = 2; i <= 4; i++) { ps.setString(i, maLienKet); }
+            try (ResultSet rs = ps.executeQuery()) { if (rs.next()) { return rs.getString(1); } }
+        }
+        throw new IllegalArgumentException("Không tìm thấy hồ sơ báo giá thuộc phân công của bạn từ liên kết này.");
+    }
+
+    public BaoCaoKiemTra layCanCuTheoPhieu(String maPhieu) throws SQLException {
+        quyen();
+        String sql = "SELECT " + COT_PHIEU + "b.MaBaoCao,b.NguoiKiemTra,b.KetLuanChung "
+                + "FROM dbo.BaoCaoKiemTra b" + JOIN_PHIEU
+                + "WHERE p.MaPhieu=? AND p.MaNhanVienKiemTra=? AND b.TrangThai='HOAN_TAT' "
+                + "AND p.TrangThaiHoSo='CHO_BAO_GIA' "
+                + "AND NOT EXISTS(SELECT 1 FROM dbo.BaoGia g WHERE g.MaBaoCao=b.MaBaoCao)";
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, maPhieu); ps.setString(2, SessionNguoiDung.getMaNhanVien());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) { return docBaoCao(rs); }
+            }
+        }
+        throw new IllegalArgumentException("Hồ sơ chưa có báo cáo hoàn tất để lập giá hoặc không thuộc phân công của bạn.");
+    }
+
     public List<DichVu> layDichVu() throws SQLException {
         quyen();
         List<DichVu> ds = new ArrayList<>();
