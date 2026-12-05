@@ -5,6 +5,8 @@ import dao.ThongBaoDAO;
 import dao.DanhSachPhieuKiemTraDAO.BoLoc;
 import ui.screen.kiemtra.DanhSachPhieuKiemTraPanel;
 import ui.screen.kiemtra.BaoGiaPanel;
+import ui.dialog.HuongDanDialog;
+import ui.dialog.GioiThieuDialog;
 import ui.screen.kiemtra.NghiemThuXePanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel.DichDenKpi;
@@ -640,29 +642,11 @@ public class MainFrame extends JFrame {
     }
 
     private void moHuongDanF1() {
-        JOptionPane.showMessageDialog(
-                this,
-                "QUY TRÌNH 6 BƯỚC GARAGE Ô TÔ ĐỨC DŨNG (F1 · Figma 00.5):\n"
-                        + "1. Lễ tân tiếp nhận xe -> Tự động phân NV kiểm tra (hoặc xếp hàng chờ).\n"
-                        + "2. NV Kiểm tra kiểm tra đa hạng mục -> Lập & chốt báo giá có hình ảnh.\n"
-                        + "3. Hệ thống tự động phân công thợ theo kỹ năng & trạng thái rảnh (hoặc hàng chờ xong sớm nhất).\n"
-                        + "4. NV Sửa chữa thực hiện -> Ghi vật tư thực dùng & hoàn kho số lẻ / Báo phát sinh.\n"
-                        + "5. NV Kiểm tra nghiệm thu từng hạng mục (chỉ trả lại đúng mục chưa đạt).\n"
-                        + "6. Lễ tân lập hóa đơn bất biến -> Thu tiền mặt đủ 100% (hoặc miễn thu 0 đ) -> Bàn giao xe.",
-                "Hướng dẫn sử dụng (F1)",
-                JOptionPane.INFORMATION_MESSAGE
-        );
+        new HuongDanDialog(this, taiKhoan.getVaiTro()).setVisible(true);
     }
 
     private void moGioiThieuAbout() {
-        JOptionPane.showMessageDialog(
-                this,
-                "GARAGE Ô TÔ ĐỨC DŨNG — HỆ THỐNG QUẢN LÝ XƯỞNG SỬA CHỮA\n"
-                        + "Thiết kế chuẩn Figma Trang 6 · Java 17 · Swing FlatLaf · SQL Server\n"
-                        + "Nhóm 01 (IUH): Phan Hoàng Luân (Leader), Chung Ngô Minh Hoàng, Nguyễn Trung Hậu, Nguyễn Minh Vũ.",
-                "Giới thiệu phần mềm (About)",
-                JOptionPane.INFORMATION_MESSAGE
-        );
+        new GioiThieuDialog(this).setVisible(true);
     }
 
     private String layTieuDeNhomVaiTro(String vaiTro) {
