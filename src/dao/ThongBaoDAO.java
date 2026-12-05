@@ -59,12 +59,23 @@ public class ThongBaoDAO {
      * Lay danh sach thong bao gan day (chua doc xep truoc, kem da doc gan day giong Figma 05.4).
      */
     public List<ThongBao> layDanhSachGanDay(String maNhanVien) throws SQLException {
-        List<ThongBao> danhSach = new ArrayList<>();
         String sql = "SELECT TOP 10 MaThongBao, NguoiNhan, TieuDe, NoiDung, Loai, MaLienKet, DaDoc, ThoiDiemTao "
-                + "FROM dbo.ThongBao "
-                + "WHERE NguoiNhan = ? "
-                + "ORDER BY DaDoc ASC, ThoiDiemTao DESC";
+                + "FROM dbo.ThongBao WHERE NguoiNhan = ? "
+                + "ORDER BY DaDoc ASC, ThoiDiemTao DESC, MaThongBao DESC";
+        return docDanhSach(maNhanVien, sql);
+    }
 
+    // Màn tổng quan chỉ đọc ba mục xem trước hoặc toàn bộ mục chưa đọc khi người dùng mở rộng.
+    public List<ThongBao> layDanhSachChuaDoc(String maNhanVien, boolean xemTatCa) throws SQLException {
+        String sql = "SELECT " + (xemTatCa ? "" : "TOP 3 ")
+                + "MaThongBao, NguoiNhan, TieuDe, NoiDung, Loai, MaLienKet, DaDoc, ThoiDiemTao "
+                + "FROM dbo.ThongBao WHERE NguoiNhan = ? AND DaDoc = 0 "
+                + "ORDER BY ThoiDiemTao DESC, MaThongBao DESC";
+        return docDanhSach(maNhanVien, sql);
+    }
+
+    private List<ThongBao> docDanhSach(String maNhanVien, String sql) throws SQLException {
+        List<ThongBao> danhSach = new ArrayList<>();
         try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, maNhanVien);

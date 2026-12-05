@@ -40,7 +40,7 @@ public class TongQuanKiemTraDAO {
             """;
 
     // Đọc số liệu trên kết nối ngắn hạn và đóng kết nối sau khi truy vấn.
-    public TongQuanKiemTra layTongQuan(String maNhanVien) throws SQLException {
+    public TongQuanKiemTra layTongQuan(String maNhanVien, boolean xemTatCaThongBao) throws SQLException {
         int soChoKiemTra;
         int soTreHan;
         int soChoChotGia;
@@ -67,6 +67,6 @@ public class TongQuanKiemTraDAO {
         }
         return new TongQuanKiemTra(soChoKiemTra, soTreHan, soChoChotGia, soChoNghiemThu,
                 soDaKiemTra, soDaDuyetGia, soDaNghiemThu, thongBaoDAO.demChuaDoc(maNhanVien),
-                thongBaoDAO.layDanhSachGanDay(maNhanVien).stream().filter(thongBao -> !thongBao.isDaDoc()).toList());
+                thongBaoDAO.layDanhSachChuaDoc(maNhanVien, xemTatCaThongBao));
     }
 }

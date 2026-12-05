@@ -22,7 +22,6 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
@@ -69,6 +68,7 @@ public class BaoGiaPanel extends JPanel {
     private final JLabel lblTong = new JLabel("Tổng tiền: 0 đ");
     private final JLabel lblBuoc = new JLabel();
     private final DefaultTableModel mauDong = new DefaultTableModel(new String[] { "Duyệt", "Loại", "Hạng mục", "Dịch vụ sử dụng", "SL", "ĐVT", "Đơn giá", "Thành tiền" }, 0) {
+        private static final long serialVersionUID = 1L;
         @Override public Class<?> getColumnClass(int col) {
             return col == 0 ? Boolean.class : col == 4 ? Double.class : Object.class;
         }
@@ -124,6 +124,8 @@ public class BaoGiaPanel extends JPanel {
         pnlThe.setOpaque(false); pnlThe.add(taoDanhSach(), "DS"); pnlThe.add(taoChiTiet(), "CT");
         add(pnlThe); boThe.show(pnlThe, "DS");
         cmbDichVu.setRenderer(new javax.swing.DefaultListCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
             @Override public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value, int index, boolean selected, boolean focus) {
                 String chu = value instanceof DichVu d ? d.getMaDichVu() + " · " + d.getTenDichVu() : "Chọn dịch vụ";
                 return super.getListCellRendererComponent(list, chu, index, selected, focus);
@@ -134,6 +136,8 @@ public class BaoGiaPanel extends JPanel {
         tblDong.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
         tblDong.getColumnModel().getColumn(4).setCellEditor(new SuaSoLuong());
         tblDong.getColumnModel().getColumn(2).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
             @Override public java.awt.Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
                     boolean focus, int row, int column) {
                 JLabel lbl = (JLabel) super.getTableCellRendererComponent(table, value, selected, focus, row, column);
@@ -579,7 +583,10 @@ public class BaoGiaPanel extends JPanel {
     }
 
     private void thongBao(String chu) { JOptionPane.showMessageDialog(this, chu, "Báo giá", JOptionPane.INFORMATION_MESSAGE); }
-    private DefaultTableModel mau(String... cot) { return new DefaultTableModel(cot, 0) { @Override public boolean isCellEditable(int r, int c) { return false; } }; }
+    private DefaultTableModel mau(String... cot) { return new DefaultTableModel(cot, 0) { 
+        private static final long serialVersionUID = 1L;
+
+    @Override public boolean isCellEditable(int r, int c) { return false; } }; }
     private JTable bang(DefaultTableModel mau) {
         JTable tbl = new JTable(mau); ThemeFlatLaf.chuanHoaBang(tbl); tbl.setAutoCreateRowSorter(true);
         tbl.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION); return tbl;

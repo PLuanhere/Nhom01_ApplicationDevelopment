@@ -54,6 +54,8 @@ public class PhatSinhDialog extends JDialog {
         JPanel form = new JPanel(new GridLayout(0, 1, 0, 6));
         for (DichVu dv : new BaoGiaDAO().layDichVu()) { cmbDV.addItem(dv); }
         cmbDV.setRenderer(new javax.swing.DefaultListCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
             @Override public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value,
                     int i, boolean chon, boolean focus) {
                 return super.getListCellRendererComponent(list, value instanceof DichVu d ? d.getMaDichVu() + " · " + d.getTenDichVu() : "Chọn dịch vụ", i, chon, focus);

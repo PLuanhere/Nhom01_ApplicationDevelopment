@@ -17,6 +17,7 @@ import java.awt.GridLayout;
 import java.awt.GridBagLayout;
 import java.awt.GridBagConstraints;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
@@ -38,6 +39,7 @@ import utils.BieuTuongUtil;
 public class TongQuanKiemTraPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
+    private static final int SO_THONG_BAO_XEM_TRUOC = 3;
     private static final Color MAU_CHU = ThemeFlatLaf.MAU_CHU_CHINH;
     private static final Color MAU_PHU = ThemeFlatLaf.MAU_CHU_PHU;
     private static final Color MAU_VIEN = ThemeFlatLaf.MAU_VIEN;
@@ -68,7 +70,12 @@ public class TongQuanKiemTraPanel extends JPanel {
     private final JLabel lblDaNghiemThu = taoNhan("—", 12, true, MAU_CHU);
     private final NhanBoGocLabel lblChuaDoc = taoNhanMau("", MAU_DO, 10, 10);
     private final JButton btnDanhDau = ThemeFlatLaf.taoNutPhu("Đánh dấu đã đọc tất cả");
+    private final JButton btnXemTatCa = ThemeFlatLaf.taoNutPhu("Xem tất cả");
     private final JPanel pnlDanhSach = taoCot();
+    private List<ThongBao> thongBaoHienTai = List.of();
+    private int soThongBaoChuaDoc;
+    private boolean xemTatCaThongBao;
+    private boolean dangHienTatCaThongBao;
     private boolean dangTai;
     private boolean choDanhDauTatCa;
 
@@ -218,6 +225,11 @@ public class TongQuanKiemTraPanel extends JPanel {
         viTri.fill = GridBagConstraints.NONE;
         viTri.insets.left = 12;
         dau.add(btnDanhDau, viTri);
+        cauHinhNut(btnXemTatCa, false);
+        btnXemTatCa.setVisible(false);
+        btnXemTatCa.addActionListener(e -> doiCheDoThongBao());
+        viTri.insets.left = 8;
+        dau.add(btnXemTatCa, viTri);
         the.add(dau, BorderLayout.NORTH);
         the.add(pnlDanhSach, BorderLayout.CENTER);
         return the;
@@ -251,6 +263,19 @@ public class TongQuanKiemTraPanel extends JPanel {
         taiDuLieu(false);
     }
 
+    // Mở rộng theo yêu cầu, thu gọn ngay từ danh sách đang có.
+    private void doiCheDoThongBao() {
+        if (dangTai) {
+            return;
+        }
+        xemTatCaThongBao = !xemTatCaThongBao;
+        if (xemTatCaThongBao) {
+            taiDuLieu(false);
+        } else {
+            hienDanhSachThongBao();
+        }
+    }
+
     // Truy vấn ở luồng nền và cập nhật các thành phần Swing trên EDT.
     private void taiDuLieu(boolean danhDauTatCa) {
         if (dangTai) {
@@ -261,6 +286,8 @@ public class TongQuanKiemTraPanel extends JPanel {
             return;
         }
         dangTai = true;
+        btnXemTatCa.setEnabled(false);
+        boolean layTatCa = xemTatCaThongBao;
         if (danhDauTatCa) {
             btnDanhDau.setEnabled(false);
         }
@@ -269,7 +296,7 @@ public class TongQuanKiemTraPanel extends JPanel {
                 if (danhDauTatCa) {
                     thongBaoDAO.danhDauTatCaDaDoc(taiKhoan.getNhanVien().getMaNhanVien());
                 }
-                TongQuanKiemTra duLieu = tongQuanDAO.layTongQuan(taiKhoan.getNhanVien().getMaNhanVien());
+                TongQuanKiemTra duLieu = tongQuanDAO.layTongQuan(taiKhoan.getNhanVien().getMaNhanVien(), layTatCa);
                 SwingUtilities.invokeLater(() -> {
                     dangTai = false;
                     hienDuLieu(duLieu);
@@ -284,6 +311,8 @@ public class TongQuanKiemTraPanel extends JPanel {
                     lblGoiY.setText("Không cập nhật được tổng quan. Hệ thống sẽ thử lại.");
                     lblGoiY.setToolTipText(ex.getMessage());
                     btnDanhDau.setEnabled(lblChuaDoc.isVisible());
+                    xemTatCaThongBao = dangHienTatCaThongBao;
+                    btnXemTatCa.setEnabled(true);
                     xuLyDanhDauDangCho();
                 });
             }
@@ -318,16 +347,31 @@ public class TongQuanKiemTraPanel extends JPanel {
         lblGoiY.setText(soChuaDoc > 0
                 ? "Bước tiếp theo: Bạn có " + soChuaDoc + " thông báo mới. Mở phiếu kiểm tra hoặc nghiệm thu bên dưới."
                 : "Bước tiếp theo: Mở Phiếu kiểm tra hoặc Nghiệm thu xe để xem công việc được giao.");
+        soThongBaoChuaDoc = soChuaDoc;
+        thongBaoHienTai = duLieu.getDanhSachThongBao();
+        if (soChuaDoc <= SO_THONG_BAO_XEM_TRUOC && thongBaoHienTai.size() <= SO_THONG_BAO_XEM_TRUOC) {
+            xemTatCaThongBao = false;
+        }
+        hienDanhSachThongBao();
+    }
+
+    private void hienDanhSachThongBao() {
         pnlDanhSach.removeAll();
-        for (ThongBao thongBao : duLieu.getDanhSachThongBao()) {
-            if (pnlDanhSach.getComponentCount() > 0) {
+        int soDong = xemTatCaThongBao ? thongBaoHienTai.size()
+                : Math.min(SO_THONG_BAO_XEM_TRUOC, thongBaoHienTai.size());
+        for (int i = 0; i < soDong; i++) {
+            if (i > 0) {
                 pnlDanhSach.add(Box.createVerticalStrut(10));
             }
-            themKhoi(pnlDanhSach, taoDongThongBao(thongBao), 0);
+            themKhoi(pnlDanhSach, taoDongThongBao(thongBaoHienTai.get(i)), 0);
         }
-        if (duLieu.getDanhSachThongBao().isEmpty()) {
+        if (soDong == 0) {
             themKhoi(pnlDanhSach, taoNhan("Bạn đã đọc hết thông báo.", 12, false, MAU_PHU), 0);
         }
+        dangHienTatCaThongBao = xemTatCaThongBao;
+        btnXemTatCa.setText(xemTatCaThongBao ? "Thu gọn" : "Xem tất cả");
+        btnXemTatCa.setVisible(soThongBaoChuaDoc > SO_THONG_BAO_XEM_TRUOC || thongBaoHienTai.size() > SO_THONG_BAO_XEM_TRUOC);
+        btnXemTatCa.setEnabled(!dangTai);
         revalidate();
         repaint();
     }
