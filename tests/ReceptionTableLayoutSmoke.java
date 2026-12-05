@@ -1,3 +1,5 @@
+import dao.HoSoLeTanDAO;
+import dao.HoSoLeTanDAO.SapXepNgayNhan;
 import entity.HoSoLeTan;
 import entity.KhachHang;
 import entity.PhieuTiepNhan;
@@ -20,6 +22,9 @@ import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.RowSorter;
+import javax.swing.SortOrder;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -60,12 +65,16 @@ public final class ReceptionTableLayoutSmoke {
         PanelKhongDb panel = new PanelKhongDb(daMo::set);
         JTextField tim = (JTextField) doc(panel, "txtTim");
         JComboBox<?> loc = (JComboBox<?>) doc(panel, "cmbTrangThai");
+        JComboBox<?> sapXep = (JComboBox<?>) doc(panel, "cmbSapXep");
         JTable bang = (JTable) doc(panel, "tbl");
         PhanTrangPanel trang = (PhanTrangPanel) doc(panel, "pnlTrang");
         Container thanhLoc = tim.getParent();
         Container khung = thanhLoc.getParent();
         check(khung instanceof TheBoGocPanel && loc.getParent() == thanhLoc,
                 "Tìm kiếm và bộ lọc giai đoạn nằm chung trên đầu khung bảng");
+        check(sapXep.getParent() == thanhLoc && thanhLoc.getComponent(2) == sapXep
+                        && sapXep.getSelectedIndex() == 0,
+                "Sắp xếp Mới nhất mặc định nằm liền sau bộ lọc trạng thái");
         check(loc.getItemCount() == 3 && !coNut(panel, "Tất cả") && !coNut(panel, "Chờ kiểm tra")
                         && !coNut(panel, "Đã hủy"), "Ba nút giai đoạn được thay bằng một dropdown");
         check(SwingUtilities.isDescendingFrom(trang, khung)
@@ -73,13 +82,15 @@ public final class ReceptionTableLayoutSmoke {
                         && ((BorderLayout) panel.getLayout()).getLayoutComponent(BorderLayout.SOUTH) == null,
                 "Bảng, thanh lọc và phân trang cùng một khung, không còn phân trang bên ngoài");
         for (int rong : new int[] {850, 1200}) {
+            khung.setSize(rong + 2, 600);
             thanhLoc.setSize(rong, thanhLoc.getPreferredSize().height);
             thanhLoc.doLayout();
             Component truoc = null;
             for (Component c : thanhLoc.getComponents()) {
-                check(c.getY() == tim.getY() && c.getX() + c.getWidth() <= rong
-                                && (truoc == null || c.getX() == truoc.getX() + truoc.getWidth() + 8),
-                        "Cụm tìm/lọc không tách hoặc tràn ở chiều rộng " + rong);
+                check(c.getX() + c.getWidth() <= rong && c.getY() + c.getHeight() <= thanhLoc.getHeight()
+                                && (truoc == null || c.getY() > truoc.getY()
+                                || c.getX() == truoc.getX() + truoc.getWidth() + 8),
+                        "Cụm tìm/lọc liền nhau hoặc xuống hàng, không tràn ở chiều rộng " + rong);
                 truoc = c;
             }
         }
@@ -93,6 +104,20 @@ public final class ReceptionTableLayoutSmoke {
         dongBo.invoke(panel, Map.of("", 25, "CHO_KIEM_TRA", 12, "DA_HUY", 3));
         check("Chờ kiểm tra (12)".equals(loc.getSelectedItem()) && panel.soLanTai == 1,
                 "Giữ số lượng theo giai đoạn, không tải lặp khi đồng bộ dropdown");
+        tim.setText("51A");
+        gan(panel, "maXe", "XE001");
+        gan(panel, "trang", 3);
+        bang.getRowSorter().toggleSortOrder(0);
+        sapXep.setSelectedIndex(1);
+        Method laySapXep = HoSoLeTanPanel.class.getDeclaredMethod("laySapXepNgayNhan");
+        laySapXep.setAccessible(true);
+        check(laySapXep.invoke(panel) == SapXepNgayNhan.CU_NHAT && (int) doc(panel, "trang") == 1
+                        && panel.soLanTai == 2 && bang.getRowSorter().getSortKeys().isEmpty(),
+                "Chọn Cũ nhất tải đúng một lần, về trang 1 và xóa thứ tự cột cũ");
+        check("51A".equals(tim.getText()) && "XE001".equals(doc(panel, "maXe"))
+                        && "CHO_KIEM_TRA".equals(doc(panel, "trangThai")),
+                "Đổi thứ tự giữ nguyên tìm kiếm, giai đoạn và lọc xe");
+        kiemTraSql();
         panel.moToanBo("HOM_NAY");
         check("Tiếp nhận hôm nay".equals(loc.getSelectedItem()) && loc.getItemCount() == 4,
                 "Lối tắt hôm nay hiển thị đúng, không giả thành Tất cả");
@@ -111,7 +136,8 @@ public final class ReceptionTableLayoutSmoke {
                         && "".equals(doc(panel, "trangThai")), "Làm mới xóa tìm kiếm và bộ lọc xe/giai đoạn");
         trang.capNhatDuLieu(1, 25);
         nut(trang, "Sau ›").doClick();
-        check((int) doc(panel, "trang") == 2, "Phân trang trong bảng vẫn chuyển tới trang 2");
+        check((int) doc(panel, "trang") == 2 && laySapXep.invoke(panel) == SapXepNgayNhan.CU_NHAT,
+                "Chuyển trang vẫn giữ thứ tự Cũ nhất");
         nut(trang, "‹ Trước").doClick();
         check((int) doc(panel, "trang") == 1, "Giữ thao tác về trang trước");
 
@@ -133,8 +159,22 @@ public final class ReceptionTableLayoutSmoke {
         check(daMo.get() == hoSoKhac, "Xem đúng hồ sơ sau khi sắp xếp theo cột");
         mau.setRowCount(0);
         check(!xem.isEnabled(), "Xóa/chuyển dữ liệu không giữ lựa chọn chi tiết cũ");
-        mau.addRow(new Object[] {"HS001", "51A-12345", "Khách kiểm thử", "05/12/2026 09:00",
-                "Chờ kiểm tra", "Chưa phân công", "0/0", "—"});
+        LocalDateTime ngayCu = LocalDateTime.of(2025, 12, 31, 23, 59);
+        LocalDateTime ngayMoi = LocalDateTime.of(2026, 1, 1, 8, 30);
+        mau.addRow(new Object[] {"HS001", "51A-12345", "Khách kiểm thử", ngayMoi,
+                "Chờ kiểm tra", "Chưa phân công", "0/0", null});
+        mau.addRow(new Object[] {"HS002", "51A-12345", "Khách kiểm thử", ngayCu,
+                "Chờ kiểm tra", "Chưa phân công", "0/0", null});
+        bang.getRowSorter().setSortKeys(List.of(new RowSorter.SortKey(3, SortOrder.ASCENDING)));
+        check(ngayCu.equals(bang.getValueAt(0, 3)), "Bấm cột Ngày nhận sắp theo thời gian thật qua năm mới");
+        bang.getRowSorter().toggleSortOrder(3);
+        check(ngayMoi.equals(bang.getValueAt(0, 3)), "Cột Ngày nhận đảo chiều theo thời gian, không theo chuỗi ngày");
+        Component oNgay = bang.prepareRenderer(bang.getCellRenderer(0, 3), 0, 3);
+        check(oNgay instanceof JLabel nhan && "01/01/2026 08:30".equals(nhan.getText()),
+                "Giữ định dạng hiển thị Ngày nhận dd/MM/yyyy HH:mm");
+        sapXep.setSelectedIndex(0);
+        check(laySapXep.invoke(panel) == SapXepNgayNhan.MOI_NHAT
+                        && bang.getRowSorter().getSortKeys().isEmpty(), "Chuyển lại Mới nhất đúng tiêu chí SQL");
         for (int rong : new int[] {1000, 1200}) {
             panel.setSize(rong, 700);
             boTri(panel);
@@ -148,6 +188,22 @@ public final class ReceptionTableLayoutSmoke {
             try { panel.printAll(g); } finally { g.dispose(); }
             ImageIO.write(anh, "png", new File("/tmp/garage-reception-layout-" + rong + ".png"));
         }
+    }
+
+    private static void kiemTraSql() throws ReflectiveOperationException {
+        Method sql = HoSoLeTanDAO.class.getDeclaredMethod("sqlLayTrang", String.class, SapXepNgayNhan.class);
+        sql.setAccessible(true);
+        HoSoLeTanDAO dao = new HoSoLeTanDAO();
+        String moi = (String) sql.invoke(dao, "HOM_NAY", SapXepNgayNhan.MOI_NHAT);
+        String cu = (String) sql.invoke(dao, "HOM_NAY", SapXepNgayNhan.CU_NHAT);
+        check(moi.contains("ORDER BY p.ThoiGianNhan DESC,p.MaPhieu DESC OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY"),
+                "SQL Mới nhất sắp theo ngày nhận trước khi phân trang, mã phiếu làm khóa phụ ổn định");
+        check(cu.contains("ORDER BY p.ThoiGianNhan ASC,p.MaPhieu ASC OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY"),
+                "SQL Cũ nhất đảo cả ngày nhận và khóa phụ trước khi phân trang");
+        check(moi.contains("p.ThoiGianNhan>=CAST(GETDATE() AS DATE)")
+                        && cu.contains("p.ThoiGianNhan>=CAST(GETDATE() AS DATE)"),
+                "Cả hai thứ tự giữ điều kiện lối tắt hôm nay");
+        check(moi.equals(sql.invoke(dao, "HOM_NAY", null)), "Thiếu tiêu chí vẫn mặc định Mới nhất");
     }
 
     private static void boTri(Container root) {
