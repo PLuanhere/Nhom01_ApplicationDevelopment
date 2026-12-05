@@ -213,8 +213,8 @@ public class HoaDonPanel extends JPanel {
         cauHinhTimKiem(txtTimChoLap, 390, this::lenLichChoLap);
         cauHinhBoLoc(cmbSapXepChoLap, 126);
         cmbSapXepChoLap.addActionListener(e -> lenLichChoLap());
-        pnl.add(txtTimChoLap, BorderLayout.WEST);
-        pnl.add(taoNhomLoc(cmbSapXepChoLap), BorderLayout.EAST);
+        pnl.add(txtTimChoLap);
+        pnl.add(cmbSapXepChoLap);
         return pnl;
     }
 
@@ -225,27 +225,18 @@ public class HoaDonPanel extends JPanel {
         cauHinhBoLoc(cmbTrangThaiHoaDon, 168);
         cmbSapXepHoaDon.addActionListener(e -> lenLichHoaDon());
         cmbTrangThaiHoaDon.addActionListener(e -> lenLichHoaDon());
-        pnl.add(txtTimHoaDon, BorderLayout.WEST);
-        pnl.add(taoNhomLoc(cmbSapXepHoaDon, cmbTrangThaiHoaDon), BorderLayout.EAST);
+        pnl.add(txtTimHoaDon);
+        pnl.add(cmbTrangThaiHoaDon);
+        pnl.add(cmbSapXepHoaDon);
         return pnl;
     }
 
     private JPanel taoNenThanhLoc() {
-        JPanel pnl = new JPanel(new BorderLayout(12, 0));
+        JPanel pnl = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         pnl.setOpaque(false);
         pnl.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeFlatLaf.MAU_VIEN),
                 BorderFactory.createEmptyBorder(10, 14, 10, 14)));
-        return pnl;
-    }
-
-    @SafeVarargs
-    private final JPanel taoNhomLoc(JComboBox<String>... danhSach) {
-        JPanel pnl = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        pnl.setOpaque(false);
-        for (JComboBox<String> cmb : danhSach) {
-            pnl.add(cmb);
-        }
         return pnl;
     }
 
