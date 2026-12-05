@@ -4,6 +4,7 @@ import connectDB.ConnectDB;
 import dao.ThongBaoDAO;
 import dao.DanhSachPhieuKiemTraDAO.BoLoc;
 import ui.screen.kiemtra.DanhSachPhieuKiemTraPanel;
+import ui.screen.kiemtra.BaoGiaPanel;
 import ui.screen.kiemtra.NghiemThuXePanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel.DichDenKpi;
@@ -78,6 +79,7 @@ public class MainFrame extends JFrame {
     private final Timer timerThongBao;
     private TongQuanKiemTraPanel tongQuanKiemTraPanel;
     private DanhSachPhieuKiemTraPanel danhSachPhieuKiemTraPanel;
+    private BaoGiaPanel baoGiaPanel;
     private NghiemThuXePanel nghiemThuXePanel;
     private TongQuanXuongPanel tongQuanXuongPanel;
     private XeTrongXuongPanel xeTrongXuongPanel;
@@ -239,6 +241,10 @@ public class MainFrame extends JFrame {
 
     private boolean chuyenManHinhNoiBo(String maManHinh, String maPhieuNghiemThu,
                                        BoLoc boLocKiemTra, boolean boQuaLamMoiMacDinh) {
+        if (baoGiaPanel != null && baoGiaPanel.isShowing() && !baoGiaPanel.coTheRoiMan()) {
+            sidebarPanel.chonMenu("KT_BAO_GIA");
+            return false;
+        }
         if (thucHienHangMucPanel != null && thucHienHangMucPanel.isVisible() && !thucHienHangMucPanel.coTheRoiMan()) {
             sidebarPanel.chonMenu("SC_VIEC");
             return false;
@@ -280,6 +286,8 @@ public class MainFrame extends JFrame {
             khachHangXePanel.lamMoi();
         } else if ("KT_TONG_QUAN".equals(maManHinh) && tongQuanKiemTraPanel != null) {
             tongQuanKiemTraPanel.lamMoi();
+        } else if ("KT_BAO_GIA".equals(maManHinh) && baoGiaPanel != null) {
+            baoGiaPanel.lamMoi();
         } else if ("KT_PHIEU".equals(maManHinh) && danhSachPhieuKiemTraPanel != null) {
             if (boLocKiemTra == null) {
                 danhSachPhieuKiemTraPanel.moDanhSach();
@@ -804,6 +812,9 @@ public class MainFrame extends JFrame {
         } else if ("LT_BAN_GIAO".equals(ma)) {
             banGiaoXePanel = new BanGiaoXePanel(this::lamMoiThongBaoVaTrangThaiSql);
             dangKyManHinh(ma, banGiaoXePanel);
+        } else if ("KT_BAO_GIA".equals(ma)) {
+            baoGiaPanel = new BaoGiaPanel(this::lamMoiThongBaoVaTrangThaiSql);
+            dangKyManHinh(ma, baoGiaPanel);
         } else if ("LT_TONG_QUAN".equals(ma)) {
             trangChuLeTanPanel = new TrangChuLeTanPanel(() -> chuyenManHinh("LT_TIEP_NHAN"),
                     tt -> { chuyenManHinh("LT_HO_SO"); hoSoLeTanPanel.moToanBo(tt); },

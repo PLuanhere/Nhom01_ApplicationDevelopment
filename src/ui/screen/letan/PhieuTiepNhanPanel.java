@@ -57,6 +57,7 @@ public class PhieuTiepNhanPanel extends JPanel {
     private final Runnable sauKhiLuu;
     private boolean dangTai;
     private boolean daLuu;
+    private JComponent oNhapLoi;
     private PhieuTiepNhan phieuGoc;
     private JPanel pnlChon;
     private final JLabel lblPhieuGoc = new JLabel(" ");
@@ -110,8 +111,6 @@ public class PhieuTiepNhanPanel extends JPanel {
                 BorderLayout.CENTER);
         themO(pnlNhap, 3, 0, 2, oCoNhan("Hiện trạng khi nhận xe * · xác nhận nguyên vẹn hoặc mô tả cụ thể", pnlNgoaiThat));
         chkXacNhan.setOpaque(false);
-        themO(pnlNhap, 4, 0, 2, chkXacNhan);
-        themO(pnlNhap, 5, 0, 2, chuPhu("Kiểm tra ban đầu miễn phí. Đối chiếu nội dung với khách trước khi lưu phiếu."));
         pnlThongTin.add(pnlNhap, BorderLayout.CENTER);
 
         JPanel pnlTrai = xepDoc(pnlChon, pnlThongTin);
@@ -137,8 +136,19 @@ public class PhieuTiepNhanPanel extends JPanel {
         JPanel pnlCuoi = new JPanel(new BorderLayout(12, 8)); pnlCuoi.setOpaque(false);
         btnMoi.setVisible(false);
         btnMoi.addActionListener(e -> phieuMoi());
-        pnlCuoi.add(lblKetQua, BorderLayout.NORTH); pnlCuoi.add(btnMoi, BorderLayout.WEST);
-        pnlCuoi.add(btnLuu, BorderLayout.EAST); add(pnlCuoi, BorderLayout.SOUTH);
+        JPanel pnlXacNhan = new JPanel(new BorderLayout(0, 6));
+        pnlXacNhan.setOpaque(false);
+        pnlXacNhan.add(chkXacNhan, BorderLayout.NORTH);
+        pnlXacNhan.add(chuPhu("Kiểm tra ban đầu miễn phí. Đối chiếu nội dung với khách trước khi lưu phiếu."),
+                BorderLayout.CENTER);
+        JPanel pnlThaoTac = new JPanel(new BorderLayout(12, 0));
+        pnlThaoTac.setOpaque(false);
+        pnlThaoTac.add(btnMoi, BorderLayout.WEST);
+        pnlThaoTac.add(btnLuu, BorderLayout.EAST);
+        pnlCuoi.add(lblKetQua, BorderLayout.NORTH);
+        pnlCuoi.add(pnlXacNhan, BorderLayout.CENTER);
+        pnlCuoi.add(pnlThaoTac, BorderLayout.SOUTH);
+        add(pnlCuoi, BorderLayout.SOUTH);
         btnLuu.setEnabled(false);
         cmbKhach.setEnabled(false);
         cmbXe.setEnabled(false);
@@ -421,14 +431,47 @@ public class PhieuTiepNhanPanel extends JPanel {
     private void luu() {
         if (daLuu) { return; }
         btnLuu.setEnabled(false);
+        oNhapLoi = null;
         try {
+            if (cmbKhach.getSelectedItem() == null) {
+                throw loiNhap(txtTimKhach, "Chưa chọn khách hàng. Hãy tra cứu và chọn đúng hồ sơ khách.");
+            }
+            if (cmbXe.getSelectedItem() == null) {
+                throw loiNhap(cmbXe.isEnabled() ? cmbXe : cmbKhach,
+                        "Chưa chọn xe tiếp nhận. Hãy chọn xe của khách hoặc thêm xe mới.");
+            }
+            if (txtKm.getText().isBlank()) {
+                throw loiNhap(txtKm, "Chưa nhập số kilomet hiện tại.");
+            }
             long km;
             try { km = Long.parseLong(txtKm.getText().trim()); }
             catch (NumberFormatException ex) {
-                txtKm.requestFocusInWindow(); throw new IllegalArgumentException("Số km phải là số nguyên không âm.");
+                throw loiNhap(txtKm, "Số kilomet phải là số nguyên không âm và không vượt giới hạn lưu trữ.");
+            }
+            if (km < 0) {
+                throw loiNhap(txtKm, "Số kilomet hiện tại không được âm.");
+            }
+            String tinhTrang = noiDungTinhTrang();
+            if (tinhTrang.isBlank()) {
+                throw loiNhap(txaTinhTrang, "Chưa nhập hiện trạng xe. Hãy chọn không ghi nhận hư hỏng ngoại thất hoặc mô tả cụ thể hư hỏng.");
+            }
+            if (tinhTrang.length() > 1000) {
+                throw loiNhap(txaTinhTrang, "Hiện trạng xe tối đa 1000 ký tự.");
+            }
+            if (txaYeuCau.getText().isBlank()) {
+                throw loiNhap(txaYeuCau, "Chưa nhập yêu cầu của khách.");
+            }
+            if (txaYeuCau.getText().trim().length() > 2000) {
+                throw loiNhap(txaYeuCau, "Yêu cầu của khách tối đa 2000 ký tự.");
+            }
+            if (txaTaiSan.getText().trim().length() > 1000) {
+                throw loiNhap(txaTaiSan, "Tài sản gửi kèm tối đa 1000 ký tự.");
+            }
+            if (!chkXacNhan.isSelected()) {
+                throw loiNhap(chkXacNhan, "Khách chưa xác nhận thông tin tiếp nhận.");
             }
             PhieuTiepNhan phieu = new PhieuTiepNhanDAO().luu((Xe) cmbXe.getSelectedItem(), km,
-                    noiDungTinhTrang(), txaTaiSan.getText(), txaYeuCau.getText(), chkXacNhan.isSelected(), phieuGoc);
+                    tinhTrang, txaTaiSan.getText(), txaYeuCau.getText(), chkXacNhan.isSelected(), phieuGoc);
             daLuu = true;
             henTraCuu.stop();
             btnMoi.setVisible(true);
@@ -444,8 +487,19 @@ public class PhieuTiepNhanPanel extends JPanel {
                     : " · Đã giao: " + anToan(phieu.getNhanVienKiemTra().getHoTen())
                     + "</b><br>Nhân viên kiểm tra đã nhận thông báo mới.") + "</html>");
             sauKhiLuu.run();
-        } catch (SQLException | RuntimeException ex) { baoLoi(ex); }
+        } catch (SQLException | RuntimeException ex) {
+            baoLoi(ex);
+            if (oNhapLoi != null) {
+                oNhapLoi.scrollRectToVisible(new java.awt.Rectangle(0, 0, oNhapLoi.getWidth(), oNhapLoi.getHeight()));
+                oNhapLoi.requestFocusInWindow();
+            }
+        }
         finally { btnLuu.setEnabled(!daLuu && chkXacNhan.isSelected()); }
+    }
+
+    private IllegalArgumentException loiNhap(JComponent oNhap, String thongBao) {
+        oNhapLoi = oNhap;
+        return new IllegalArgumentException(thongBao);
     }
 
     private void phieuMoi() {
