@@ -5,7 +5,6 @@ import entity.BaoGia;
 import entity.ChiTietSuaChua;
 import entity.HoSoThucHienHangMuc;
 import entity.HoSoThucHienHangMuc.VatTuDaCap;
-import entity.HoSoThucHienHangMuc.VatTuChoCap;
 import entity.PhieuTiepNhan;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -87,13 +86,8 @@ public class ThucHienHangMucPanel extends JPanel {
         add(cuon, BorderLayout.CENTER);
     }
 
-    // Mở đúng việc đang sửa và tải SQL ngoài luồng giao diện.
+    // Mở 03.2 và đọc các vật tư đã cấp cho hạng mục trên luồng nền.
     public void moHangMuc(String maChiTiet) {
-        taiHangMuc(maChiTiet, true);
-    }
-
-    // Tải dữ liệu và hỏi xác nhận xuất kho trước khi hiển thị form 03.2.
-    private void taiHangMuc(String maChiTiet, boolean kiemTraCapVatTu) {
         int lanTai = ++lanMo;
         daSua = false;
         hoSo = null;
@@ -104,11 +98,7 @@ public class ThucHienHangMucPanel extends JPanel {
                 HoSoThucHienHangMuc ketQua = dao.taiHoSo(maChiTiet);
                 SwingUtilities.invokeLater(() -> {
                     if (lanTai == lanMo && isVisible()) {
-                        if (kiemTraCapVatTu && !ketQua.vatTuChoCap().isEmpty()) {
-                            xacNhanVatTuChoCap(ketQua);
-                        } else {
-                            hienHoSo(ketQua);
-                        }
+                        hienHoSo(ketQua);
                     }
                 });
             } catch (SQLException | RuntimeException loi) {
@@ -121,97 +111,6 @@ public class ThucHienHangMucPanel extends JPanel {
         }, "tai-hang-muc-dang-sua");
         luongTai.setDaemon(true);
         luongTai.start();
-    }
-
-    // Thợ xác nhận dòng vật tư nào thực sự thuộc hạng mục đang mở.
-    private void xacNhanVatTuChoCap(HoSoThucHienHangMuc duLieu) {
-        JPanel noiDung = taoCot();
-        noiDung.add(taoNhan(duLieu.hangMuc().getTenHangMuc(),
-                ThemeFlatLaf.FONT_CHU_DAM, ThemeFlatLaf.MAU_CHU_CHINH));
-        themKhoi(noiDung, taoNhan("Chỉ nhập số lượng đã nhận từ kho cho hạng mục này. Để trống các dòng còn lại.",
-                ThemeFlatLaf.FONT_CHU_THUONG, ThemeFlatLaf.MAU_CHU_PHU));
-        Map<VatTuChoCap, JTextField> cacDong = new LinkedHashMap<>();
-        JPanel bang = new JPanel(new GridLayout(0, 1, 0, 6));
-        bang.setOpaque(false);
-        for (VatTuChoCap vatTu : duLieu.vatTuChoCap()) {
-            String ten = vatTu.phuTung().getTenPhuTung() + " (" + vatTu.phuTung().getMaPhuTung() + ")";
-            String gioiHan = dinhDangSo(vatTu.soLuongConLai()) + " " + vatTu.phuTung().getDonViTinh();
-            JPanel dong = new JPanel(new BorderLayout(12, 0));
-            dong.setOpaque(false);
-            JLabel nhan = taoNhan(ten + " · Còn được cấp " + gioiHan,
-                    ThemeFlatLaf.FONT_CHU_THUONG, ThemeFlatLaf.MAU_CHU_CHINH);
-            dong.add(nhan, BorderLayout.CENTER);
-            JTextField oNhap = ThemeFlatLaf.taoOThongTin("SL cấp", 7);
-            nhan.setLabelFor(oNhap);
-            dong.add(oNhap, BorderLayout.EAST);
-            bang.add(dong);
-            cacDong.put(vatTu, oNhap);
-        }
-        if (cacDong.size() > 6) {
-            JScrollPane cuonVatTu = new JScrollPane(bang);
-            cuonVatTu.setPreferredSize(new Dimension(bang.getPreferredSize().width + 20, 220));
-            themKhoi(noiDung, cuonVatTu);
-        } else {
-            themKhoi(noiDung, bang);
-        }
-
-        String[] luaChon = {"Xác nhận cấp", "Mở hạng mục"};
-        while (JOptionPane.showOptionDialog(this, noiDung, "Vật tư đã duyệt chưa cấp",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, luaChon, luaChon[1]) == 0) {
-            Map<String, Double> soLuongCap = docSoLuongCap(cacDong);
-            if (soLuongCap != null) {
-                capVatTuVaMoHangMuc(duLieu.hangMuc(), soLuongCap);
-                return;
-            }
-        }
-        hienHoSo(duLieu);
-    }
-
-    // Bỏ các dòng để trống; chỉ gửi lượng cấp hợp lệ sang DAO.
-    private Map<String, Double> docSoLuongCap(Map<VatTuChoCap, JTextField> cacDong) {
-        Map<String, Double> soLuongCap = new LinkedHashMap<>();
-        for (Map.Entry<VatTuChoCap, JTextField> dong : cacDong.entrySet()) {
-            String soLuong = dong.getValue().getText().trim();
-            if (soLuong.isEmpty()) {
-                continue;
-            }
-            VatTuChoCap vatTu = dong.getKey();
-            double luongCap = docSoLuong(soLuong);
-            if (!vatTu.hopLe(luongCap)) {
-                hienLoi("Kiểm tra số lượng cấp cho " + vatTu.phuTung().getTenPhuTung() + ".");
-                return null;
-            }
-            soLuongCap.put(vatTu.maDong(), luongCap);
-        }
-        if (soLuongCap.isEmpty()) {
-            hienLoi("Nhập số lượng của ít nhất một vật tư để xác nhận cấp.");
-            return null;
-        }
-        return soLuongCap;
-    }
-
-    // Xuất kho ngoài EDT rồi tải lại để 03.2 hiện số đã cấp từ SQL.
-    private void capVatTuVaMoHangMuc(ChiTietSuaChua hangMuc, Map<String, Double> soLuongCap) {
-        String maChiTiet = hangMuc.getMaChiTietSC();
-        dangLuu = true;
-        hienTrangThai("Đang ghi nhận xuất kho…", false);
-        Thread luongCap = new Thread(() -> {
-            try {
-                dao.capVatTu(maChiTiet, hangMuc.getPhieuSuaChua().getMaPhieuSC(), soLuongCap);
-                SwingUtilities.invokeLater(() -> {
-                    dangLuu = false;
-                    taiHangMuc(maChiTiet, false);
-                });
-            } catch (SQLException | RuntimeException loi) {
-                SwingUtilities.invokeLater(() -> {
-                    hienLoi(loi.getMessage());
-                    dangLuu = false;
-                    taiHangMuc(maChiTiet, true);
-                });
-            }
-        }, "cap-vat-tu-hang-muc");
-        luongCap.setDaemon(true);
-        luongCap.start();
     }
 
     // Tránh bỏ mất kết quả và số lượng đang nhập khi người dùng rời màn.
@@ -523,7 +422,8 @@ public class ThucHienHangMucPanel extends JPanel {
     private String moTaBuocTiep(HoSoThucHienHangMuc duLieu, boolean choDuyet) {
         if (duLieu.hangMucConLai().isEmpty()) {
             return choDuyet
-                    ? "Hồ sơ còn đề xuất phát sinh chờ khách duyệt. Xử lý đề xuất trước khi hoàn tất hạng mục cuối."
+                    ? "Có thể báo hoàn tất hạng mục đã sửa. Hồ sơ chỉ chuyển lập hóa đơn sau khi nghiệm thu đạt "
+                            + "và xử lý xong đề xuất chờ khách duyệt."
                     : "Đây là hạng mục cuối. Khi báo hoàn tất, hồ sơ sẽ chuyển sang NV kiểm tra nghiệm thu.";
         }
         ChiTietSuaChua muc = duLieu.hangMucConLai().get(0);
@@ -539,6 +439,7 @@ public class ThucHienHangMucPanel extends JPanel {
             return;
         }
         Map<String, Double> soLuong = new LinkedHashMap<>();
+        boolean coVatTuHoan = false;
         for (Map.Entry<VatTuDaCap, JTextField> o : cacOThucDung.entrySet()) {
             double thucDung = docSoLuong(o.getValue().getText());
             if (!o.getKey().hopLe(thucDung)) {
@@ -547,6 +448,7 @@ public class ThucHienHangMucPanel extends JPanel {
                 return;
             }
             soLuong.put(o.getKey().maCap(), thucDung);
+            coVatTuHoan |= o.getKey().tinhCanHoan(thucDung) > 0;
         }
         String ketQua = txtKetQua.getText().trim();
         if (ketQua.isBlank() || ketQua.length() > 1000) {
@@ -554,7 +456,9 @@ public class ThucHienHangMucPanel extends JPanel {
             txtKetQua.requestFocusInWindow();
             return;
         }
-        if (JOptionPane.showConfirmDialog(this, "Xác nhận hoàn tất và nhập lại kho vật tư còn dư?",
+        String xacNhan = coVatTuHoan ? "Xác nhận hoàn tất hạng mục và hoàn lại vật tư còn dư?"
+                : "Xác nhận đã hoàn tất hạng mục này?";
+        if (JOptionPane.showConfirmDialog(this, xacNhan,
                 "Báo hoàn tất hạng mục", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
             return;
         }

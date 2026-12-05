@@ -221,9 +221,8 @@ public class ChiTietNghiemThuPanel extends JPanel {
         JPanel hangLuu = new JPanel(new BorderLayout(10, 0));
         hangLuu.setOpaque(false);
         hangLuu.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
-        int tong = cacDong.size();
-        JTextArea loiNhac = taoVanBan("Chỉ khi " + tong + "/" + tong
-                + " hạng mục Đạt, hồ sơ mới chuyển sang Lễ tân lập hóa đơn.",
+        JTextArea loiNhac = taoVanBan("Hồ sơ chuyển sang lập hóa đơn khi tất cả hạng mục đạt "
+                + "và đã xử lý xong các phát sinh chờ duyệt.",
                 ThemeFlatLaf.FONT_CHU_NHO_DAM, ThemeFlatLaf.MAU_DO_CHU);
         datDoRongVanBan(loiNhac, 380);
         loiNhac.addComponentListener(new ComponentAdapter() {
@@ -256,7 +255,7 @@ public class ChiTietNghiemThuPanel extends JPanel {
         noiDung.add(Box.createVerticalStrut(8));
         noiDung.add(quyTacTra);
         noiDung.add(Box.createVerticalStrut(8));
-        JTextArea quyTacLuu = taoVanBan("• Khi tất cả hạng mục đạt → Tự bật chấm đỏ sang Lễ tân để lập hóa đơn.",
+        JTextArea quyTacLuu = taoVanBan("• Hạng mục đã khắc phục có thể nghiệm thu lại trong lúc chờ khách duyệt phát sinh.",
                 ThemeFlatLaf.FONT_CHU_NHO, ThemeFlatLaf.MAU_CHU_CHINH);
         noiDung.add(quyTacLuu);
         noiDung.add(Box.createVerticalStrut(8));
@@ -358,7 +357,7 @@ public class ChiTietNghiemThuPanel extends JPanel {
         oThongKe.repaint();
 
         String dichTra = cacTho.size() == 1 ? cacTho.iterator().next().getHoTen() : "thợ phụ trách";
-        String nhanLuu = chuaDat == 0 ? "Lưu & Chuyển lập hóa đơn"
+        String nhanLuu = chuaDat == 0 ? "Lưu kết quả nghiệm thu"
                 : "Lưu & Trả " + chuaDat + " mục chưa đạt về " + dichTra;
         nutLuu.setText(nhanLuu);
         nutLuu.setEnabled(!dangLuu && tong > 0 && chuaChon == 0);
