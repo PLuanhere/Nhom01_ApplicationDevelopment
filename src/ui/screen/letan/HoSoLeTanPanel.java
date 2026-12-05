@@ -22,6 +22,10 @@ import ui.component.ThemeFlatLaf;
 /** Danh sách hồ sơ và bộ lọc theo giai đoạn, mỗi trang lấy tối đa 10 dòng SQL. */
 public class HoSoLeTanPanel extends JPanel {
     private static final long serialVersionUID = 1L;
+    // Chỉ đưa các giai đoạn làm việc tại quầy lên thanh lọc; Tất cả vẫn xem đủ luồng.
+    private static final String[] BO_LOC_LE_TAN = {
+        "", "CHO_KIEM_TRA", "DA_HUY"
+    };
     private final JTextField txtTim = ThemeFlatLaf.taoOTimKiem("Mã hồ sơ / biển số / tên khách / SĐT", 30);
     private final JLabel lblKetQua = new JLabel("Chọn giai đoạn hoặc tìm hồ sơ cần xem.");
     private final DefaultTableModel mau = GiaoDienLeTan.mau("Mã hồ sơ", "Biển số", "Khách hàng", "Ngày nhận",
@@ -40,9 +44,9 @@ public class HoSoLeTanPanel extends JPanel {
         JButton btnThem = ThemeFlatLaf.taoNutChinh("+ Tiếp nhận xe");
         btnThem.addActionListener(e -> tiepNhan.run());
         JPanel pnlDau = new JPanel(new BorderLayout(0, 10)); pnlDau.setOpaque(false);
-        pnlDau.add(GiaoDienLeTan.dau("Hồ sơ sửa chữa", btnThem), BorderLayout.NORTH);
-        JPanel pnlLoc = new JPanel(new GridLayout(0, 5, 6, 5)); pnlLoc.setOpaque(false);
-        for (String tt : HoSoLeTanDAO.TRANG_THAI) {
+        pnlDau.add(GiaoDienLeTan.dau("Hồ sơ tiếp nhận", btnThem), BorderLayout.NORTH);
+        JPanel pnlLoc = new JPanel(new GridLayout(1, BO_LOC_LE_TAN.length, 6, 5)); pnlLoc.setOpaque(false);
+        for (String tt : BO_LOC_LE_TAN) {
             JButton btn = ThemeFlatLaf.taoNutPhu(tt.isEmpty() ? "Tất cả" : HoSoLeTan.tenTrangThai(tt));
             btn.addActionListener(e -> moDanhSach(tt)); nutLoc.add(btn); pnlLoc.add(btn);
         }
@@ -99,7 +103,7 @@ public class HoSoLeTanPanel extends JPanel {
                         GiaoDienLeTan.luc(h.getHanHoanThanh() == null ? p.getGioHen() : h.getHanHoanThanh()) });
             }
             for (int i = 0; i < nutLoc.size(); i++) {
-                String tt = HoSoLeTanDAO.TRANG_THAI[i];
+                String tt = BO_LOC_LE_TAN[i];
                 nutLoc.get(i).setText((tt.isEmpty() ? "Tất cả" : HoSoLeTan.tenTrangThai(tt)) + " (" + dem.get(tt) + ")");
                 nutLoc.get(i).setForeground(tt.equals(trangThai) ? ThemeFlatLaf.MAU_CHINH : ThemeFlatLaf.MAU_CHU_PHU);
             }

@@ -695,8 +695,8 @@ public class MainFrame extends JFrame {
                     "Xử lý ngay các việc có chấm đỏ và thẻ quá giờ hẹn.",
                     "+ Tiếp nhận xe mới (Ctrl+N)", "Hoàng",
                     "Mở hồ sơ vừa nghiệm thu đạt để lập hóa đơn hoặc bấm '+ Tiếp nhận xe mới' khi có khách đến quầy.", true);
-            themMuc(ds, "LT_HO_SO", "Hồ sơ sửa chữa", "01.4",
-                    "Danh sách hồ sơ sửa chữa",
+            themMuc(ds, "LT_HO_SO", "Hồ sơ tiếp nhận", "01.4",
+                    "Danh sách hồ sơ tiếp nhận",
                     "Bấm tab có số đếm để chuyển nhanh từng giai đoạn. Gõ trực tiếp vào ô tìm kiếm để lọc tức thì.",
                     "+ Tiếp nhận xe mới (Ctrl+N)", "Hoàng",
                     "Theo dõi toàn bộ hồ sơ, hàng chờ kiểm tra và chi tiết tiến độ sửa chữa (10 dòng/trang).", false);
