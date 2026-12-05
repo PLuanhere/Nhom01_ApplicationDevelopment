@@ -19,6 +19,8 @@ import java.util.Map;
 
 /** Tra cứu hồ sơ cho lễ tân; chỉ đọc trạng thái do các nghiệp vụ nguồn quyết định. */
 public class HoSoLeTanDAO {
+    public enum SapXepNgayNhan { MOI_NHAT, CU_NHAT }
+
     public static final String[] TRANG_THAI = { "", "CHO_KIEM_TRA", "DANG_KIEM_TRA", "CHO_BAO_GIA",
             "CHO_DUYET_GIA", "DANG_SUA_CHUA", "CHO_NGHIEM_THU", "CHO_THANH_TOAN", "DA_BAN_GIAO", "DA_HUY" };
     private static final String NGUON = " FROM dbo.PhieuTiepNhan p JOIN dbo.KhachHang k ON k.MaKH=p.MaKH "
@@ -39,10 +41,14 @@ public class HoSoLeTanDAO {
             + "WHERE s.MaPhieuTiepNhan=p.MaPhieu AND h.TrangThai NOT IN ('DA_THANH_TOAN','MIEN_THU_0D'))) THEN 1 ELSE 0 END AS DuocQuayLai";
 
     public List<HoSoLeTan> layTrang(String tuKhoa, String trangThai, String maXe, int trang) throws SQLException {
+        return layTrang(tuKhoa, trangThai, maXe, trang, SapXepNgayNhan.MOI_NHAT);
+    }
+
+    public List<HoSoLeTan> layTrang(String tuKhoa, String trangThai, String maXe, int trang,
+                                  SapXepNgayNhan sapXep) throws SQLException {
         KhachHangDAO.kiemTraQuyen();
         List<HoSoLeTan> ds = new ArrayList<>();
-        String sql = "SELECT " + COT + NGUON + dieuKien() + locDacBiet(trangThai) + " ORDER BY p.ThoiGianNhan DESC,p.MaPhieu DESC "
-                + "OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY";
+        String sql = sqlLayTrang(trangThai, sapXep);
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
             ganLoc(ps, tuKhoa, trangThai, maXe);
             ps.setInt(9, Math.max(0, trang - 1) * 10);
@@ -51,6 +57,13 @@ public class HoSoLeTanDAO {
             }
         }
         return ds;
+    }
+
+    private String sqlLayTrang(String trangThai, SapXepNgayNhan sapXep) {
+        String thuTu = sapXep == SapXepNgayNhan.CU_NHAT ? "ASC" : "DESC";
+        return "SELECT " + COT + NGUON + dieuKien() + locDacBiet(trangThai)
+                + " ORDER BY p.ThoiGianNhan " + thuTu + ",p.MaPhieu " + thuTu
+                + " OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY";
     }
 
     private String locDacBiet(String tt) {
