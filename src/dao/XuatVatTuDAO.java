@@ -35,7 +35,22 @@ class XuatVatTuDAO {
               AND d.DaChon = 1 AND d.LoaiHangMuc = 'PHU_TUNG'
             GROUP BY sc.MaPhieuSC, p.MaPhuTung, p.TenPhuTung, d.DonGia, dc.SoLuong
             HAVING SUM(d.SoLuong) > COALESCE(dc.SoLuong, 0)
-            ORDER BY p.MaPhuTung, d.DonGia
+            UNION ALL
+            SELECT sc.MaPhieuSC,p.MaPhuTung,p.TenPhuTung,ps.DonGiaVatTuDuKien,
+                   ps.SoLuong-COALESCE(dc.SoLuong,0) AS SoLuongCon
+            FROM dbo.ChiTietSuaChua c
+            JOIN dbo.PhieuSuaChua sc ON sc.MaPhieuSC=c.MaPhieuSC
+            JOIN dbo.PhieuTiepNhan tn ON tn.MaPhieu=sc.MaPhieuTiepNhan
+            JOIN dbo.DeXuatPhatSinh ps ON ps.MaPhatSinh=c.MaPhatSinh AND ps.MaPhieuSC=sc.MaPhieuSC
+            JOIN dbo.PhuTung p ON p.MaPhuTung=ps.MaPhuTung
+            LEFT JOIN DaCap dc ON dc.MaPhieuSC=sc.MaPhieuSC AND dc.MaChiTietSC=c.MaChiTietSC
+                AND dc.MaPhuTung=ps.MaPhuTung AND dc.DonGia=ps.DonGiaVatTuDuKien
+            WHERE ps.LoaiPhatSinh='TRONG_SUA_CHUA' AND ps.TrangThai='DA_DONG_Y'
+                AND c.LaPhatSinh=1 AND tn.TrangThaiHoSo='DANG_SUA_CHUA'
+                AND sc.TrangThai IN ('DANG_SUA','CAN_SUA_LAI')
+                AND c.TrangThaiSua='DANG_SUA' AND c.TrangThaiPhanCong='DA_GIAO'
+                AND c.MaThoThucHien=? AND c.MaChiTietSC=? AND ps.SoLuong>COALESCE(dc.SoLuong,0)
+            ORDER BY MaPhuTung, DonGia
             """;
 
     // Cấp phần còn lại trong giao dịch bắt đầu sửa hoặc khi mở lại việc đang sửa từ bản cũ.
@@ -51,6 +66,8 @@ class XuatVatTuDAO {
         try (PreparedStatement lenh = ketNoi.prepareStatement(SQL_CHO_CAP)) {
             lenh.setString(1, maTho);
             lenh.setString(2, maChiTiet);
+            lenh.setString(3, maTho);
+            lenh.setString(4, maChiTiet);
             try (ResultSet dong = lenh.executeQuery()) {
                 while (dong.next()) {
                     danhSach.add(new VatTuChoCap(dong.getString("MaPhieuSC"), dong.getString("MaPhuTung"),

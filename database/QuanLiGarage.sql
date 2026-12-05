@@ -347,6 +347,7 @@ CREATE TABLE dbo.ChiTietSuaChua (
     LyDoChuaDat        NVARCHAR(1000) NOT NULL DEFAULT N'',
     SoLanSuaLai        INT            NOT NULL DEFAULT 0,
     LaPhatSinh         BIT            NOT NULL DEFAULT 0,
+    MaPhatSinh         VARCHAR(30)    NULL,
     CONSTRAINT FK_CTSC_PSC        FOREIGN KEY (MaPhieuSC)      REFERENCES dbo.PhieuSuaChua(MaPhieuSC),
     CONSTRAINT FK_CTSC_DichVu     FOREIGN KEY (MaDichVu)       REFERENCES dbo.DichVu(MaDichVu),
     CONSTRAINT FK_CTSC_KyNang     FOREIGN KEY (MaKyNangYeuCau) REFERENCES dbo.KyNang(MaKyNang),
@@ -402,6 +403,8 @@ CREATE TABLE dbo.DeXuatPhatSinh (
     MaPhuTung        VARCHAR(20)    NULL,
     SoLuong          DECIMAL(10,2)  NOT NULL DEFAULT 1,
     DonGiaDuKien     BIGINT         NOT NULL DEFAULT 0,
+    GiaCongDuKien    BIGINT         NOT NULL DEFAULT 0,
+    DonGiaVatTuDuKien BIGINT        NOT NULL DEFAULT 0,
     ThoiGianThemPhut INT            NOT NULL DEFAULT 0,
     TrangThai        VARCHAR(25)    NOT NULL DEFAULT 'CHO_KHACH_DUYET',
     NguoiBao         VARCHAR(20)    NOT NULL,
@@ -413,8 +416,14 @@ CREATE TABLE dbo.DeXuatPhatSinh (
     CONSTRAINT FK_PS_NguoiBao  FOREIGN KEY (NguoiBao)  REFERENCES dbo.NhanVien(MaNhanVien),
     CONSTRAINT CK_PS_Loai      CHECK (LoaiPhatSinh IN ('TRONG_SUA_CHUA', 'SUA_THEM_TRUOC_GIAO')),
     CONSTRAINT CK_PS_TrangThai CHECK (TrangThai IN ('CHO_KHACH_DUYET', 'DA_DONG_Y', 'TU_CHOI')),
-    CONSTRAINT CK_PS_HopLe     CHECK (SoLuong > 0 AND DonGiaDuKien >= 0 AND ThoiGianThemPhut >= 0)
+    CONSTRAINT CK_PS_HopLe     CHECK (SoLuong > 0 AND DonGiaDuKien >= 0 AND ThoiGianThemPhut >= 0),
+    CONSTRAINT CK_PS_GiaTach   CHECK (GiaCongDuKien >= 0 AND DonGiaVatTuDuKien >= 0)
 );
+GO
+
+ALTER TABLE dbo.ChiTietSuaChua ADD CONSTRAINT FK_CTSC_PhatSinh
+    FOREIGN KEY (MaPhatSinh) REFERENCES dbo.DeXuatPhatSinh(MaPhatSinh);
+CREATE UNIQUE INDEX UX_CTSC_PhatSinh ON dbo.ChiTietSuaChua(MaPhatSinh) WHERE MaPhatSinh IS NOT NULL;
 GO
 
 -- ============================================================================

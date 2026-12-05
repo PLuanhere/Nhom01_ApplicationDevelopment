@@ -413,8 +413,13 @@ public class BaoGiaDAO {
         }
     }
 
-    private LocalDateTime phanCong(Connection c, String maSC, ChiTietBaoGia d, int phut,
+    LocalDateTime phanCong(Connection c, String maSC, ChiTietBaoGia d, int phut,
                                    LocalDateTime bayGio, List<String> ketQua) throws SQLException {
+        return phanCong(c, maSC, d, phut, bayGio, ketQua, null);
+    }
+
+    LocalDateTime phanCong(Connection c, String maSC, ChiTietBaoGia d, int phut,
+                          LocalDateTime bayGio, List<String> ketQua, String maPhatSinh) throws SQLException {
         String sql = "SELECT n.MaNhanVien,n.HoTen FROM dbo.NhanVien n WITH(UPDLOCK,HOLDLOCK) "
                 + "JOIN dbo.TaiKhoan t WITH(UPDLOCK,HOLDLOCK) ON t.MaNhanVien=n.MaNhanVien "
                 + "JOIN dbo.NhanVienKyNang k ON k.MaNhanVien=n.MaNhanVien "
@@ -447,10 +452,10 @@ public class BaoGiaDAO {
         LocalDateTime xong = lucChon.plusMinutes(phut);
         boolean cho = lucChon.isAfter(bayGio);
         ghi(c, "INSERT dbo.ChiTietSuaChua(MaChiTietSC,MaPhieuSC,MaDichVu,MaKyNangYeuCau,TenHangMuc,"
-                + "DonGiaCong,ThoiGianDuKienPhut,MaThoThucHien,TrangThaiPhanCong,ThoiDiemDuKienBatDau,ThoiDiemDuKienXong) "
-                + "VALUES(?,?,?,?,?,?,?,?,?,?,?)", ma, maSC, d.getDichVu().getMaDichVu(), d.getDichVu().getKyNang().getMaKyNang(),
+                + "DonGiaCong,ThoiGianDuKienPhut,MaThoThucHien,TrangThaiPhanCong,ThoiDiemDuKienBatDau,ThoiDiemDuKienXong,MaPhatSinh,LaPhatSinh) "
+                + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", ma, maSC, d.getDichVu().getMaDichVu(), d.getDichVu().getKyNang().getMaKyNang(),
                 d.getTenHangMuc(), d.getThanhTien(), phut, chon.getMaNhanVien(), cho ? "HANG_CHO" : "DA_GIAO",
-                Timestamp.valueOf(lucChon), Timestamp.valueOf(xong));
+                Timestamp.valueOf(lucChon), Timestamp.valueOf(xong), maPhatSinh, maPhatSinh != null);
         new ThongBaoDAO().taoThongBao(c, chon.getMaNhanVien(), "Hạng mục mới " + ma,
                 d.getTenHangMuc(), cho ? "HANG_CHO" : "SUA_CHUA", ma);
         ketQua.add(d.getTenHangMuc() + " · " + chon.getHoTen() + " · " + (cho ? "Hàng chờ" : "Đã giao")
