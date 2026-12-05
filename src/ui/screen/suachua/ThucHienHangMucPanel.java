@@ -337,10 +337,10 @@ public class ThucHienHangMucPanel extends JPanel {
         dong.themCot(taoNhan(dinhDangSo(vatTu.daCap()) + " " + donVi,
                 ThemeFlatLaf.FONT_CHU_THUONG, ThemeFlatLaf.MAU_CHU_PHU), 1);
 
-        JTextField oNhap = ThemeFlatLaf.taoOThongTin("", 7);
+        JTextField oNhap = ThemeFlatLaf.taoOThongTin("", 0);
         oNhap.setFont(ThemeFlatLaf.FONT_CHU_DAM);
         oNhap.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
-        oNhap.setHorizontalAlignment(JTextField.RIGHT);
+        oNhap.setHorizontalAlignment(JTextField.CENTER);
         if (vatTu.thucDung() > 0 || vatTu.tinhConLai() == 0) {
             oNhap.setText(dinhDangSo(vatTu.thucDung()));
         }
@@ -348,10 +348,12 @@ public class ThucHienHangMucPanel extends JPanel {
         oNhap.setToolTipText("Nhập từ 0 đến " + dinhDangSo(vatTu.tinhConLai()) + " " + donVi + ".");
         JPanel oNhapVaDonVi = new JPanel(new BorderLayout(6, 0));
         oNhapVaDonVi.setOpaque(false);
-        oNhap.setPreferredSize(new Dimension(oNhap.getPreferredSize().width, 30));
+        int rongSo = oNhap.getFontMetrics(oNhap.getFont()).stringWidth("00000000,00");
+        java.awt.Insets demNhap = oNhap.getInsets();
+        oNhap.setPreferredSize(new Dimension(rongSo + demNhap.left + demNhap.right + 4, 30));
         oNhapVaDonVi.add(oNhap, BorderLayout.CENTER);
-        oNhapVaDonVi.add(taoNhan(donVi, ThemeFlatLaf.FONT_CHU_NHO, ThemeFlatLaf.MAU_CHU_PHU), BorderLayout.EAST);
-        dong.themCotCanGiuaDoc(oNhapVaDonVi, 2);
+        oNhapVaDonVi.add(taoNhan(donVi, ThemeFlatLaf.FONT_CHU_THUONG, ThemeFlatLaf.MAU_CHU_CHINH), BorderLayout.EAST);
+        dong.themCotGon(oNhapVaDonVi, 2);
 
         JLabel hoan = taoNhan("", ThemeFlatLaf.FONT_CHU_THUONG, ThemeFlatLaf.MAU_CHU_PHU);
         dong.themCot(hoan, 3);
