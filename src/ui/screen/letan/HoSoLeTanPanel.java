@@ -68,6 +68,26 @@ public class HoSoLeTanPanel extends JPanel {
                 setText(GiaoDienLeTan.luc((LocalDateTime) giaTri));
             }
         });
+        int[] doRongCot = {135, 110, 150, 150, 190, 160, 65, 150};
+        for (int i = 0; i < doRongCot.length; i++) {
+            tbl.getColumnModel().getColumn(i).setPreferredWidth(doRongCot[i]);
+            tbl.getColumnModel().getColumn(i).setMinWidth(i == 6 ? 55 : i == 4 ? 160 : 90);
+        }
+        tbl.getColumnModel().getColumn(6).setMaxWidth(75);
+        tbl.setRowHeight(Math.max(tbl.getRowHeight(), 48));
+        tbl.getColumnModel().getColumn(4).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable bang, Object giaTri, boolean chon,
+                    boolean focus, int dong, int cot) {
+                JLabel lbl = (JLabel) super.getTableCellRendererComponent(bang, giaTri, chon, focus, dong, cot);
+                String chu = giaTri == null ? "" : giaTri.toString();
+                String anToan = chu.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+                int rong = Math.max(120, bang.getColumnModel().getColumn(cot).getWidth() - 18);
+                lbl.setText("<html><div style='width:" + rong + "px'>" + anToan + "</div></html>");
+                lbl.setToolTipText(chu);
+                return lbl;
+            }
+        });
         btnThem.addActionListener(e -> tiepNhan.run());
         add(GiaoDienLeTan.dau("Hồ sơ tiếp nhận", btnThem), BorderLayout.NORTH);
         JPanel pnlLoc = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6)) {
