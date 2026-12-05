@@ -531,6 +531,7 @@ public class HoaDonDAO {
                 LEFT JOIN dbo.PhuTung pt ON pt.MaPhuTung = ps.MaPhuTung
                 WHERE ps.MaPhieuSC = ? AND ps.TrangThai = 'DA_DONG_Y'
                   AND ps.LoaiPhatSinh = 'TRONG_SUA_CHUA'
+                  AND NOT EXISTS (SELECT 1 FROM dbo.ChiTietSuaChua ct WHERE ct.MaPhatSinh=ps.MaPhatSinh)
                 ORDER BY LoaiDong, TenHangMuc
                 """;
         List<DuLieuChiTietHoaDon> danhSach = new ArrayList<>();

@@ -238,6 +238,7 @@ public class BaoGiaDAO {
                     ghi(c, "UPDATE dbo.BaoGia SET TrangThai='YEU_CAU_SUA' WHERE MaBaoGia=?", hienTai.getMaBaoGia());
                 }
                 kiemTraDanhMuc(c, dong);
+                kiemTraTonKhiLuu(c, dong);
                 ma = goc + "-V" + phien;
                 ghi(c, "INSERT dbo.BaoGia(MaBaoGia,MaBaoGiaGoc,PhienBan,MaBaoCao,MaPhieuTiepNhan,NguoiLap,"
                         + "ThoiGianDuKienPhut,TrangThai) VALUES(?,?,?,?,?,?,?,'CHO_KHACH_DUYET')",
@@ -255,6 +256,54 @@ public class BaoGiaDAO {
             finally { c.setAutoCommit(tuDong); }
         }
         return timTheoMa(ma);
+    }
+
+    /** Đọc tồn hiện tại để form đối chiếu trước khi lưu, chưa giữ chỗ vật tư. */
+    public java.util.Map<String, Double> layTonKhaDung(List<ChiTietBaoGia> dong) throws SQLException {
+        quyen();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return docTonKhaDung(c, dong, false);
+        }
+    }
+
+    /** Phân biệt tồn vừa đổi để giao diện tải lại và sửa đúng ô số lượng. */
+    public static class TonKhoThayDoiException extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+        public TonKhoThayDoiException(String thongBao) { super(thongBao); }
+    }
+
+    private java.util.Map<String, Double> docTonKhaDung(Connection c, List<ChiTietBaoGia> dong,
+                                                       boolean khoa) throws SQLException {
+        java.util.Map<String, Double> ton = new java.util.LinkedHashMap<>();
+        String sql = "SELECT SoLuongTon-SoLuongGiuCho FROM dbo.PhuTung "
+                + (khoa ? "WITH(UPDLOCK,HOLDLOCK) " : "") + "WHERE MaPhuTung=? AND HoatDong=1";
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            for (ChiTietBaoGia d : dong) {
+                if (d.getPhuTung() == null) { continue; }
+                String ma = d.getPhuTung().getMaPhuTung();
+                if (ton.containsKey(ma)) { continue; }
+                ps.setString(1, ma);
+                try (ResultSet rs = ps.executeQuery()) {
+                    ton.put(ma, rs.next() ? Math.max(0, rs.getDouble(1)) : 0.0);
+                }
+            }
+        }
+        return ton;
+    }
+
+    private void kiemTraTonKhiLuu(Connection c, List<ChiTietBaoGia> dong) throws SQLException {
+        java.util.Map<String, Double> conLai = docTonKhaDung(c, dong, true);
+        for (ChiTietBaoGia d : dong) {
+            if (d.getPhuTung() == null) { continue; }
+            String ma = d.getPhuTung().getMaPhuTung();
+            double ton = conLai.getOrDefault(ma, 0.0);
+            if (d.getSoLuong() > ton + 0.000001) {
+                throw new TonKhoThayDoiException(d.getTenHangMuc()
+                        + ": tồn khả dụng vừa thay đổi, chỉ còn " + ton + " " + d.getDonViTinh()
+                        + ". Kiểm tra lại số lượng rồi lưu lại.");
+            }
+            conLai.put(ma, Math.max(0, ton - d.getSoLuong()));
+        }
     }
 
     /** Chốt giá, giữ kho và phát hành đúng một lệnh trong cùng transaction. */
@@ -364,8 +413,13 @@ public class BaoGiaDAO {
         }
     }
 
-    private LocalDateTime phanCong(Connection c, String maSC, ChiTietBaoGia d, int phut,
+    LocalDateTime phanCong(Connection c, String maSC, ChiTietBaoGia d, int phut,
                                    LocalDateTime bayGio, List<String> ketQua) throws SQLException {
+        return phanCong(c, maSC, d, phut, bayGio, ketQua, null);
+    }
+
+    LocalDateTime phanCong(Connection c, String maSC, ChiTietBaoGia d, int phut,
+                          LocalDateTime bayGio, List<String> ketQua, String maPhatSinh) throws SQLException {
         String sql = "SELECT n.MaNhanVien,n.HoTen FROM dbo.NhanVien n WITH(UPDLOCK,HOLDLOCK) "
                 + "JOIN dbo.TaiKhoan t WITH(UPDLOCK,HOLDLOCK) ON t.MaNhanVien=n.MaNhanVien "
                 + "JOIN dbo.NhanVienKyNang k ON k.MaNhanVien=n.MaNhanVien "
@@ -398,10 +452,10 @@ public class BaoGiaDAO {
         LocalDateTime xong = lucChon.plusMinutes(phut);
         boolean cho = lucChon.isAfter(bayGio);
         ghi(c, "INSERT dbo.ChiTietSuaChua(MaChiTietSC,MaPhieuSC,MaDichVu,MaKyNangYeuCau,TenHangMuc,"
-                + "DonGiaCong,ThoiGianDuKienPhut,MaThoThucHien,TrangThaiPhanCong,ThoiDiemDuKienBatDau,ThoiDiemDuKienXong) "
-                + "VALUES(?,?,?,?,?,?,?,?,?,?,?)", ma, maSC, d.getDichVu().getMaDichVu(), d.getDichVu().getKyNang().getMaKyNang(),
+                + "DonGiaCong,ThoiGianDuKienPhut,MaThoThucHien,TrangThaiPhanCong,ThoiDiemDuKienBatDau,ThoiDiemDuKienXong,MaPhatSinh,LaPhatSinh) "
+                + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", ma, maSC, d.getDichVu().getMaDichVu(), d.getDichVu().getKyNang().getMaKyNang(),
                 d.getTenHangMuc(), d.getThanhTien(), phut, chon.getMaNhanVien(), cho ? "HANG_CHO" : "DA_GIAO",
-                Timestamp.valueOf(lucChon), Timestamp.valueOf(xong));
+                Timestamp.valueOf(lucChon), Timestamp.valueOf(xong), maPhatSinh, maPhatSinh != null);
         new ThongBaoDAO().taoThongBao(c, chon.getMaNhanVien(), "Hạng mục mới " + ma,
                 d.getTenHangMuc(), cho ? "HANG_CHO" : "SUA_CHUA", ma);
         ketQua.add(d.getTenHangMuc() + " · " + chon.getHoTen() + " · " + (cho ? "Hàng chờ" : "Đã giao")

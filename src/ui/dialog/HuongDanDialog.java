@@ -61,7 +61,7 @@ public class HuongDanDialog extends JDialog {
         tab.addTab("Quy trình 6 bước", cuon(quyTrinh()));
         tab.addTab("Lễ tân", cuon(vaiTro("Lễ tân · Nhận xe đến bàn giao",
                 "1. Tiếp nhận xe", "Tra cứu một phần tên, mã khách hoặc SĐT; chọn khách rồi chọn xe. "
-                        + "Chưa có hồ sơ thì dùng Thêm khách mới / Thêm xe mới; nội dung phiếu được giữ.",
+                        + "Chưa có hồ sơ thì tạo tại trang Khách hàng & xe, sau đó quay lại tra cứu để lập phiếu.",
                 "2. Đối chiếu và lưu", "Ghi kilomet, yêu cầu, tài sản và hiện trạng cụ thể. Khách xác nhận rồi mới lưu. "
                         + "Hệ thống tự phân người kiểm tra; nếu bận, theo dõi giờ dự kiến trong Hồ sơ tiếp nhận.",
                 "3. Thu tiền và giao xe", "Trong Hóa đơn, chọn phiếu đủ điều kiện để lập chứng từ, kiểm tra số phải thu "
