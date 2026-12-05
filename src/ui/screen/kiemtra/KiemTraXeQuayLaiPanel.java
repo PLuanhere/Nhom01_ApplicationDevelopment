@@ -92,9 +92,6 @@ public class KiemTraXeQuayLaiPanel extends JPanel {
         nutQuayLai.setForeground(ThemeFlatLaf.MAU_CHINH);
         nutQuayLai.setIcon(BieuTuongUtil.iconMuiTenTrai(13, ThemeFlatLaf.MAU_CHINH));
         nutQuayLai.setIconTextGap(4);
-        nutQuayLai.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
-        nutQuayLai.putClientProperty(FlatClientProperties.STYLE,
-                "arc: 10; margin: 5,8,5,10; borderColor: #D1DFDC");
         nutQuayLai.addActionListener(e -> {
             if (coTheRoiTrang()) {
                 quayLai.run();
@@ -105,9 +102,8 @@ public class KiemTraXeQuayLaiPanel extends JPanel {
         phanLoai.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
         phanLoai.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
         phanLoai.setBackground(Color.WHITE);
-        phanLoai.setPreferredSize(new Dimension(100, 33));
         phanLoai.putClientProperty(FlatClientProperties.STYLE,
-                "arc: 10; buttonStyle: none; padding: 4,8,4,8");
+                "arc: 10; padding: 4,10,4,10; borderColor: #D1DFDC; focusedBorderColor: #116653");
         phanLoai.setRenderer(new DefaultListCellRenderer() {
             private static final long serialVersionUID = 1L;
 
@@ -115,6 +111,7 @@ public class KiemTraXeQuayLaiPanel extends JPanel {
             public Component getListCellRendererComponent(JList<?> danhSach, Object giaTri, int viTri,
                     boolean duocChon, boolean coFocus) {
                 super.getListCellRendererComponent(danhSach, giaTri, viTri, duocChon, coFocus);
+                setFont(ThemeFlatLaf.FONT_CHU_THUONG);
                 setText(giaTri == null ? "Chọn phân loại nguyên nhân" : giaTri.toString());
                 if (viTri >= 0) {
                     setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
@@ -159,7 +156,6 @@ public class KiemTraXeQuayLaiPanel extends JPanel {
         JPanel trang = taoCot();
         trang.setBorder(BorderFactory.createEmptyBorder(15, 22, 15, 22));
         themKhoi(trang, taoTieuDe(), 12);
-        themKhoi(trang, taoTienTrinh(), 12);
         themKhoi(trang, taoThongTinXe(), 12);
         JPanel than = new JPanel(new BorderLayout(16, 0));
         than.setOpaque(false);
@@ -200,30 +196,6 @@ public class KiemTraXeQuayLaiPanel extends JPanel {
                 ThemeFlatLaf.FONT_TIEU_DE_LON, ThemeFlatLaf.MAU_CHU_CHINH), BorderLayout.CENTER);
         hang.add(canGiua(taoNhanCanhBao("Xe quay lại sau bàn giao")), BorderLayout.EAST);
         return hang;
-    }
-
-    // Dùng đệm dọc 12 ở ngoài thanh, đồng bộ các màn đã làm.
-    private JPanel taoTienTrinh() {
-        String[] cacBuoc = {"1 Tiếp nhận", "2 Kiểm tra & Báo giá", "3 Sửa chữa",
-                "4 Nghiệm thu", "5 Hóa đơn & Thu tiền", "6 Bàn giao"};
-        TheBoGocPanel thanh = taoThe(6, 12, 14);
-        JPanel hang = new JPanel();
-        hang.setOpaque(false);
-        hang.setLayout(new BoxLayout(hang, BoxLayout.X_AXIS));
-        for (int viTri = 0; viTri < cacBuoc.length; viTri++) {
-            if (viTri > 0) {
-                hang.add(Box.createHorizontalGlue());
-            }
-            if (viTri < 2) {
-                Color nen = viTri == 1 ? ThemeFlatLaf.MAU_CHINH : ThemeFlatLaf.MAU_CHINH_NHE;
-                Color chu = viTri == 1 ? Color.WHITE : ThemeFlatLaf.MAU_CHINH;
-                hang.add(taoNhanMau(cacBuoc[viTri], nen, chu, null));
-            } else {
-                hang.add(taoNhan(cacBuoc[viTri], ThemeFlatLaf.FONT_CHU_NHO, ThemeFlatLaf.MAU_CHU_PHU));
-            }
-        }
-        thanh.add(hang);
-        return thanh;
     }
 
     // Tóm tắt phương tiện, khách hàng và trạng thái đối chiếu hiện tại.

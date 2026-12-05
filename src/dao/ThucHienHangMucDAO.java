@@ -80,16 +80,31 @@ public class ThucHienHangMucDAO {
         }
     }
 
-    // Mở đúng hạng mục đang sửa của tài khoản hiện tại.
+    // Mở đúng hạng mục và cấp bù phần báo giá còn giữ chỗ nếu hạng mục đã bắt đầu từ bản cũ.
     public HoSoThucHienHangMuc taiHoSo(String maChiTiet) throws SQLException {
         String maTho = layMaTho();
-        try (Connection ketNoi = ConnectDB.getInstance().moKetNoiDocNganHan()) {
-            HangMucDangSua duLieu = docHangMuc(ketNoi, maChiTiet, maTho);
-            ChiTietSuaChua hangMuc = duLieu.hangMuc();
-            String maPhieu = hangMuc.getPhieuSuaChua().getMaPhieuSC();
-            return new HoSoThucHienHangMuc(hangMuc, docVatTu(ketNoi, maChiTiet, maPhieu),
-                    docHangMucConLai(ketNoi, maPhieu, maChiTiet), coPhatSinhChoDuyet(ketNoi, maPhieu),
-                    duLieu.nguoiKiemTra());
+        try (Connection ketNoi = ConnectDB.getInstance().moKetNoiGiaoDich()) {
+            ketNoi.setAutoCommit(false);
+            try {
+                khoaNhanVien(ketNoi, maTho);
+                HangMucDangSua duLieu = docHangMuc(ketNoi, maChiTiet, maTho);
+                ChiTietSuaChua hangMuc = duLieu.hangMuc();
+                String maPhieu = hangMuc.getPhieuSuaChua().getMaPhieuSC();
+                khoaPhieu(ketNoi, maPhieu, maChiTiet, maTho);
+                new XuatVatTuDAO().capTheoPhieu(ketNoi, maChiTiet, maTho);
+                HoSoThucHienHangMuc hoSo = new HoSoThucHienHangMuc(hangMuc, docVatTu(ketNoi, maChiTiet, maPhieu),
+                        docHangMucConLai(ketNoi, maPhieu, maChiTiet), coPhatSinhChoDuyet(ketNoi, maPhieu),
+                        duLieu.nguoiKiemTra());
+                ketNoi.commit();
+                return hoSo;
+            } catch (SQLException | RuntimeException loi) {
+                try {
+                    ketNoi.rollback();
+                } catch (SQLException loiHoanTac) {
+                    loi.addSuppressed(loiHoanTac);
+                }
+                throw loi;
+            }
         }
     }
 

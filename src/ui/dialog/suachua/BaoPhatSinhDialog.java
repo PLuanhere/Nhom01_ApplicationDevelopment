@@ -59,7 +59,8 @@ public class BaoPhatSinhDialog extends JDialog {
         btnDong.addActionListener(suKien -> huy());
         getRootPane().registerKeyboardAction(suKien -> huy(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
-        setSize(new Dimension(560, 410));
+        pack();
+        setSize(Math.max(560, getWidth()), Math.max(410, getHeight()));
         setLocationRelativeTo(chuSoHuu);
     }
 
@@ -192,10 +193,23 @@ public class BaoPhatSinhDialog extends JDialog {
         }
         TheBoGocPanel khung = new TheBoGocPanel(new BorderLayout(), 5,
                 nhap ? Color.WHITE : ThemeFlatLaf.MAU_NEN_CHI_DOC,
-                nhap ? ThemeFlatLaf.MAU_CHINH : ThemeFlatLaf.MAU_VIEN);
+                ThemeFlatLaf.MAU_VIEN);
         khung.setBorder(BorderFactory.createEmptyBorder(7, 10, 6, 10));
         khung.setPreferredSize(new Dimension(0, cao));
         khung.add(noiDung);
+        if (nhap) {
+            txtNoiDung.addFocusListener(new java.awt.event.FocusAdapter() {
+                @Override
+                public void focusGained(java.awt.event.FocusEvent e) {
+                    khung.setMauVienBoGoc(ThemeFlatLaf.MAU_CHINH);
+                }
+
+                @Override
+                public void focusLost(java.awt.event.FocusEvent e) {
+                    khung.setMauVienBoGoc(ThemeFlatLaf.MAU_VIEN);
+                }
+            });
+        }
         return khung;
     }
 

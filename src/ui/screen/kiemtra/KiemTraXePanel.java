@@ -21,7 +21,6 @@ import java.awt.BasicStroke;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.GridLayout;
 import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import javax.swing.Scrollable;
@@ -57,13 +56,14 @@ import javax.swing.text.JTextComponent;
 import ui.component.NhanBoGocLabel;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
+import ui.component.DongBangPanel;
+import ui.component.BangTuyBienPanel;
 
 // Màn 02.3: ghi kết quả kiểm tra trực tiếp trên từng hạng mục.
 public class KiemTraXePanel extends JPanel {
     private static final long serialVersionUID = 1L;
-    private static final Color NEN_TIEU_DE_BANG = new Color(0xE8EFED);
     private static final DateTimeFormatter DINH_DANG_GIO = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
-    private static final int[] DO_RONG_COT = {235, 235, 530};
+    private static final double[] DO_RONG_COT = {235, 235, 530};
 
     private final TaiKhoan taiKhoan;
     private final PhieuTiepNhan phieu;
@@ -72,7 +72,8 @@ public class KiemTraXePanel extends JPanel {
     private final Runnable capNhatThongBao;
     private final KiemTraXeDAO dao = new KiemTraXeDAO();
     private final JPanel noiDung = new NoiDungCuon();
-    private final JPanel danhSach = taoCot();
+    private final BangTuyBienPanel danhSach = BangTuyBienPanel.taoTrongTrang(DongBangPanel.taoDauBang(DO_RONG_COT,
+            "HẠNG MỤC KIỂM TRA", "TRẠNG THÁI", "KẾT QUẢ / LÝ DO CHƯA KIỂM TRA"));
     private final List<DongHangMuc> cacDong = new ArrayList<>();
     private final JCheckBox locChuaKiemTra = new JCheckBox("Chỉ mục chưa kiểm tra");
     private final JButton btnThem = ThemeFlatLaf.taoNutPhu("+ Thêm dòng hạng mục (Inline)");
@@ -204,10 +205,9 @@ public class KiemTraXePanel extends JPanel {
         noiDung.removeAll();
         cacDong.clear();
         for (ChiTietKiemTra muc : duLieu.getHangMuc()) {
-            cacDong.add(new DongHangMuc(muc));
+            cacDong.add(new DongHangMuc(muc, false));
         }
         themKhoi(noiDung, taoTieuDe(), 12);
-        themKhoi(noiDung, taoTienTrinh(), 12);
         themKhoi(noiDung, taoTomTat(), 12);
 
         JPanel cotTrai = new JPanel(new BorderLayout());
@@ -243,26 +243,10 @@ public class KiemTraXePanel extends JPanel {
         return thanh;
     }
 
-    // Thanh tiến trình gồm sáu bước, tô xanh bước hiện tại.
-    private JPanel taoTienTrinh() {
-        TheBoGocPanel the = taoThe(new GridLayout(1, 6), 8);
-        the.setBorder(BorderFactory.createEmptyBorder(12, 8, 12, 8));
-        String[] buoc = {"1 Tiếp nhận", "2 Kiểm tra & Báo giá", "3 Sửa chữa",
-            "4 Nghiệm thu", "5 Hóa đơn & Thu tiền", "6 Bàn giao"};
-        for (int i = 0; i < buoc.length; i++) {
-            JComponent nhan = i < 2
-                    ? taoNhanMau(buoc[i], i == 0 ? ThemeFlatLaf.MAU_CHINH_NHE : ThemeFlatLaf.MAU_CHINH,
-                            i == 0 ? ThemeFlatLaf.MAU_CHINH : Color.WHITE)
-                    : taoNhan(buoc[i], ThemeFlatLaf.FONT_CHU_NHO, ThemeFlatLaf.MAU_CHU_PHU);
-            the.add(canGiua(nhan));
-        }
-        return the;
-    }
-
     // Khối tóm tắt xe, khách hàng gửi sửa, yêu cầu và số kilomet.
     private JPanel taoTomTat() {
         TheBoGocPanel the = taoThe(new BorderLayout(12, 0), 12);
-        the.add(canGiua(taoNhanMau(phieu.getXe().getBienSo(), NEN_TIEU_DE_BANG, ThemeFlatLaf.MAU_CHU_CHINH)),
+        the.add(canGiua(taoNhanMau(phieu.getXe().getBienSo(), ThemeFlatLaf.MAU_NEN_CHI_DOC, ThemeFlatLaf.MAU_CHU_CHINH)),
                 BorderLayout.WEST);
         JPanel thongTin = taoCot();
         themKhoi(thongTin, taoNhan(phieu.getXe().ghepTenXe() + " · " + phieu.getKhachHang().getHoTen(),
@@ -279,7 +263,7 @@ public class KiemTraXePanel extends JPanel {
         viTriThongTin.add(thongTin, viTri);
         the.add(viTriThongTin, BorderLayout.CENTER);
         the.add(canGiua(taoNhanMau(baoCao.isHoanTat() ? "Chỉ đọc" : "Đang kiểm tra ban đầu",
-                ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN, new Color(0x075985))), BorderLayout.EAST);
+                ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN, ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU)), BorderLayout.EAST);
         return the;
     }
 
@@ -287,24 +271,15 @@ public class KiemTraXePanel extends JPanel {
     private JPanel taoBangKiemTra() {
         TheBoGocPanel the = taoThe(new BorderLayout(0, 10), 14);
         JPanel dau = taoThanh();
-        dau.add(taoNhanNhieuDong("Bảng hạng mục kiểm tra (Yêu cầu khách bắt buộc + Kiểm tra tổng quát)",
+        dau.add(taoNhanNhieuDong("Hạng mục kiểm tra",
                 ThemeFlatLaf.FONT_CHU_DAM, ThemeFlatLaf.MAU_CHU_CHINH, 365, false), BorderLayout.CENTER);
         dau.add(canGiua(btnThem), BorderLayout.EAST);
         the.add(dau, BorderLayout.NORTH);
 
         JPanel giua = taoCot();
         themKhoi(giua, locChuaKiemTra, 6);
-        JPanel bang = taoCot();
-        bang.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN));
-        JPanel tieuDe = new JPanel(new GridBagLayout());
-        tieuDe.setBackground(NEN_TIEU_DE_BANG);
-        String[] tenCot = {"KHU VỰC / HẠNG MỤC", "TRẠNG THÁI KT", "KẾT QUẢ KIỂM TRA / LÝ DO CHƯA KT"};
-        for (int i = 0; i < tenCot.length; i++) {
-            themCot(tieuDe, taoNhan(tenCot[i], ThemeFlatLaf.FONT_CHU_NHO_DAM, ThemeFlatLaf.MAU_CHU_PHU), i);
-        }
-        themKhoi(bang, tieuDe, 0);
-        themKhoi(bang, danhSach, 0);
-        themKhoi(giua, bang, 0);
+        danhSach.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN));
+        themKhoi(giua, danhSach, 0);
         the.add(giua, BorderLayout.CENTER);
 
         JPanel chan = taoThanh();
@@ -345,7 +320,7 @@ public class KiemTraXePanel extends JPanel {
                 ? "Bạn đang xem lại phiếu kiểm tra ở chế độ chỉ đọc."
                 : "Bước tiếp theo: Lưu kết quả để sang Lập báo giá và chọn hạng mục phù hợp với xe.";
         JTextArea chu = taoVanBan(huongDan, false);
-        chu.setForeground(new Color(0x075985));
+        chu.setForeground(ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU);
         JLabel bieuTuong = new JLabel(BieuTuongUtil.iconThongTin(13, new Color(0x0284C7)));
         bieuTuong.setBorder(BorderFactory.createEmptyBorder(0, 3, 0, 5));
         goiY.add(bieuTuong, BorderLayout.WEST);
@@ -370,7 +345,7 @@ public class KiemTraXePanel extends JPanel {
     // Thêm một mục tổng quát ngay dưới các mục hiện có.
     private void themHangMuc() {
         DongHangMuc dong = new DongHangMuc(new ChiTietKiemTra(null, baoCao, "Tổng quát", "", false,
-                TrangThai.CHUA_KIEM_TRA, ""));
+                TrangThai.CHUA_KIEM_TRA, ""), true);
         cacDong.add(dong);
         daSua = true;
         locDanhSach();
@@ -379,20 +354,21 @@ public class KiemTraXePanel extends JPanel {
 
     // Lọc phần hiển thị, các hạng mục đang ẩn vẫn được giữ để lưu.
     private void locDanhSach() {
-        danhSach.removeAll();
+        danhSach.xoaDuLieu();
+        boolean coDongHienThi = false;
         for (DongHangMuc dong : cacDong) {
             if (!locChuaKiemTra.isSelected() || dong.layTrangThai() == TrangThai.CHUA_KIEM_TRA) {
-                themKhoi(danhSach, dong.panel, 0);
+                danhSach.themDong(dong.panel);
+                coDongHienThi = true;
             }
         }
-        if (danhSach.getComponentCount() == 0) {
+        if (!coDongHienThi) {
             String thongBao = baoCao.isHoanTat() && cacDong.isEmpty()
                     ? "Phiếu này không có chi tiết hạng mục đã lưu."
                     : "Không có hạng mục phù hợp.";
-            JLabel nhanRong = taoNhan(thongBao, ThemeFlatLaf.FONT_CHU_THUONG, ThemeFlatLaf.MAU_CHU_PHU);
-            nhanRong.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 6));
-            themKhoi(danhSach, nhanRong, 0);
+            danhSach.hienThongTin(thongBao);
         }
+        danhSach.capNhatHienThi();
         capNhatDieuKhien();
         noiDung.revalidate();
         noiDung.repaint();
@@ -430,9 +406,11 @@ public class KiemTraXePanel extends JPanel {
         btnHoanTat.setEnabled(duocSua);
         btnQuayLai.setEnabled(!dangXuLy);
         for (DongHangMuc dong : cacDong) {
-            dong.ten.setEditable(duocSua && dong.muc.getMa() == null && !dong.muc.isYeuCauKhach());
+            dong.ten.setEditable(duocSua && dong.choNhapTen);
+            dong.ten.setFocusable(duocSua && dong.choNhapTen);
             dong.nutTrangThai.setEnabled(duocSua);
             dong.ketQua.setEditable(duocSua);
+            dong.ketQua.setFocusable(duocSua);
         }
     }
 
@@ -504,19 +482,6 @@ public class KiemTraXePanel extends JPanel {
         cuon.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         cuon.setPreferredSize(new Dimension(20, soDong * o.getFontMetrics(o.getFont()).getHeight() + 6));
         return cuon;
-    }
-
-    // Canh ba cột dùng cùng tỷ lệ cho cả tiêu đề và từng hạng mục.
-    private void themCot(JPanel dong, JComponent thanhPhan, int cot) {
-        JPanel o = taoThanh();
-        o.add(thanhPhan);
-        o.setPreferredSize(new Dimension(0, thanhPhan.getPreferredSize().height));
-        GridBagConstraints viTri = new GridBagConstraints();
-        viTri.gridx = cot;
-        viTri.weightx = DO_RONG_COT[cot];
-        viTri.fill = GridBagConstraints.HORIZONTAL;
-        viTri.insets.set(6, 10, 6, 6);
-        dong.add(o, viTri);
     }
 
     // Định dạng giờ tiếp nhận và giờ hẹn.
@@ -658,14 +623,16 @@ public class KiemTraXePanel extends JPanel {
     // Giữ cùng dòng giao diện và đối tượng hạng mục để lọc mà không mất dữ liệu.
     private class DongHangMuc {
         private final ChiTietKiemTra muc;
-        private final JPanel panel = new JPanel(new GridBagLayout());
+        private final boolean choNhapTen;
+        private final DongBangPanel panel = new DongBangPanel(DO_RONG_COT, Color.WHITE, 60, false, true);
         private final JTextField ten;
         private final JButton nutTrangThai = ThemeFlatLaf.taoNutPhu("");
         private TrangThai trangThai;
         private final JTextArea ketQua;
 
-        private DongHangMuc(ChiTietKiemTra muc) {
+        private DongHangMuc(ChiTietKiemTra muc, boolean choNhapTen) {
             this.muc = muc;
+            this.choNhapTen = choNhapTen;
             ten = ThemeFlatLaf.taoOThongTin("Nhập tên hạng mục", 12);
             ten.setText(muc.getTen());
             ten.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
@@ -689,7 +656,7 @@ public class KiemTraXePanel extends JPanel {
                     }
                 }
             };
-            ketQua.setFont(ThemeFlatLaf.FONT_CHU_NHO);
+            ketQua.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
             ketQua.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
             ketQua.setOpaque(false);
             ketQua.setLineWrap(true);
@@ -702,20 +669,28 @@ public class KiemTraXePanel extends JPanel {
             nutTrangThai.addActionListener(e -> moLuaChonTrangThai());
             capNhatMau();
 
-            if (muc.getMa() == null && !muc.isYeuCauKhach()) {
-                themCot(panel, ten, 0);
+            if (choNhapTen) {
+                JPanel oTen = new JPanel(new GridBagLayout());
+                oTen.setOpaque(false);
+                GridBagConstraints can = new GridBagConstraints();
+                can.fill = GridBagConstraints.HORIZONTAL;
+                can.weightx = 1;
+                oTen.add(ten, can);
+                panel.themCot(oTen, 0);
             } else {
-                JLabel nhan = taoNhanNhieuDong(muc.getTen() + (muc.isYeuCauKhach() ? " (Yêu cầu KH *)" : " (Tổng quát)"),
-                        ThemeFlatLaf.FONT_CHU_NHO_DAM, ThemeFlatLaf.MAU_CHU_CHINH, 101, false);
-                themCot(panel, nhan, 0);
+                String tenHienThi = muc.getTen();
+                if (muc.isYeuCauKhach()) {
+                    String yeuCau = phieu.getYeuCauKhachHang();
+                    tenHienThi = yeuCau == null || yeuCau.isBlank()
+                            ? "Yêu cầu khách (bắt buộc)" : yeuCau.strip() + "\nYêu cầu khách (bắt buộc)";
+                }
+                panel.themCotVanBan(tenHienThi, ThemeFlatLaf.FONT_CHU_DAM, ThemeFlatLaf.MAU_CHU_CHINH, null, 0);
             }
-            JPanel viTri = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-            viTri.setOpaque(false);
-            viTri.add(nutTrangThai);
-            themCot(panel, viTri, 1);
-            themCot(panel, taoKhungKetQua(), 2);
-            panel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeFlatLaf.MAU_VIEN));
-            theoDoiVanBan(ten);
+            panel.themCotGon(nutTrangThai, 1);
+            panel.themCot(taoKhungKetQua(), 2);
+            if (choNhapTen) {
+                theoDoiVanBan(ten);
+            }
             theoDoiVanBan(ketQua);
         }
 

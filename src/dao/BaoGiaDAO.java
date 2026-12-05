@@ -315,7 +315,7 @@ public class BaoGiaDAO {
                     ghi(c, "UPDATE dbo.BaoGia SET TrangThai=?,ThoiDiemChot=SYSDATETIME(),GhiChuKhach=? WHERE MaBaoGia=?",
                             chon.size() == dong.size() ? "DA_DUYET_TOAN_PHAN" : "DA_DUYET_MOT_PHAN", ghiChu.trim(), bg.getMaBaoGia());
                     ghi(c, "UPDATE dbo.PhieuTiepNhan SET TrangThaiHoSo='DANG_SUA_CHUA' WHERE MaPhieu=?", bg.getPhieuTiepNhan().getMaPhieu());
-                    ketQua.add(0, "Đã phát hành " + sc + ". Vật tư chỉ giữ chỗ, chưa trừ tồn kho.");
+                    ketQua.add(0, "Đã phát hành " + sc + ". Vật tư đã được giữ chỗ và sẽ tự động ghi nhận cấp khi thợ bắt đầu từng hạng mục.");
                 }
                 c.commit();
             } catch (SQLException | RuntimeException ex) { c.rollback(); throw ex; }

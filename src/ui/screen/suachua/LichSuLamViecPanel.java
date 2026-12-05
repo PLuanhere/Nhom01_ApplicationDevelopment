@@ -181,10 +181,10 @@ public class LichSuLamViecPanel extends JPanel {
 
     // Tìm theo nội dung đã nhập, chuyển về trang một khi đổi tiêu chí lọc.
     private void caiDatLoc() {
-        cboNghiemThu.putClientProperty(FlatClientProperties.STYLE, "arc: 8; padding: 3,7,3,7");
-        cboThoiGian.putClientProperty(FlatClientProperties.STYLE, "arc: 8; padding: 3,7,3,7");
+        cboNghiemThu.putClientProperty(FlatClientProperties.STYLE, "arc: 10; padding: 4,10,4,10; borderColor: #D1DFDC; focusedBorderColor: #116653");
+        cboThoiGian.putClientProperty(FlatClientProperties.STYLE, "arc: 10; padding: 4,10,4,10; borderColor: #D1DFDC; focusedBorderColor: #116653");
         for (JComboBox<String> o : List.of(cboNghiemThu, cboThoiGian)) {
-            o.setFont(ThemeFlatLaf.FONT_CHU_NHO);
+            o.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
             o.setBackground(Color.WHITE);
             o.setPreferredSize(new Dimension(o.getPreferredSize().width + 8, 32));
             o.addActionListener(suKien -> datTrang(1, false));
@@ -214,13 +214,8 @@ public class LichSuLamViecPanel extends JPanel {
     private void caiDatBang() {
         ThemeFlatLaf.chuanHoaBang(bang);
         bang.setRowHeight(CAO_DONG);
-        bang.setShowVerticalLines(false);
-        bang.setShowHorizontalLines(true);
-        bang.setGridColor(ThemeFlatLaf.MAU_VIEN);
-        bang.setIntercellSpacing(new Dimension(0, 1));
         bang.setRowSelectionAllowed(false);
-        bang.getTableHeader().setReorderingAllowed(false);
-        bang.getTableHeader().setPreferredSize(new Dimension(0, 32));
+        bang.getTableHeader().setPreferredSize(new Dimension(0, 34));
         bang.getTableHeader().setDefaultRenderer(new DefaultTableCellRenderer() {
             private static final long serialVersionUID = 1L;
 
@@ -229,9 +224,11 @@ public class LichSuLamViecPanel extends JPanel {
                     boolean focus, int dong, int cot) {
                 JLabel nhan = (JLabel) super.getTableCellRendererComponent(b, giaTri, false, false, dong, cot);
                 nhan.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
-                nhan.setBackground(ThemeFlatLaf.MAU_STATUS_BAR);
+                nhan.setBackground(ThemeFlatLaf.MAU_NEN_CHI_DOC);
                 nhan.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
-                nhan.setBorder(BorderFactory.createMatteBorder(0, 10, 1, 0, ThemeFlatLaf.MAU_STATUS_BAR));
+                nhan.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, cot < RONG_COT.length - 1 ? 1 : 0, ThemeFlatLaf.MAU_VIEN),
+                        BorderFactory.createEmptyBorder(0, 12, 0, 0)));
                 return nhan;
             }
         });

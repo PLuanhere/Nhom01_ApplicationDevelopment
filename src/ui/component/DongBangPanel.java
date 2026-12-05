@@ -5,9 +5,18 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.LayoutManager;
+import java.awt.Insets;
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
+import javax.swing.JLabel;
+import javax.swing.Icon;
+import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
+import javax.swing.text.View;
 
 /**
  * Hàng bảng tùy biến dành cho nội dung không phù hợp với {@code JTable},
@@ -21,6 +30,7 @@ public class DongBangPanel extends JPanel {
     private final double[] doRongCot;
     private final boolean dauBang;
     private final boolean keDuoi;
+    private final int chieuCaoToiThieu;
 
     public DongBangPanel(double[] doRongCot, Color mauNen, int chieuCao,
                          boolean dauBang, boolean keDuoi) {
@@ -31,12 +41,98 @@ public class DongBangPanel extends JPanel {
         this.doRongCot = doRongCot.clone();
         this.dauBang = dauBang;
         this.keDuoi = keDuoi;
+        this.chieuCaoToiThieu = chieuCao;
         setLayout(new BoCucCotTheoTyLe(this.doRongCot));
         setBackground(mauNen);
         setOpaque(true);
         setPreferredSize(new Dimension(1, chieuCao));
         setMaximumSize(new Dimension(Integer.MAX_VALUE, chieuCao));
         capNhatVien(false);
+    }
+
+    // Cùng kiểu chữ, nền, viền cột và chiều cao với bảng Lễ tân.
+    public static DongBangPanel taoDauBang(double[] tyLe, String... tieuDe) {
+        DongBangPanel dong = new DongBangPanel(tyLe, ThemeFlatLaf.MAU_NEN_CHI_DOC, 34, true, true);
+        for (int i = 0; i < tieuDe.length; i++) {
+            JLabel nhan = new JLabel(tieuDe[i]);
+            nhan.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
+            nhan.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
+            nhan.setToolTipText(tieuDe[i]);
+            dong.themCot(nhan, i);
+        }
+        return dong;
+    }
+
+    // Căn trái và giữa theo chiều dọc, giữ kích thước tự nhiên của nút và nhãn.
+    public void themCotGon(Component noiDung, int viTri) {
+        themCotCanDoc(noiDung, viTri, GridBagConstraints.NONE);
+    }
+
+    // Giữ đủ chiều rộng cho ô nhập hoặc đoạn văn nhưng căn giữa theo chiều dọc.
+    public void themCotCanGiuaDoc(Component noiDung, int viTri) {
+        themCotCanDoc(noiDung, viTri, GridBagConstraints.HORIZONTAL);
+    }
+
+    private void themCotCanDoc(Component noiDung, int viTri, int kieuGian) {
+        JPanel can = new JPanel(new GridBagLayout());
+        can.setOpaque(false);
+        GridBagConstraints viTriChu = new GridBagConstraints();
+        viTriChu.weightx = 1;
+        viTriChu.anchor = GridBagConstraints.WEST;
+        viTriChu.fill = kieuGian;
+        can.add(noiDung, viTriChu);
+        themCot(can, viTri);
+    }
+
+    // Xuống dòng theo chiều rộng của ô và căn giữa chữ cùng biểu tượng theo chiều dọc.
+    public void themCotVanBan(String chu, Font font, Color mauChu, Icon bieuTuong, int viTri) {
+        JTextArea vanBan = new JTextArea(chu);
+        vanBan.setFont(font);
+        vanBan.setForeground(mauChu);
+        vanBan.setLineWrap(true);
+        vanBan.setWrapStyleWord(true);
+        vanBan.setEditable(false);
+        vanBan.setFocusable(false);
+        vanBan.setOpaque(false);
+        vanBan.setBorder(BorderFactory.createEmptyBorder());
+        vanBan.setToolTipText(chu);
+        JLabel nhanIcon = bieuTuong == null ? null : new JLabel(bieuTuong);
+        JPanel can = new JPanel(null) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void doLayout() {
+                int leIcon = nhanIcon == null ? 0 : bieuTuong.getIconWidth() + 6;
+                int rongChu = Math.max(1, getWidth() - leIcon);
+                View view = vanBan.getUI().getRootView(vanBan);
+                view.setSize(rongChu, Integer.MAX_VALUE);
+                int caoChu = (int) Math.ceil(view.getPreferredSpan(View.Y_AXIS));
+                int caoIcon = nhanIcon == null ? 0 : bieuTuong.getIconHeight();
+                int caoNoiDung = Math.max(caoChu, caoIcon);
+                vanBan.setBounds(leIcon, Math.max(0, (getHeight() - caoChu) / 2), rongChu, caoChu);
+                if (nhanIcon != null) {
+                    nhanIcon.setBounds(0, Math.max(0, (getHeight() - caoIcon) / 2), bieuTuong.getIconWidth(), caoIcon);
+                }
+                capNhatChieuCaoVanBan(caoNoiDung);
+            }
+        };
+        can.setOpaque(false);
+        can.add(vanBan);
+        if (nhanIcon != null) {
+            can.add(nhanIcon);
+        }
+        themCot(can, viTri);
+    }
+
+    // Giữ chiều cao tối thiểu của hàng và tăng thêm khi chữ xuống dòng.
+    private void capNhatChieuCaoVanBan(int caoNoiDung) {
+        Insets vien = getInsets();
+        int cao = Math.max(chieuCaoToiThieu, caoNoiDung + 2 * DEM_DOC + vien.top + vien.bottom);
+        if (getPreferredSize().height != cao) {
+            setPreferredSize(new Dimension(1, cao));
+            setMaximumSize(new Dimension(Integer.MAX_VALUE, cao));
+            SwingUtilities.invokeLater(this::revalidate);
+        }
     }
 
     public void themCot(Component noiDung, int viTri) {

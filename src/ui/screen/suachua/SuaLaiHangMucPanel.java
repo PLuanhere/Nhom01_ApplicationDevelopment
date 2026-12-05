@@ -7,11 +7,9 @@ import entity.PhieuTiepNhan;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.GridLayout;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.function.Consumer;
@@ -114,7 +112,6 @@ public class SuaLaiHangMucPanel extends JPanel {
         noiDung.removeAll();
         themKhoi(noiDung, taoTieuDe("Khắc phục hạng mục chưa đạt · " + maPhieu,
                 "Nghiệm thu lần " + hoSo.hangMuc().getSoLanSuaLai() + ": Chưa đạt"));
-        themKhoi(noiDung, taoTienTrinh());
         themKhoi(noiDung, taoThongTinXe(hoSo, phieu));
         themKhoi(noiDung, taoLyDo(hoSo));
         themKhoi(noiDung, taoVungKhacPhuc(hoSo, maPhieu));
@@ -136,22 +133,6 @@ public class SuaLaiHangMucPanel extends JPanel {
             hang.add(canGiua(taoBadge(ketQua, ThemeFlatLaf.MAU_DO_DAM, Color.WHITE)), BorderLayout.EAST);
         }
         return hang;
-    }
-
-    // Đánh dấu bước sửa chữa đang thực hiện.
-    private JPanel taoTienTrinh() {
-        String[] buoc = {"1 Tiếp nhận", "2 Kiểm tra & Báo giá", "3 Sửa chữa", "4 Nghiệm thu",
-            "5 Hóa đơn & Thu tiền", "6 Bàn giao"};
-        TheBoGocPanel thanh = taoThe(new GridLayout(1, buoc.length, 4, 0), 14, 8);
-        for (int i = 0; i < buoc.length; i++) {
-            Color nen = i == 2 ? ThemeFlatLaf.MAU_CHINH : i < 2 ? ThemeFlatLaf.MAU_CHINH_NHE : Color.WHITE;
-            Color chu = i == 2 ? Color.WHITE : i < 2 ? ThemeFlatLaf.MAU_CHINH : ThemeFlatLaf.MAU_CHU_PHU;
-            JPanel o = new JPanel(new FlowLayout(i == buoc.length - 1 ? FlowLayout.RIGHT : FlowLayout.LEFT, 0, 0));
-            o.setOpaque(false);
-            o.add(taoBadge(buoc[i], nen, chu));
-            thanh.add(o);
-        }
-        return thanh;
     }
 
     // Hiện khách, xe, hạng mục cần khắc phục và giờ hẹn từ phiếu.
@@ -238,7 +219,7 @@ public class SuaLaiHangMucPanel extends JPanel {
         txtKhacPhuc = taoVanBan("", ThemeFlatLaf.FONT_CHU_THUONG, ThemeFlatLaf.MAU_CHU_CHINH);
         txtKhacPhuc.setEditable(true);
         nhanNhap.setLabelFor(txtKhacPhuc);
-        themKhoi(cot, bocO(txtKhacPhuc, Color.WHITE, ThemeFlatLaf.MAU_CHINH, 38), 4);
+        themKhoi(cot, bocO(txtKhacPhuc, Color.WHITE, ThemeFlatLaf.MAU_VIEN, 44), 4);
 
         JPanel chan = new JPanel(new BorderLayout(8, 0));
         chan.setOpaque(false);
@@ -316,6 +297,19 @@ public class SuaLaiHangMucPanel extends JPanel {
         cuon.getViewport().setOpaque(false);
         the.add(cuon);
         the.setPreferredSize(new Dimension(0, cao));
+        if (vanBan.isEditable()) {
+            vanBan.addFocusListener(new java.awt.event.FocusAdapter() {
+                @Override
+                public void focusGained(java.awt.event.FocusEvent e) {
+                    the.setMauVienBoGoc(ThemeFlatLaf.MAU_CHINH);
+                }
+
+                @Override
+                public void focusLost(java.awt.event.FocusEvent e) {
+                    the.setMauVienBoGoc(ThemeFlatLaf.MAU_VIEN);
+                }
+            });
+        }
         return the;
     }
 
