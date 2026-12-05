@@ -27,11 +27,29 @@ public class PhieuTiepNhanDAO {
     public PhieuTiepNhan luu(Xe xe, long km, String tinhTrang, String taiSan, String yeuCau,
                             boolean khachXacNhan, PhieuTiepNhan phieuGoc) throws SQLException {
         KhachHangDAO.kiemTraQuyen();
-        if (xe == null || km < 0 || tinhTrang.isBlank() || yeuCau.isBlank() || !khachXacNhan) {
-            throw new IllegalArgumentException("Cần chọn xe, nhập số km không âm, hiện trạng, yêu cầu và khách xác nhận.");
+        if (xe == null) {
+            throw new IllegalArgumentException("Chưa chọn xe tiếp nhận.");
         }
-        if (tinhTrang.trim().length() > 1000 || taiSan.trim().length() > 1000 || yeuCau.trim().length() > 2000) {
-            throw new IllegalArgumentException("Hiện trạng/tài sản tối đa 1000, yêu cầu tối đa 2000 ký tự.");
+        if (km < 0) {
+            throw new IllegalArgumentException("Số kilomet hiện tại không được âm.");
+        }
+        if (tinhTrang == null || tinhTrang.isBlank()) {
+            throw new IllegalArgumentException("Chưa nhập hiện trạng xe. Hãy chọn không ghi nhận hư hỏng ngoại thất hoặc mô tả cụ thể hư hỏng.");
+        }
+        if (yeuCau == null || yeuCau.isBlank()) {
+            throw new IllegalArgumentException("Chưa nhập yêu cầu của khách.");
+        }
+        if (tinhTrang.trim().length() > 1000) {
+            throw new IllegalArgumentException("Hiện trạng xe tối đa 1000 ký tự.");
+        }
+        if (taiSan == null || taiSan.trim().length() > 1000) {
+            throw new IllegalArgumentException("Tài sản gửi kèm tối đa 1000 ký tự; có thể để trống nếu không có.");
+        }
+        if (yeuCau.trim().length() > 2000) {
+            throw new IllegalArgumentException("Yêu cầu của khách tối đa 2000 ký tự.");
+        }
+        if (!khachXacNhan) {
+            throw new IllegalArgumentException("Khách chưa xác nhận thông tin tiếp nhận.");
         }
         synchronized (ConnectDB.KHOA_GIAO_DICH) {
             Connection c = ConnectDB.getInstance().getConnection();

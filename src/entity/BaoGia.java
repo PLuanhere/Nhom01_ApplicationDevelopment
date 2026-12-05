@@ -16,6 +16,22 @@ public class BaoGia {
     private String trangThai;
     private LocalDateTime thoiDiemChot;
     private String ghiChuKhach;
+    private final java.util.List<ChiTietBaoGia> chiTiet = new java.util.ArrayList<>();
+
+    public java.util.List<ChiTietBaoGia> getChiTiet() { return java.util.List.copyOf(chiTiet); }
+    public void themChiTiet(ChiTietBaoGia dong) { dong.setBaoGia(this); chiTiet.add(dong); }
+    public long getTongTien() {
+        long tong = 0;
+        for (ChiTietBaoGia dong : chiTiet) { tong = Math.addExact(tong, dong.getThanhTien()); }
+        return tong;
+    }
+    public long getTongDaChon() {
+        long tong = 0;
+        for (ChiTietBaoGia dong : chiTiet) {
+            if (dong.isDaChon()) { tong = Math.addExact(tong, dong.getThanhTien()); }
+        }
+        return tong;
+    }
 
     public BaoGia() { }
 

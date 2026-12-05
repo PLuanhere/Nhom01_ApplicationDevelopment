@@ -4,6 +4,9 @@ import connectDB.ConnectDB;
 import dao.ThongBaoDAO;
 import dao.DanhSachPhieuKiemTraDAO.BoLoc;
 import ui.screen.kiemtra.DanhSachPhieuKiemTraPanel;
+import ui.screen.kiemtra.BaoGiaPanel;
+import ui.dialog.HuongDanDialog;
+import ui.dialog.GioiThieuDialog;
 import ui.screen.kiemtra.NghiemThuXePanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel.DichDenKpi;
@@ -78,6 +81,7 @@ public class MainFrame extends JFrame {
     private final Timer timerThongBao;
     private TongQuanKiemTraPanel tongQuanKiemTraPanel;
     private DanhSachPhieuKiemTraPanel danhSachPhieuKiemTraPanel;
+    private BaoGiaPanel baoGiaPanel;
     private NghiemThuXePanel nghiemThuXePanel;
     private TongQuanXuongPanel tongQuanXuongPanel;
     private XeTrongXuongPanel xeTrongXuongPanel;
@@ -239,6 +243,10 @@ public class MainFrame extends JFrame {
 
     private boolean chuyenManHinhNoiBo(String maManHinh, String maPhieuNghiemThu,
                                        BoLoc boLocKiemTra, boolean boQuaLamMoiMacDinh) {
+        if (baoGiaPanel != null && baoGiaPanel.isShowing() && !baoGiaPanel.coTheRoiMan()) {
+            sidebarPanel.chonMenu("KT_BAO_GIA");
+            return false;
+        }
         if (thucHienHangMucPanel != null && thucHienHangMucPanel.isVisible() && !thucHienHangMucPanel.coTheRoiMan()) {
             sidebarPanel.chonMenu("SC_VIEC");
             return false;
@@ -280,6 +288,8 @@ public class MainFrame extends JFrame {
             khachHangXePanel.lamMoi();
         } else if ("KT_TONG_QUAN".equals(maManHinh) && tongQuanKiemTraPanel != null) {
             tongQuanKiemTraPanel.lamMoi();
+        } else if ("KT_BAO_GIA".equals(maManHinh) && baoGiaPanel != null) {
+            baoGiaPanel.lamMoi();
         } else if ("KT_PHIEU".equals(maManHinh) && danhSachPhieuKiemTraPanel != null) {
             if (boLocKiemTra == null) {
                 danhSachPhieuKiemTraPanel.moDanhSach();
@@ -337,10 +347,14 @@ public class MainFrame extends JFrame {
     private boolean moManHinhTuThongBao(ThongBao thongBao) {
         String maManHinh = anhXaManHinhTuThongBao(thongBao.getLoai());
         String maPhieu = "KT_NGHIEM_THU".equals(maManHinh) ? thongBao.getMaLienKet() : null;
-        boolean coDichQuanLy = ("QL_KHO".equals(maManHinh) && "KHO".equals(thongBao.getLoai()))
+        boolean coDichQuanLy = ("KT_BAO_GIA".equals(maManHinh) && "BAO_GIA".equals(thongBao.getLoai()))
+                || ("QL_KHO".equals(maManHinh) && "KHO".equals(thongBao.getLoai()))
                 || ("QL_QUAY_LAI".equals(maManHinh) && thongBao.getMaLienKet() != null && !thongBao.getMaLienKet().isBlank())
                 || ("QL_XE_XUONG".equals(maManHinh) && "SUA_CHUA".equals(thongBao.getLoai()));
         boolean daChuyen = chuyenManHinhNoiBo(maManHinh, maPhieu, null, coDichQuanLy);
+        if (daChuyen && "KT_BAO_GIA".equals(maManHinh) && "BAO_GIA".equals(thongBao.getLoai()) && baoGiaPanel != null) {
+            return baoGiaPanel.moTuThongBao(thongBao.getMaLienKet());
+        }
         if (daChuyen && "SC_VIEC".equals(maManHinh) && viecCuaToiPanel != null
                 && thongBao.getMaLienKet() != null && !thongBao.getMaLienKet().isBlank()) {
             if ("NGHIEM_THU".equals(thongBao.getLoai())) {
@@ -632,29 +646,17 @@ public class MainFrame extends JFrame {
     }
 
     private void moHuongDanF1() {
-        JOptionPane.showMessageDialog(
-                this,
-                "QUY TRÌNH 6 BƯỚC GARAGE Ô TÔ ĐỨC DŨNG (F1 · Figma 00.5):\n"
-                        + "1. Lễ tân tiếp nhận xe -> Tự động phân NV kiểm tra (hoặc xếp hàng chờ).\n"
-                        + "2. NV Kiểm tra kiểm tra đa hạng mục -> Lập & chốt báo giá có hình ảnh.\n"
-                        + "3. Hệ thống tự động phân công thợ theo kỹ năng & trạng thái rảnh (hoặc hàng chờ xong sớm nhất).\n"
-                        + "4. NV Sửa chữa thực hiện -> Ghi vật tư thực dùng & hoàn kho số lẻ / Báo phát sinh.\n"
-                        + "5. NV Kiểm tra nghiệm thu từng hạng mục (chỉ trả lại đúng mục chưa đạt).\n"
-                        + "6. Lễ tân lập hóa đơn bất biến -> Thu tiền mặt đủ 100% (hoặc miễn thu 0 đ) -> Bàn giao xe.",
-                "Hướng dẫn sử dụng (F1)",
-                JOptionPane.INFORMATION_MESSAGE
-        );
+        new HuongDanDialog(this, taiKhoan.getVaiTro()).setVisible(true);
     }
 
     private void moGioiThieuAbout() {
-        JOptionPane.showMessageDialog(
-                this,
-                "GARAGE Ô TÔ ĐỨC DŨNG — HỆ THỐNG QUẢN LÝ XƯỞNG SỬA CHỮA\n"
-                        + "Thiết kế chuẩn Figma Trang 6 · Java 17 · Swing FlatLaf · SQL Server\n"
-                        + "Nhóm 01 (IUH): Phan Hoàng Luân (Leader), Chung Ngô Minh Hoàng, Nguyễn Trung Hậu, Nguyễn Minh Vũ.",
-                "Giới thiệu phần mềm (About)",
-                JOptionPane.INFORMATION_MESSAGE
-        );
+        new GioiThieuDialog(this).setVisible(true);
+    }
+
+    private void moBaoGiaTheoPhieu(String maPhieu) {
+        if (chuyenManHinhNoiBo("KT_BAO_GIA", null, null, true) && baoGiaPanel != null) {
+            baoGiaPanel.moTheoPhieu(maPhieu);
+        }
     }
 
     private String layTieuDeNhomVaiTro(String vaiTro) {
@@ -687,8 +689,8 @@ public class MainFrame extends JFrame {
                     "Xử lý ngay các việc có chấm đỏ và thẻ quá giờ hẹn.",
                     "+ Tiếp nhận xe mới (Ctrl+N)", "Hoàng",
                     "Mở hồ sơ vừa nghiệm thu đạt để lập hóa đơn hoặc bấm '+ Tiếp nhận xe mới' khi có khách đến quầy.", true);
-            themMuc(ds, "LT_HO_SO", "Hồ sơ sửa chữa", "01.4",
-                    "Danh sách hồ sơ sửa chữa",
+            themMuc(ds, "LT_HO_SO", "Hồ sơ tiếp nhận", "01.4",
+                    "Danh sách hồ sơ tiếp nhận",
                     "Bấm tab có số đếm để chuyển nhanh từng giai đoạn. Gõ trực tiếp vào ô tìm kiếm để lọc tức thì.",
                     "+ Tiếp nhận xe mới (Ctrl+N)", "Hoàng",
                     "Theo dõi toàn bộ hồ sơ, hàng chờ kiểm tra và chi tiết tiến độ sửa chữa (10 dòng/trang).", false);
@@ -792,7 +794,7 @@ public class MainFrame extends JFrame {
             dangKyManHinh(ma, tongQuanKiemTraPanel);
         } else if ("KT_PHIEU".equals(ma)) {
             danhSachPhieuKiemTraPanel = new DanhSachPhieuKiemTraPanel(taiKhoan, this::lamMoiThongBaoVaTrangThaiSql,
-                    () -> chuyenManHinh("KT_BAO_GIA"), ten -> topbarPanel.capNhatBreadcrumb(ten));
+                    this::moBaoGiaTheoPhieu, ten -> topbarPanel.capNhatBreadcrumb(ten));
             dangKyManHinh(ma, danhSachPhieuKiemTraPanel);
         } else if ("KT_NGHIEM_THU".equals(ma)) {
             nghiemThuXePanel = new NghiemThuXePanel(ten -> topbarPanel.capNhatBreadcrumb(ten),
@@ -804,6 +806,9 @@ public class MainFrame extends JFrame {
         } else if ("LT_BAN_GIAO".equals(ma)) {
             banGiaoXePanel = new BanGiaoXePanel(this::lamMoiThongBaoVaTrangThaiSql);
             dangKyManHinh(ma, banGiaoXePanel);
+        } else if ("KT_BAO_GIA".equals(ma)) {
+            baoGiaPanel = new BaoGiaPanel(this::lamMoiThongBaoVaTrangThaiSql);
+            dangKyManHinh(ma, baoGiaPanel);
         } else if ("LT_TONG_QUAN".equals(ma)) {
             trangChuLeTanPanel = new TrangChuLeTanPanel(() -> chuyenManHinh("LT_TIEP_NHAN"),
                     tt -> { chuyenManHinh("LT_HO_SO"); hoSoLeTanPanel.moToanBo(tt); },

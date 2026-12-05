@@ -60,7 +60,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
 
     private final transient TaiKhoan taiKhoan;
     private final transient Runnable lamMoiChamDo;
-    private final transient Runnable sangBaoGia;
+    private final transient Consumer<String> sangBaoGia;
     private final transient Consumer<String> capNhatTieuDe;
     private KiemTraXePanel kiemTraXePanel;
     private KiemTraXeQuayLaiPanel xeQuayLaiPanel;
@@ -82,6 +82,11 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     private boolean dangTai;
 
     public DanhSachPhieuKiemTraPanel(TaiKhoan taiKhoan, Runnable lamMoiChamDo, Runnable sangBaoGia,
+            Consumer<String> capNhatTieuDe) {
+        this(taiKhoan, lamMoiChamDo, ma -> sangBaoGia.run(), capNhatTieuDe);
+    }
+
+    public DanhSachPhieuKiemTraPanel(TaiKhoan taiKhoan, Runnable lamMoiChamDo, Consumer<String> sangBaoGia,
             Consumer<String> capNhatTieuDe) {
         super(new BorderLayout());
         this.taiKhoan = taiKhoan;
@@ -424,7 +429,8 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         }
         pnlChiTiet.removeAll();
         pnlChiTiet.setBorder(BorderFactory.createEmptyBorder());
-        xeQuayLaiPanel = new KiemTraXeQuayLaiPanel(phieu, this::quayLaiTuXeQuayLai, sangBaoGia, lamMoiChamDo);
+        xeQuayLaiPanel = new KiemTraXeQuayLaiPanel(phieu, this::quayLaiTuXeQuayLai,
+                () -> sangBaoGia.accept(phieu.getMaPhieu()), lamMoiChamDo);
         pnlChiTiet.add(xeQuayLaiPanel, BorderLayout.CENTER);
         capNhatTieuDe.accept("Kiểm tra xe quay lại · " + phieu.getMaPhieu());
         boCuc.show(pnlCacTrang, "CHI_TIET");
@@ -452,7 +458,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
             pnlChiTiet.removeAll();
             boCuc.show(pnlCacTrang, "DANH_SACH");
             lamMoi(phanTrang.getTrangHienTai());
-        }, sangBaoGia, lamMoiChamDo);
+        }, () -> sangBaoGia.accept(phieu.getMaPhieu()), lamMoiChamDo);
         pnlChiTiet.add(kiemTraXePanel);
         capNhatTieuDe.accept("Kiểm tra xe · " + phieu.getMaPhieu());
         boCuc.show(pnlCacTrang, "CHI_TIET");
