@@ -285,10 +285,56 @@ public class HoaDonPanel extends JPanel {
         pnl.themCot(taoHaiDong(hoSo.bienSo(), hoSo.tenXe()), 2);
         pnl.themCot(taoNhan(DinhDangUtil.dinhDangNgayGio(hoSo.thoiDiemHoanTat()),
                 Font.PLAIN, ThemeFlatLaf.MAU_CHU_PHU), 3);
-        JButton btnLapHoaDon = ThemeFlatLaf.taoNutChinh("Lập hóa đơn");
-        btnLapHoaDon.addActionListener(e -> moXemTruocVaLapHoaDon(hoSo, btnLapHoaDon));
+        JButton btnLapHoaDon = hoSo.daDuyetMienThu()
+                ? ThemeFlatLaf.taoNutPhu("Miễn thu 0 đ") : ThemeFlatLaf.taoNutChinh("Lập hóa đơn");
+        if (hoSo.daDuyetMienThu()) {
+            btnLapHoaDon.addActionListener(e -> xacNhanLapHoaDonMienThu(hoSo, btnLapHoaDon));
+        } else {
+            btnLapHoaDon.addActionListener(e -> moXemTruocVaLapHoaDon(hoSo, btnLapHoaDon));
+        }
         pnl.themCot(taoKhungNut(btnLapHoaDon), 4);
         return pnl;
+    }
+
+    private void xacNhanLapHoaDonMienThu(HoSoLapHoaDon hoSo, JButton btnMienThu) {
+        if (!SessionNguoiDung.daDangNhap() || !"LE_TAN".equals(SessionNguoiDung.getVaiTro())) {
+            JOptionPane.showMessageDialog(this, "Chỉ tài khoản Lễ tân được phép xác nhận miễn thu.",
+                    "Không có quyền", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int chon = JOptionPane.showConfirmDialog(this,
+                "Hồ sơ " + hoSo.maPhieuSC() + " đã được Quản lý duyệt bảo hành miễn thu.\n"
+                        + "Xác nhận phát hành hóa đơn 0 đồng và giao dịch MIỄN THU?",
+                "Xác nhận miễn thu 0 đồng", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (chon != JOptionPane.YES_OPTION) {
+            return;
+        }
+        btnMienThu.setEnabled(false);
+        btnMienThu.setText("Đang xác nhận...");
+        Thread luong = new Thread(() -> {
+            try {
+                String maHoaDon = hoaDonDAO.lapHoaDonMienThu(
+                        hoSo.maPhieuSC(), SessionNguoiDung.getMaNhanVien());
+                SwingUtilities.invokeLater(() -> {
+                    suKienDuLieuThayDoi.run();
+                    maHoaDonCanFocus = maHoaDon;
+                    tabHoaDon.setSelectedIndex(TAB_DA_LAP);
+                    lamMoiHoaDon(1);
+                    JOptionPane.showMessageDialog(this,
+                            "Đã phát hành hóa đơn miễn thu " + maHoaDon
+                                    + ". Hồ sơ đã đủ điều kiện tài chính để bàn giao.",
+                            "Miễn thu thành công", JOptionPane.INFORMATION_MESSAGE);
+                });
+            } catch (SQLException | IllegalArgumentException ex) {
+                SwingUtilities.invokeLater(() -> {
+                    JOptionPane.showMessageDialog(this, "Không thể xác nhận miễn thu: " + ex.getMessage(),
+                            "Lỗi miễn thu", JOptionPane.ERROR_MESSAGE);
+                    khoiPhucNut(btnMienThu, "Miễn thu 0 đ");
+                });
+            }
+        }, "garage-lap-hoa-don-mien-thu");
+        luong.setDaemon(true);
+        luong.start();
     }
 
     private JPanel taoDongHoaDon(HoaDonDanhSach hoaDon, boolean keDuoi) {
@@ -653,7 +699,6 @@ public class HoaDonPanel extends JPanel {
         Thread luong = new Thread(() -> {
             try {
                 HoaDonTomTat hoaDon = hoaDonDAO.timHoaDonTheoMa(maHoaDon);
-                var thongTinGarage = hoaDonDAO.layThongTinGarage();
                 SwingUtilities.invokeLater(() -> {
                     if (hoaDon == null) {
                         JOptionPane.showMessageDialog(this, "Không tìm thấy hóa đơn " + maHoaDon + ".",
@@ -668,7 +713,7 @@ public class HoaDonPanel extends JPanel {
                         khoiPhucNut(btnThanhToan, "Thanh toán");
                         return;
                     }
-                    pnlThanhToan.hienThi(hoaDon, thongTinGarage);
+                    pnlThanhToan.hienThi(hoaDon);
                     boCucThe.show(this, THE_THANH_TOAN);
                     khoiPhucNut(btnThanhToan, "Thanh toán");
                 });

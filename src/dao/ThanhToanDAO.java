@@ -34,7 +34,7 @@ public class ThanhToanDAO {
 
     public record KetQuaThanhToan(String maGiaoDich, String maHoaDon, HinhThucThanhToan hinhThuc,
             long soTienPhaiThu, long soTienKhachDua, long tienThua,
-            String noiDungVietQR, String maThamChieuGateway, LocalDateTime thoiDiemThanhToan) {
+            LocalDateTime thoiDiemThanhToan) {
     }
 
     public ThongTinThanhToan layThongTinThanhToan(String maHoaDon) throws SQLException {
@@ -95,7 +95,7 @@ public class ThanhToanDAO {
                     while (rs.next()) {
                         danhSach.add(new DongGiaoDich(rs.getString("MaGiaoDich"), rs.getString("MaHoaDon"),
                                 rs.getString("HoTen"), rs.getString("BienSo"),
-                                HinhThucThanhToan.tuMaCSDL(rs.getString("HinhThuc")),
+                                docHinhThuc(rs.getString("HinhThuc")),
                                 rs.getLong("SoTienPhaiThu"), rs.getLong("SoTienKhachDua"),
                                 rs.getLong("TienThua"), TrangThaiGiaoDich.tuMaCSDL(rs.getString("TrangThai")),
                                 rs.getString("NguoiThucHien"), docThoiDiem(rs, "ThoiDiemThanhToan")));
@@ -106,28 +106,27 @@ public class ThanhToanDAO {
         }
     }
 
+    private HinhThucThanhToan docHinhThuc(String ma) throws SQLException {
+        try {
+            return HinhThucThanhToan.tuMaCSDL(ma);
+        } catch (IllegalArgumentException ex) {
+            throw new SQLException("Database còn giao dịch thuộc phương thức cũ. "
+                    + "Cần xử lý lịch sử và migration tiền mặt trước khi xem danh sách này; "
+                    + "không tự chuyển lịch sử thành tiền mặt.", ex);
+        }
+    }
+
     public KetQuaThanhToan thanhToanTienMat(String maHoaDon, long soTienKhachDua,
             String nguoiThucHien) throws SQLException {
         if (soTienKhachDua < 0) {
             throw new IllegalArgumentException("Số tiền khách đưa không được âm.");
         }
         return thanhToan(maHoaDon, nguoiThucHien, HinhThucThanhToan.TIEN_MAT,
-                soTienKhachDua, "", "");
-    }
-
-    public KetQuaThanhToan thanhToanVietQRMoPhong(String maHoaDon, String noiDungVietQR,
-            String nguoiThucHien) throws SQLException {
-        String noiDung = chuanHoa(noiDungVietQR);
-        if (noiDung.isEmpty()) {
-            throw new IllegalArgumentException("Nội dung VietQR không được để trống.");
-        }
-        return thanhToan(maHoaDon, nguoiThucHien, HinhThucThanhToan.CHUYEN_KHOAN,
-                0, noiDung, "VQR-SIM-" + System.currentTimeMillis());
+                soTienKhachDua);
     }
 
     private KetQuaThanhToan thanhToan(String maHoaDon, String nguoiThucHien,
-            HinhThucThanhToan hinhThuc, long soTienKhachDuaNhap,
-            String noiDungVietQR, String maThamChieuGateway) throws SQLException {
+            HinhThucThanhToan hinhThuc, long soTienKhachDuaNhap) throws SQLException {
         String maHoaDonChuan = chuanHoa(maHoaDon);
         String maNhanVien = chuanHoa(nguoiThucHien);
         if (maHoaDonChuan.isEmpty() || maNhanVien.isEmpty()) {
@@ -141,21 +140,18 @@ public class ThanhToanDAO {
                 conn.setAutoCommit(false);
                 ThongTinKhoa thongTin = khoaVaLayThongTin(conn, maHoaDonChuan, maNhanVien);
                 long soTienPhaiThu = thongTin.soTienPhaiThu();
-                long soTienKhachDua = hinhThuc == HinhThucThanhToan.TIEN_MAT
-                        ? soTienKhachDuaNhap : soTienPhaiThu;
+                long soTienKhachDua = soTienKhachDuaNhap;
                 if (hinhThuc == HinhThucThanhToan.TIEN_MAT && soTienKhachDua < soTienPhaiThu) {
                     throw new IllegalArgumentException("Tiền khách đưa còn thiếu "
                             + (soTienPhaiThu - soTienKhachDua) + " đồng.");
                 }
-                long tienThua = hinhThuc == HinhThucThanhToan.TIEN_MAT
-                        ? soTienKhachDua - soTienPhaiThu : 0;
+                long tienThua = soTienKhachDua - soTienPhaiThu;
                 String maGiaoDich = SinhMaUtil.sinhMaMoi(conn, "GiaoDichThanhToan",
                         "MaGiaoDich", "GD-", 4);
 
                 String sqlThem = "INSERT INTO dbo.GiaoDichThanhToan (MaGiaoDich, MaHoaDon, HinhThuc, "
-                        + "SoTienPhaiThu, SoTienKhachDua, TienThua, NoiDungVietQR, MaThamChieuGateway, "
-                        + "TrangThai, NguoiThucHien, ThoiDiemThanhToan) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'THANH_CONG', ?, SYSDATETIME())";
+                        + "SoTienPhaiThu, SoTienKhachDua, TienThua, TrangThai, NguoiThucHien, ThoiDiemThanhToan) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, 'THANH_CONG', ?, SYSDATETIME())";
                 try (PreparedStatement ps = conn.prepareStatement(sqlThem)) {
                     ps.setString(1, maGiaoDich);
                     ps.setString(2, maHoaDonChuan);
@@ -163,9 +159,7 @@ public class ThanhToanDAO {
                     ps.setLong(4, soTienPhaiThu);
                     ps.setLong(5, soTienKhachDua);
                     ps.setLong(6, tienThua);
-                    ps.setNString(7, noiDungVietQR);
-                    ps.setNString(8, maThamChieuGateway);
-                    ps.setString(9, maNhanVien);
+                    ps.setString(7, maNhanVien);
                     ps.executeUpdate();
                 }
 
@@ -190,8 +184,7 @@ public class ThanhToanDAO {
                 LocalDateTime thoiDiem = layThoiDiemGiaoDich(conn, maGiaoDich);
                 conn.commit();
                 return new KetQuaThanhToan(maGiaoDich, maHoaDonChuan, hinhThuc,
-                        soTienPhaiThu, soTienKhachDua, tienThua, noiDungVietQR,
-                        maThamChieuGateway, thoiDiem);
+                        soTienPhaiThu, soTienKhachDua, tienThua, thoiDiem);
             } catch (SQLException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;

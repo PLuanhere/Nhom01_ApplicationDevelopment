@@ -54,6 +54,7 @@ public class BanGiaoXePanel extends JPanel {
     private static final String THE_DANH_SACH = "DANH_SACH";
     private static final String THE_XAC_NHAN = "XAC_NHAN";
     private static final String THE_HOA_DON = "HOA_DON";
+    private static final String THE_KET_QUA = "KET_QUA";
     private static final int TAB_CHO = 0;
     private static final int TAB_DA_GIAO = 1;
     private static final double[] COT_CHO = {155, 215, 175, 185, 175, 155};
@@ -85,6 +86,7 @@ public class BanGiaoXePanel extends JPanel {
     private final Timer henTimDaGiao;
 
     private final JPanel pnlVungForm = new JPanel(new BorderLayout());
+    private final JPanel pnlVungKetQua = new JPanel(new BorderLayout());
     private HoSoBanGiao hoSoDangBanGiao;
     private String theTruocKhiXemHoaDon = THE_DANH_SACH;
     private String maBanGiaoCanFocus;
@@ -107,6 +109,7 @@ public class BanGiaoXePanel extends JPanel {
         add(taoNoiDungDanhSach(), THE_DANH_SACH);
         add(pnlVungForm, THE_XAC_NHAN);
         add(pnlXemHoaDon, THE_HOA_DON);
+        add(pnlVungKetQua, THE_KET_QUA);
         boCucThe.show(this, THE_DANH_SACH);
     }
 
@@ -181,6 +184,7 @@ public class BanGiaoXePanel extends JPanel {
             BangTuyBienPanel pnlBang, PhanTrangPanel phanTrang,
             PhanTrangPanel.SuKienChuyenTrang suKien) {
         TheBoGocPanel pnlKhung = new TheBoGocPanel(new BorderLayout(), 8, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
+        pnlKhung.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
         JPanel pnlLoc = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 10));
         pnlLoc.setOpaque(false);
         txtTim.setPreferredSize(new Dimension(430, 34));
@@ -315,9 +319,13 @@ public class BanGiaoXePanel extends JPanel {
 
         JButton btnHoaDon = ThemeFlatLaf.taoNutPhu("Xem hóa đơn gần nhất");
         btnHoaDon.addActionListener(e -> moHoaDon(hoSo.maHoaDon(), THE_XAC_NHAN, btnHoaDon));
+        JButton btnSuaThem = ThemeFlatLaf.taoNutCanhBao("Khách sửa thêm");
+        btnSuaThem.addActionListener(e -> moSuaThemTruocBanGiao(hoSo, btnSuaThem));
         JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         pnlNut.setOpaque(false);
         pnlNut.add(btnHoaDon);
+        pnlNut.add(Box.createHorizontalStrut(8));
+        pnlNut.add(btnSuaThem);
         pnl.add(pnlNut, BorderLayout.SOUTH);
         return pnl;
     }
@@ -431,12 +439,8 @@ public class BanGiaoXePanel extends JPanel {
                     suKienDuLieuThayDoi.run();
                     txtTimDaGiao.setText(""); cmbSapXepDaGiao.setSelectedIndex(0);
                     maBanGiaoCanFocus = ketQua.maBanGiao();
-                    boCucThe.show(this, THE_DANH_SACH);
-                    tabBanGiao.setSelectedIndex(TAB_DA_GIAO);
-                    taiTrangChuaBanGiaoCanFocus();
-                    JOptionPane.showMessageDialog(this,
-                            "Đã bàn giao xe thành công. Mã bàn giao: " + ketQua.maBanGiao(),
-                            "Hoàn tất bàn giao", JOptionPane.INFORMATION_MESSAGE);
+                    hienThiKetQuaBanGiao(hoSo, ketQua, nguoiNhan, soDienThoaiNguoiNhan,
+                            tinhTrang, taiSan, ghiChuNhap);
                 });
             } catch (SQLException | IllegalArgumentException ex) {
                 SwingUtilities.invokeLater(() -> {
@@ -447,6 +451,148 @@ public class BanGiaoXePanel extends JPanel {
             }
         }, "garage-xac-nhan-ban-giao");
         luong.setDaemon(true); luong.start();
+    }
+
+    private void moSuaThemTruocBanGiao(HoSoBanGiao hoSo, JButton btnSuaThem) {
+        JTextArea txaMoTa = taoONhapNhieuDong("Mô tả yêu cầu sửa thêm của khách", 3);
+        JTextArea txaXuLy = taoONhapNhieuDong("Hạng mục đã thực hiện và nghiệm thu đạt", 3);
+        JTextField txtSoTien = ThemeFlatLaf.taoOThongTin("Số tiền bổ sung", 18);
+        JPanel pnl = new JPanel();
+        pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
+        pnl.add(new JLabel("Mô tả yêu cầu *"));
+        pnl.add(taoScroll(txaMoTa));
+        pnl.add(Box.createVerticalStrut(8));
+        pnl.add(new JLabel("Kết quả xử lý / hạng mục *"));
+        pnl.add(taoScroll(txaXuLy));
+        pnl.add(Box.createVerticalStrut(8));
+        pnl.add(new JLabel("Tổng tiền hóa đơn bổ sung *"));
+        pnl.add(txtSoTien);
+        int chon = JOptionPane.showConfirmDialog(this, pnl,
+                "Khách sửa thêm trước bàn giao · " + hoSo.maPhieuSC(),
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (chon != JOptionPane.OK_OPTION) {
+            return;
+        }
+        String moTa = txaMoTa.getText().trim();
+        String xuLy = txaXuLy.getText().trim();
+        long soTien;
+        try {
+            String giaTri = txtSoTien.getText().trim().replace(".", "").replace(",", "");
+            if (!giaTri.matches("\\d+")) {
+                throw new NumberFormatException();
+            }
+            soTien = Long.parseLong(giaTri);
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Số tiền bổ sung phải là số nguyên dương.",
+                    "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (moTa.isEmpty() || xuLy.isEmpty() || soTien <= 0) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ mô tả, kết quả xử lý và số tiền.",
+                    "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int xacNhan = JOptionPane.showConfirmDialog(this,
+                "Xác nhận khách đã đồng ý, hạng mục sửa thêm đã hoàn tất và nghiệm thu đạt?\n"
+                        + "Hệ thống sẽ phát hành hóa đơn bổ sung riêng, không sửa hóa đơn gốc.",
+                "Phát hành hóa đơn bổ sung", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (xacNhan != JOptionPane.YES_OPTION) {
+            return;
+        }
+        btnSuaThem.setEnabled(false);
+        btnSuaThem.setText("Đang phát hành...");
+        Thread luong = new Thread(() -> {
+            try {
+                String maHoaDon = hoaDonDAO.lapHoaDonBoSung(hoSo.maPhieuSC(),
+                        SessionNguoiDung.getMaNhanVien(), moTa, xuLy, soTien);
+                SwingUtilities.invokeLater(() -> {
+                    hoSoDangBanGiao = null;
+                    suKienDuLieuThayDoi.run();
+                    boCucThe.show(this, THE_DANH_SACH);
+                    lamMoiCho(1);
+                    JOptionPane.showMessageDialog(this,
+                            "Đã phát hành " + maHoaDon + ". Vui lòng thanh toán hóa đơn bổ sung trước khi bàn giao.",
+                            "Hóa đơn bổ sung", JOptionPane.INFORMATION_MESSAGE);
+                });
+            } catch (SQLException | IllegalArgumentException ex) {
+                SwingUtilities.invokeLater(() -> {
+                    JOptionPane.showMessageDialog(this, "Không thể lập hóa đơn bổ sung: " + ex.getMessage(),
+                            "Lỗi sửa thêm", JOptionPane.ERROR_MESSAGE);
+                    btnSuaThem.setEnabled(true);
+                    btnSuaThem.setText("Khách sửa thêm");
+                });
+            }
+        }, "garage-hoa-don-bo-sung");
+        luong.setDaemon(true);
+        luong.start();
+    }
+
+    private void hienThiKetQuaBanGiao(HoSoBanGiao hoSo, KetQuaBanGiao ketQua,
+            String nguoiNhan, String soDienThoai, String tinhTrang, String taiSan, String ghiChu) {
+        pnlVungKetQua.removeAll();
+        JPanel pnlTrang = new JPanel(new BorderLayout(0, 16));
+        pnlTrang.setBackground(Color.WHITE);
+        pnlTrang.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
+        JPanel pnlTieuDe = taoCotDoc();
+        JLabel lblTieuDe = new JLabel("Bàn giao xe thành công");
+        lblTieuDe.setFont(new Font(ThemeFlatLaf.TEN_FONT, Font.BOLD, 24));
+        lblTieuDe.setForeground(ThemeFlatLaf.MAU_CHINH);
+        JLabel lblMoTa = new JLabel("Hồ sơ đã đóng và chứng từ bàn giao đã được lưu trong hệ thống.");
+        lblMoTa.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
+        lblMoTa.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
+        pnlTieuDe.add(lblTieuDe);
+        pnlTieuDe.add(Box.createVerticalStrut(4));
+        pnlTieuDe.add(lblMoTa);
+        pnlTrang.add(pnlTieuDe, BorderLayout.NORTH);
+
+        TheBoGocPanel pnlThongTin = new TheBoGocPanel(new GridLayout(0, 2, 12, 12), 10,
+                ThemeFlatLaf.MAU_CHINH_NHE, ThemeFlatLaf.MAU_CHINH_VIEN);
+        pnlThongTin.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        pnlThongTin.add(taoTheKetQua("Mã bàn giao", ketQua.maBanGiao()));
+        pnlThongTin.add(taoTheKetQua("Phiếu sửa chữa", ketQua.maPhieuSC()));
+        pnlThongTin.add(taoTheKetQua("Khách hàng / Xe", hoSo.tenKhachHang() + " · " + hoSo.bienSo()));
+        pnlThongTin.add(taoTheKetQua("Người nhận", nguoiNhan + " · " + soDienThoai));
+        pnlThongTin.add(taoTheKetQua("Thời điểm giao", DinhDangUtil.dinhDangNgayGio(ketQua.thoiDiemGiao())));
+        pnlThongTin.add(taoTheKetQua("Hóa đơn gần nhất", ketQua.maHoaDon()));
+        pnlThongTin.add(taoTheKetQua("Tình trạng lúc giao", tinhTrang));
+        pnlThongTin.add(taoTheKetQua("Tài sản đã trả", taiSan));
+        if (ghiChu != null && !ghiChu.isBlank()) {
+            pnlThongTin.add(taoTheKetQua("Ghi chú", ghiChu));
+        }
+        pnlTrang.add(pnlThongTin, BorderLayout.CENTER);
+
+        JButton btnHoaDon = ThemeFlatLaf.taoNutPhu("Xem hóa đơn");
+        btnHoaDon.addActionListener(e -> moHoaDon(ketQua.maHoaDon(), THE_KET_QUA, btnHoaDon));
+        JButton btnDanhSach = ThemeFlatLaf.taoNutChinh("Về danh sách bàn giao");
+        btnDanhSach.addActionListener(e -> {
+            boCucThe.show(this, THE_DANH_SACH);
+            tabBanGiao.setSelectedIndex(TAB_DA_GIAO);
+            taiTrangChuaBanGiaoCanFocus();
+        });
+        JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        pnlNut.setOpaque(false);
+        pnlNut.add(btnHoaDon);
+        pnlNut.add(btnDanhSach);
+        pnlTrang.add(pnlNut, BorderLayout.SOUTH);
+        pnlVungKetQua.add(pnlTrang, BorderLayout.CENTER);
+        pnlVungKetQua.revalidate();
+        pnlVungKetQua.repaint();
+        boCucThe.show(this, THE_KET_QUA);
+    }
+
+    private JPanel taoTheKetQua(String nhan, String giaTri) {
+        TheBoGocPanel pnl = new TheBoGocPanel(new BorderLayout(0, 4), 7,
+                Color.WHITE, ThemeFlatLaf.MAU_VIEN);
+        pnl.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
+        JLabel lblNhan = new JLabel(nhan.toUpperCase());
+        lblNhan.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
+        lblNhan.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
+        JLabel lblGiaTri = new JLabel("<html>" + giaTriHienThi(giaTri) + "</html>");
+        lblGiaTri.setFont(ThemeFlatLaf.FONT_CHU_DAM);
+        lblGiaTri.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
+        pnl.add(lblNhan, BorderLayout.NORTH);
+        pnl.add(lblGiaTri, BorderLayout.CENTER);
+        return pnl;
     }
 
     private void moHoaDon(String maHoaDon, String theQuayLai, JButton btn) {

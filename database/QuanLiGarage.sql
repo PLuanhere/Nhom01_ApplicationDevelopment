@@ -463,14 +463,12 @@ CREATE TABLE dbo.GiaoDichThanhToan (
     SoTienPhaiThu      BIGINT        NOT NULL,
     SoTienKhachDua     BIGINT        NOT NULL DEFAULT 0,
     TienThua           BIGINT        NOT NULL DEFAULT 0,
-    NoiDungVietQR      NVARCHAR(120) NOT NULL DEFAULT N'',
-    MaThamChieuGateway NVARCHAR(100) NOT NULL DEFAULT N'',
     TrangThai          VARCHAR(25)   NOT NULL DEFAULT 'CHO_XAC_NHAN',
     NguoiThucHien      VARCHAR(20)   NOT NULL,
     ThoiDiemThanhToan  DATETIME2     NOT NULL DEFAULT SYSDATETIME(),
     CONSTRAINT FK_GD_HoaDon    FOREIGN KEY (MaHoaDon)      REFERENCES dbo.HoaDon(MaHoaDon),
     CONSTRAINT FK_GD_NhanVien  FOREIGN KEY (NguoiThucHien) REFERENCES dbo.NhanVien(MaNhanVien),
-    CONSTRAINT CK_GD_HinhThuc  CHECK (HinhThuc IN ('TIEN_MAT', 'CHUYEN_KHOAN_VIETQR', 'MIEN_THU')),
+    CONSTRAINT CK_GD_HinhThuc  CHECK (HinhThuc IN ('TIEN_MAT', 'MIEN_THU')),
     CONSTRAINT CK_GD_TrangThai CHECK (TrangThai IN ('CHO_XAC_NHAN', 'THANH_CONG', 'THAT_BAI')),
     CONSTRAINT CK_GD_Tien      CHECK (SoTienPhaiThu >= 0 AND SoTienKhachDua >= 0 AND TienThua >= 0),
     CONSTRAINT CK_GD_TienMat   CHECK (HinhThuc <> 'TIEN_MAT' OR SoTienKhachDua >= SoTienPhaiThu)
@@ -527,7 +525,6 @@ CREATE TABLE dbo.BaoCaoLuu (
     DenNgay          DATE          NOT NULL,
     TongDoanhThu     BIGINT        NOT NULL DEFAULT 0,
     DoanhThuTienMat  BIGINT        NOT NULL DEFAULT 0,
-    DoanhThuVietQR   BIGINT        NOT NULL DEFAULT 0,
     SoHoaDon         INT           NOT NULL DEFAULT 0,
     SoXeHoanThanh    INT           NOT NULL DEFAULT 0,
     DuLieuChiTiet    NVARCHAR(MAX) NOT NULL DEFAULT N'',
@@ -542,10 +539,7 @@ CREATE TABLE dbo.ThongTinGarage (
     MaCauHinh    TINYINT       PRIMARY KEY,
     TenGarage    NVARCHAR(200) NOT NULL,
     DiaChi       NVARCHAR(300) NOT NULL,
-    SoDienThoai  VARCHAR(20)   NOT NULL,
-    TenNganHang  NVARCHAR(100) NOT NULL,
-    SoTaiKhoan   VARCHAR(50)   NOT NULL,
-    ChuTaiKhoan  NVARCHAR(150) NOT NULL
+    SoDienThoai  VARCHAR(20)   NOT NULL
 );
 GO
 
@@ -599,6 +593,6 @@ SELECT
     SUM(gd.SoTienPhaiThu)              AS TongThu
 FROM dbo.GiaoDichThanhToan gd
 WHERE gd.TrangThai = 'THANH_CONG'
-  AND gd.HinhThuc IN ('TIEN_MAT', 'CHUYEN_KHOAN_VIETQR')
+  AND gd.HinhThuc = 'TIEN_MAT'
 GROUP BY CAST(gd.ThoiDiemThanhToan AS DATE), gd.HinhThuc;
 GO

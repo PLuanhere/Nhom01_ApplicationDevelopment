@@ -12,16 +12,13 @@
 USE QuanLiGarage;
 GO
 
--- 1. Thong tin Garage & Tai khoan nhan VietQR
-INSERT INTO dbo.ThongTinGarage (MaCauHinh, TenGarage, DiaChi, SoDienThoai, TenNganHang, SoTaiKhoan, ChuTaiKhoan)
+-- 1. Thong tin Garage
+INSERT INTO dbo.ThongTinGarage (MaCauHinh, TenGarage, DiaChi, SoDienThoai)
 VALUES (
     1,
     N'Garage Ô Tô Đức Dũng',
     N'12 Nguyễn Văn Bảo, Phường 4, Quận Gò Vấp, TP. Hồ Chí Minh',
-    '02838940390',
-    N'Vietcombank (VCB)',
-    '0123456789012',
-    N'GARAGE O TO DUC DUNG'
+    '02838940390'
 );
 GO
 
@@ -154,7 +151,7 @@ GO
 
 -- ============================================================================
 -- KICH BAN 1: HOAN TAT TOAN TRINH + HOAN VAT TU SO LE (3.5 LIT) + HOA DON
---             CHINH VIETQR (HD-0248) + HOA DON BO SUNG TIEN MAT (HD-0248-BS01)
+--             HOA DON CHINH + HOA DON BO SUNG DEU THU TIEN MAT
 -- ============================================================================
 INSERT INTO dbo.PhieuTiepNhan (MaPhieu, MaKH, MaXe, SoKm, ThoiGianNhan, TinhTrangBanDau, TaiSanGuiKem, YeuCauKhachHang, LoaiTiepNhan, NguoiTiepNhan, MaNhanVienKiemTra, TrangThaiPhanCongKT, TrangThaiHoSo)
 VALUES ('PTN-0001', 'KH001', 'XE001', 42500, DATEADD(DAY, -2, SYSDATETIME()), N'Phanh trước kêu rít, đến kỳ thay nhớt 40.000km', N'1 giấy đăng kiểm, 1 camera hành trình', N'Thay nhớt và kiểm tra phanh trước', 'MOI', 'NV002', 'NV004', 'DA_KIEM_TRA', 'DA_BAN_GIAO');
@@ -197,7 +194,7 @@ INSERT INTO dbo.BienDongKho (MaBienDong, MaPhuTung, LoaiBienDong, SoLuongThayDoi
 ('BDK-0003', 'PT001', 'CAP_SUA_CHUA', -4.00, 52.00, 48.00, 'SC-0001',  'NV006', DATEADD(HOUR, -43, SYSDATETIME()), N'Cấp vật tư cho lệnh SC-0001'),
 ('BDK-0004', 'PT001', 'HOAN_KHO',      0.50, 48.00, 48.50, 'HVT-0001', 'NV006', DATEADD(HOUR, -42, SYSDATETIME()), N'Hoàn 0.5 lít nhớt thừa từ lệnh SC-0001');
 
--- Hoa don chinh HD-0248 (tong thuc te = 250k + 3.5*180k(630k) + 150k + 350k + 850k = 2.230.000 d) thanh toan VietQR
+-- Hoa don chinh HD-0248 (tong thuc te = 2.230.000 d) thu tien mat 100%
 INSERT INTO dbo.HoaDon (MaHoaDon, MaPhieuSC, MaHoaDonGoc, MaKH, MaXe, LoaiHoaDon, TrangThai, NguoiLap, ThoiDiemLap, GhiChu)
 VALUES ('HD-0248', 'SC-0001', NULL, 'KH001', 'XE001', 'CHINH', 'DA_THANH_TOAN', 'NV002', DATEADD(HOUR, -41, SYSDATETIME()), N'Hóa đơn chính bất biến');
 
@@ -208,8 +205,8 @@ INSERT INTO dbo.ChiTietHoaDon (MaChiTietHD, MaHoaDon, LoaiDong, TenHangMuc, DonV
 ('CTHD-0004', 'HD-0248', 'CONG_SUA_CHUA', N'Thay má phanh trước & vệ sinh cụm phanh',N'Bộ',  1.00, 350000),
 ('CTHD-0005', 'HD-0248', 'PHU_TUNG',      N'Bộ má phanh trước Bosch chính hãng',     N'bộ',  1.00, 850000);
 
-INSERT INTO dbo.GiaoDichThanhToan (MaGiaoDich, MaHoaDon, HinhThuc, SoTienPhaiThu, SoTienKhachDua, TienThua, NoiDungVietQR, MaThamChieuGateway, TrangThai, NguoiThucHien, ThoiDiemThanhToan)
-VALUES ('GD-0001', 'HD-0248', 'CHUYEN_KHOAN_VIETQR', 2230000, 2230000, 0, N'GARAGE DD HD-0248 51H12345', N'VQR-GW-20261128-0248', 'THANH_CONG', 'NV002', DATEADD(HOUR, -41, SYSDATETIME()));
+INSERT INTO dbo.GiaoDichThanhToan (MaGiaoDich, MaHoaDon, HinhThuc, SoTienPhaiThu, SoTienKhachDua, TienThua, TrangThai, NguoiThucHien, ThoiDiemThanhToan)
+VALUES ('GD-0001', 'HD-0248', 'TIEN_MAT', 2230000, 2300000, 70000, 'THANH_CONG', 'NV002', DATEADD(HOUR, -41, SYSDATETIME()));
 
 -- Khach yeu cau thay them loc gio truoc ban giao -> Sinh Hoa don bo sung HD-0248-BS01 (340.000 d) thu Tien mat 100%
 INSERT INTO dbo.DeXuatPhatSinh (MaPhatSinh, MaPhieuSC, LoaiPhatSinh, MoTaHuHong, DeXuatXuLy, MaDichVu, MaPhuTung, SoLuong, DonGiaDuKien, ThoiGianThemPhut, TrangThai, NguoiBao, ThoiDiemBao, ThoiDiemXacNhan)
@@ -359,13 +356,13 @@ INSERT INTO dbo.ChiTietHoaDon (MaChiTietHD, MaHoaDon, LoaiDong, TenHangMuc, DonV
 ('CTHD-0010', 'HD-0246', 'PHU_TUNG',      N'Ắc quy GS MF 55D23L 12V-60Ah',    N'cái', 1.00, 1750000),
 ('CTHD-0011', 'HD-0247', 'CONG_SUA_CHUA', N'Cân bằng động & đảo 4 bánh xe',   N'Lần', 1.00, 280000);
 
-INSERT INTO dbo.GiaoDichThanhToan (MaGiaoDich, MaHoaDon, HinhThuc, SoTienPhaiThu, SoTienKhachDua, TienThua, NoiDungVietQR, MaThamChieuGateway, TrangThai, NguoiThucHien, ThoiDiemThanhToan) VALUES
-('GD-0004', 'HD-0245', 'CHUYEN_KHOAN_VIETQR', 1200000, 1200000, 0,      N'GARAGE DD HD-0245 51F88866', N'VQR-GW-20261126-0245', 'THANH_CONG', 'NV002', DATEADD(DAY, -4, SYSDATETIME())),
-('GD-0005', 'HD-0246', 'TIEN_MAT',            1900000, 2000000, 100000, N'',                           N'',                     'THANH_CONG', 'NV003', DATEADD(DAY, -3, SYSDATETIME())),
-('GD-0006', 'HD-0247', 'CHUYEN_KHOAN_VIETQR',  280000,  280000, 0,      N'GARAGE DD HD-0247 51K99901', N'VQR-GW-20261129-0247', 'THANH_CONG', 'NV002', DATEADD(DAY, -1, SYSDATETIME()));
+INSERT INTO dbo.GiaoDichThanhToan (MaGiaoDich, MaHoaDon, HinhThuc, SoTienPhaiThu, SoTienKhachDua, TienThua, TrangThai, NguoiThucHien, ThoiDiemThanhToan) VALUES
+('GD-0004', 'HD-0245', 'TIEN_MAT', 1200000, 1200000, 0,      'THANH_CONG', 'NV002', DATEADD(DAY, -4, SYSDATETIME())),
+('GD-0005', 'HD-0246', 'TIEN_MAT', 1900000, 2000000, 100000, 'THANH_CONG', 'NV003', DATEADD(DAY, -3, SYSDATETIME())),
+('GD-0006', 'HD-0247', 'TIEN_MAT',  280000,  300000, 20000,  'THANH_CONG', 'NV002', DATEADD(DAY, -1, SYSDATETIME()));
 
-INSERT INTO dbo.BaoCaoLuu (MaBaoCao, TieuDe, TuNgay, DenNgay, TongDoanhThu, DoanhThuTienMat, DoanhThuVietQR, SoHoaDon, SoXeHoanThanh, DuLieuChiTiet, NguoiLap)
-VALUES ('BC-0001', N'Báo cáo doanh thu 7 ngày gần nhất', DATEADD(DAY, -7, CAST(SYSDATETIME() AS DATE)), CAST(SYSDATETIME() AS DATE), 5950000, 2240000, 3710000, 5, 4, N'HD-0245, HD-0246, HD-0247, HD-0248, HD-0248-BS01', 'NV001');
+INSERT INTO dbo.BaoCaoLuu (MaBaoCao, TieuDe, TuNgay, DenNgay, TongDoanhThu, DoanhThuTienMat, SoHoaDon, SoXeHoanThanh, DuLieuChiTiet, NguoiLap)
+VALUES ('BC-0001', N'Báo cáo doanh thu tiền mặt 7 ngày gần nhất', DATEADD(DAY, -7, CAST(SYSDATETIME() AS DATE)), CAST(SYSDATETIME() AS DATE), 5950000, 5950000, 5, 4, N'HD-0245, HD-0246, HD-0247, HD-0248, HD-0248-BS01', 'NV001');
 
 -- Thong bao cham do chua doc cho ca 4 vai tro
 INSERT INTO dbo.ThongBao (MaThongBao, NguoiNhan, TieuDe, NoiDung, Loai, MaLienKet, DaDoc) VALUES

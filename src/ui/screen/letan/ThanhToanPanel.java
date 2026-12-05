@@ -4,7 +4,6 @@ import com.formdev.flatlaf.FlatClientProperties;
 import dao.HoaDonDAO.HoaDonTomTat;
 import dao.ThanhToanDAO;
 import dao.ThanhToanDAO.KetQuaThanhToan;
-import entity.ThongTinGarage;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -21,7 +20,6 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -34,7 +32,7 @@ import ui.component.ThemeFlatLaf;
 import utils.BieuTuongUtil;
 import utils.DinhDangUtil;
 
-/** Màn 01.8–01.9: thu đủ 100% hóa đơn bằng tiền mặt hoặc VietQR mô phỏng. */
+/** Màn 01.8: thu đủ 100% hóa đơn bằng tiền mặt. */
 public class ThanhToanPanel extends JPanel {
     private static final long serialVersionUID = 1L;
 
@@ -57,12 +55,6 @@ public class ThanhToanPanel extends JPanel {
     private final JTextField txtTienKhachDua = ThemeFlatLaf.taoOThongTin("Nhập số tiền khách đưa...", 20);
     private final JLabel lblTienThua = new JLabel("0 đ", SwingConstants.RIGHT);
     private final JLabel lblLoiTienMat = new JLabel(" ");
-    private final JLabel lblNganHang = new JLabel("—");
-    private final JLabel lblSoTaiKhoan = new JLabel("—");
-    private final JLabel lblChuTaiKhoan = new JLabel("—");
-    private final JLabel lblTienVietQR = new JLabel("0 đ");
-    private final JLabel lblNoiDungVietQR = new JLabel("—");
-    private final JTabbedPane tabPhuongThuc = new JTabbedPane();
     private final JButton btnQuayLai = ThemeFlatLaf.taoNutPhu("Quay lại");
     private final JButton btnXemHoaDon = ThemeFlatLaf.taoNutPhu("Xem hóa đơn");
     private final JButton btnDungSoTien = ThemeFlatLaf.taoNutPhu("Đúng số tiền");
@@ -79,7 +71,7 @@ public class ThanhToanPanel extends JPanel {
         ganSuKien();
     }
 
-    public void hienThi(HoaDonTomTat hoaDonMoi, ThongTinGarage thongTinGarage) {
+    public void hienThi(HoaDonTomTat hoaDonMoi) {
         hoaDon = hoaDonMoi;
         dangXuLy = false;
         lblMaHoaDon.setText("Hóa đơn " + hoaDon.maHoaDon());
@@ -90,15 +82,9 @@ public class ThanhToanPanel extends JPanel {
         lblTenXe.setText(giaTriHienThi(hoaDon.tenXe()));
         String tongTien = DinhDangUtil.dinhDangTien(hoaDon.tongTien());
         lblTongTienLon.setText(tongTien);
-        lblTienVietQR.setText(tongTien);
-        lblNganHang.setText(thongTinGarage == null ? "Chưa cấu hình" : giaTriHienThi(thongTinGarage.getTenNganHang()));
-        lblSoTaiKhoan.setText(thongTinGarage == null ? "—" : giaTriHienThi(thongTinGarage.getSoTaiKhoan()));
-        lblChuTaiKhoan.setText(thongTinGarage == null ? "—" : giaTriHienThi(thongTinGarage.getChuTaiKhoan()));
-        lblNoiDungVietQR.setText(taoNoiDungVietQR());
         txtTienKhachDua.setText("");
         lblTienThua.setText("0 đ");
         lblLoiTienMat.setText(" ");
-        tabPhuongThuc.setSelectedIndex(0);
         capNhatTrangThaiNut();
         SwingUtilities.invokeLater(() -> txtTienKhachDua.requestFocusInWindow());
     }
@@ -109,13 +95,6 @@ public class ThanhToanPanel extends JPanel {
         pnlTrang.setBorder(BorderFactory.createEmptyBorder(15, 22, 16, 22));
         pnlTrang.add(taoTieuDe(), BorderLayout.NORTH);
 
-        tabPhuongThuc.setFont(ThemeFlatLaf.FONT_CHU_DAM);
-        tabPhuongThuc.putClientProperty(FlatClientProperties.STYLE,
-                "tabHeight: 42; tabArc: 8; tabType: card; selectedBackground: #E2F3EB;"
-                        + " selectedForeground: #116653; hoverColor: #F2F5F4; contentSeparatorHeight: 0;"
-                        + " showTabSeparators: true; tabSeparatorColor: #D1DFDC");
-        tabPhuongThuc.addTab("Tiền mặt", taoTabTienMat());
-        tabPhuongThuc.addTab("Chuyển khoản VietQR", taoTabVietQR());
         pnlTrang.add(taoKhuVucHaiCot(), BorderLayout.CENTER);
         return pnlTrang;
     }
@@ -250,11 +229,11 @@ public class ThanhToanPanel extends JPanel {
 
         JPanel pnlGiua = new JPanel(new BorderLayout(0, 7));
         pnlGiua.setOpaque(false);
-        JLabel lblPhuongThuc = new JLabel("Phương thức thanh toán");
+        JLabel lblPhuongThuc = new JLabel("Thanh toán tiền mặt");
         lblPhuongThuc.setFont(ThemeFlatLaf.FONT_TIEU_DE_VUA);
         lblPhuongThuc.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
         pnlGiua.add(lblPhuongThuc, BorderLayout.NORTH);
-        pnlGiua.add(tabPhuongThuc, BorderLayout.CENTER);
+        pnlGiua.add(taoTabTienMat(), BorderLayout.CENTER);
 
         JPanel pnlChan = new JPanel(new BorderLayout(10, 0));
         pnlChan.setOpaque(false);
@@ -324,54 +303,6 @@ public class ThanhToanPanel extends JPanel {
         return pnlNen;
     }
 
-    private JPanel taoTabVietQR() {
-        JPanel pnlNen = new JPanel(new BorderLayout(0, 14));
-        pnlNen.setBackground(Color.WHITE);
-        pnlNen.setBorder(BorderFactory.createEmptyBorder(14, 0, 0, 0));
-
-        TheBoGocPanel pnlThongBao = new TheBoGocPanel(new BorderLayout(10, 0), 7,
-                ThemeFlatLaf.MAU_CAM_NEN, ThemeFlatLaf.MAU_CAM_VIEN);
-        pnlThongBao.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
-        JLabel lblThongBao = new JLabel("Môi trường hiện tại dùng Payment Gateway Simulator; chưa kết nối cổng VietQR thật.");
-        lblThongBao.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
-        lblThongBao.setForeground(ThemeFlatLaf.MAU_CAM_CHU);
-        pnlThongBao.add(lblThongBao, BorderLayout.CENTER);
-        pnlThongBao.add(ThemeFlatLaf.taoNhanTrangThai("MÔ PHỎNG", Color.WHITE, ThemeFlatLaf.MAU_CAM_CHU), BorderLayout.EAST);
-        pnlNen.add(pnlThongBao, BorderLayout.NORTH);
-
-        TheBoGocPanel pnlQr = new TheBoGocPanel(new BorderLayout(18, 0), 8,
-                ThemeFlatLaf.MAU_NEN_THE_MOI, ThemeFlatLaf.MAU_VIEN);
-        pnlQr.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
-        JLabel lblKhungQr = new JLabel("VIETQR", SwingConstants.CENTER);
-        lblKhungQr.setOpaque(true);
-        lblKhungQr.setBackground(Color.WHITE);
-        lblKhungQr.setForeground(ThemeFlatLaf.MAU_CHINH);
-        lblKhungQr.setFont(new Font(ThemeFlatLaf.TEN_FONT, Font.BOLD, 20));
-        lblKhungQr.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_CHINH_VIEN));
-        lblKhungQr.setPreferredSize(new Dimension(170, 170));
-        pnlQr.add(lblKhungQr, BorderLayout.WEST);
-
-        JPanel pnlTaiKhoan = taoCotDoc();
-        JLabel lblHuongDan = new JLabel("Thông tin chuyển khoản");
-        lblHuongDan.setFont(ThemeFlatLaf.FONT_TIEU_DE_VUA);
-        lblHuongDan.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
-        pnlTaiKhoan.add(lblHuongDan);
-        pnlTaiKhoan.add(Box.createVerticalStrut(10));
-        pnlTaiKhoan.add(taoDongVietQR("Ngân hàng", lblNganHang));
-        pnlTaiKhoan.add(taoDongVietQR("Số tài khoản", lblSoTaiKhoan));
-        pnlTaiKhoan.add(taoDongVietQR("Chủ tài khoản", lblChuTaiKhoan));
-        pnlTaiKhoan.add(taoDongVietQR("Số tiền khóa cứng", lblTienVietQR));
-        pnlTaiKhoan.add(taoDongVietQR("Nội dung chuyển khoản", lblNoiDungVietQR));
-        pnlTaiKhoan.add(Box.createVerticalStrut(8));
-        JLabel lblMoTa = new JLabel("Simulator sẽ trả về giao dịch thành công khi lễ tân xác nhận chạy mô phỏng.");
-        lblMoTa.setFont(ThemeFlatLaf.FONT_CHU_NHO);
-        lblMoTa.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
-        pnlTaiKhoan.add(lblMoTa);
-        pnlQr.add(pnlTaiKhoan, BorderLayout.CENTER);
-        pnlNen.add(pnlQr, BorderLayout.CENTER);
-        return pnlNen;
-    }
-
     private void ganSuKien() {
         txtTienKhachDua.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { capNhatTienThua(); }
@@ -384,7 +315,6 @@ public class ThanhToanPanel extends JPanel {
                 txtTienKhachDua.requestFocusInWindow();
             }
         });
-        tabPhuongThuc.addChangeListener(e -> capNhatTrangThaiNut());
         btnQuayLai.addActionListener(e -> {
             if (!dangXuLy && suKien != null) {
                 suKien.khiQuayLai();
@@ -418,7 +348,7 @@ public class ThanhToanPanel extends JPanel {
     private void capNhatTrangThaiNut() {
         boolean coHoaDon = hoaDon != null;
         boolean tienMatHopLe = false;
-        if (coHoaDon && tabPhuongThuc.getSelectedIndex() == 0) {
+        if (coHoaDon) {
             try {
                 tienMatHopLe = docTienKhachDua() >= hoaDon.tongTien();
             } catch (IllegalArgumentException ex) {
@@ -426,14 +356,13 @@ public class ThanhToanPanel extends JPanel {
             }
         }
         boolean choPhep = coHoaDon && !dangXuLy
-                && (tabPhuongThuc.getSelectedIndex() == 1 || tienMatHopLe);
+                && tienMatHopLe;
         btnXacNhan.setEnabled(choPhep);
         btnQuayLai.setEnabled(!dangXuLy);
         btnXemHoaDon.setEnabled(coHoaDon && !dangXuLy);
-        btnDungSoTien.setEnabled(coHoaDon && !dangXuLy && tabPhuongThuc.getSelectedIndex() == 0);
-        btnXacNhan.setText(dangXuLy ? "Đang xử lý..."
-                : tabPhuongThuc.getSelectedIndex() == 0
-                        ? "Xác nhận đã thu đủ" : "Chạy mô phỏng VietQR");
+        btnDungSoTien.setEnabled(coHoaDon && !dangXuLy);
+        txtTienKhachDua.setEnabled(!dangXuLy);
+        btnXacNhan.setText(dangXuLy ? "Đang xử lý..." : "Xác nhận đã thu đủ");
     }
 
     private void xuLyThanhToan() {
@@ -445,30 +374,24 @@ public class ThanhToanPanel extends JPanel {
                     "Không có quyền", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        boolean tienMat = tabPhuongThuc.getSelectedIndex() == 0;
-        long tienKhachDua = hoaDon.tongTien();
-        if (tienMat) {
-            try {
-                tienKhachDua = docTienKhachDua();
-            } catch (IllegalArgumentException ex) {
-                lblLoiTienMat.setText(ex.getMessage());
-                txtTienKhachDua.requestFocusInWindow();
-                return;
-            }
-            if (tienKhachDua < hoaDon.tongTien()) {
-                lblLoiTienMat.setText("Tiền khách đưa phải đủ 100% số tiền cần thu.");
-                txtTienKhachDua.requestFocusInWindow();
-                return;
-            }
+        long tienKhachDua;
+        try {
+            tienKhachDua = docTienKhachDua();
+        } catch (IllegalArgumentException ex) {
+            lblLoiTienMat.setText(ex.getMessage());
+            txtTienKhachDua.requestFocusInWindow();
+            return;
+        }
+        if (tienKhachDua < hoaDon.tongTien()) {
+            lblLoiTienMat.setText("Tiền khách đưa phải đủ 100% số tiền cần thu.");
+            txtTienKhachDua.requestFocusInWindow();
+            return;
         }
 
         final HoaDonTomTat hoaDonDangThanhToan = hoaDon;
-        String thongBao = tienMat
-                ? "Xác nhận đã nhận " + DinhDangUtil.dinhDangTien(tienKhachDua)
-                        + " cho hóa đơn " + hoaDonDangThanhToan.maHoaDon() + " của phiếu "
-                        + hoaDonDangThanhToan.maPhieuSC() + "?"
-                : "Chạy Payment Gateway Simulator cho hóa đơn " + hoaDonDangThanhToan.maHoaDon()
-                        + " với số tiền " + DinhDangUtil.dinhDangTien(hoaDonDangThanhToan.tongTien()) + "?";
+        String thongBao = "Xác nhận đã nhận " + DinhDangUtil.dinhDangTien(tienKhachDua)
+                + " tiền mặt cho hóa đơn " + hoaDonDangThanhToan.maHoaDon() + " của phiếu "
+                + hoaDonDangThanhToan.maPhieuSC() + "?";
         int chon = JOptionPane.showConfirmDialog(this, thongBao, "Xác nhận thanh toán đủ 100%",
                 JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (chon != JOptionPane.YES_OPTION) {
@@ -478,14 +401,11 @@ public class ThanhToanPanel extends JPanel {
         dangXuLy = true;
         capNhatTrangThaiNut();
         final long soTienKhachDua = tienKhachDua;
+        final String maNhanVien = SessionNguoiDung.getMaNhanVien();
         Thread luong = new Thread(() -> {
             try {
-                KetQuaThanhToan ketQua = tienMat
-                        ? thanhToanDAO.thanhToanTienMat(hoaDonDangThanhToan.maHoaDon(), soTienKhachDua,
-                                SessionNguoiDung.getMaNhanVien())
-                        : thanhToanDAO.thanhToanVietQRMoPhong(hoaDonDangThanhToan.maHoaDon(),
-                                taoNoiDungVietQR(hoaDonDangThanhToan),
-                                SessionNguoiDung.getMaNhanVien());
+                KetQuaThanhToan ketQua = thanhToanDAO.thanhToanTienMat(
+                        hoaDonDangThanhToan.maHoaDon(), soTienKhachDua, maNhanVien);
                 SwingUtilities.invokeLater(() -> {
                     dangXuLy = false;
                     capNhatTrangThaiNut();
@@ -559,21 +479,6 @@ public class ThanhToanPanel extends JPanel {
         return pnl;
     }
 
-    private JPanel taoDongVietQR(String nhan, JLabel lblGiaTri) {
-        JPanel pnl = new JPanel(new BorderLayout(12, 0));
-        pnl.setOpaque(false);
-        JLabel lblNhan = new JLabel(nhan + ":");
-        lblNhan.setFont(ThemeFlatLaf.FONT_CHU_NHO);
-        lblNhan.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
-        lblNhan.setPreferredSize(new Dimension(145, 24));
-        lblGiaTri.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
-        lblGiaTri.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
-        pnl.add(lblNhan, BorderLayout.WEST);
-        pnl.add(lblGiaTri, BorderLayout.CENTER);
-        pnl.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
-        return pnl;
-    }
-
     private JLabel taoNhanForm(String noiDung) {
         JLabel lbl = new JLabel(noiDung);
         lbl.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
@@ -586,18 +491,6 @@ public class ThanhToanPanel extends JPanel {
         pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
         pnl.setOpaque(false);
         return pnl;
-    }
-
-    private String taoNoiDungVietQR() {
-        if (hoaDon == null) {
-            return "—";
-        }
-        return taoNoiDungVietQR(hoaDon);
-    }
-
-    private String taoNoiDungVietQR(HoaDonTomTat hoaDonNguon) {
-        return "GARAGE DD " + hoaDonNguon.maHoaDon() + " "
-                + giaTriHienThi(hoaDonNguon.bienSo()).replaceAll("[^A-Za-z0-9]", "");
     }
 
     private String giaTriHienThi(String giaTri) {

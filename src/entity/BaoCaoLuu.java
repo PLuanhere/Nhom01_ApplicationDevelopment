@@ -15,7 +15,6 @@ public class BaoCaoLuu {
     private LocalDate denNgay;
     private long tongDoanhThu;
     private long doanhThuTienMat;
-    private long doanhThuChuyenKhoan;
     private int soHoaDon;
     private int soXeHoanThanh;
     private String duLieuChiTiet;
@@ -26,12 +25,12 @@ public class BaoCaoLuu {
     }
 
     public BaoCaoLuu(String maBaoCao, String tieuDe, LocalDate tuNgay, LocalDate denNgay,
-                     long tongDoanhThu, long doanhThuTienMat, long doanhThuChuyenKhoan, int soHoaDon,
+                     long tongDoanhThu, long doanhThuTienMat, int soHoaDon,
                      int soXeHoanThanh, String duLieuChiTiet, NhanVien nguoiLap,
                      LocalDateTime thoiDiemLap) {
         setMaBaoCao(maBaoCao); setTieuDe(tieuDe); setTuNgay(tuNgay); setDenNgay(denNgay);
         setTongDoanhThu(tongDoanhThu); setDoanhThuTienMat(doanhThuTienMat);
-        setDoanhThuChuyenKhoan(doanhThuChuyenKhoan); setSoHoaDon(soHoaDon);
+        setSoHoaDon(soHoaDon);
         setSoXeHoanThanh(soXeHoanThanh); setDuLieuChiTiet(duLieuChiTiet);
         setNguoiLap(nguoiLap); setThoiDiemLap(thoiDiemLap);
     }
@@ -82,14 +81,6 @@ public class BaoCaoLuu {
 
     public void setDoanhThuTienMat(long doanhThuTienMat) {
         this.doanhThuTienMat = tienKhongAm(doanhThuTienMat);
-    }
-
-    public long getDoanhThuChuyenKhoan() {
-        return doanhThuChuyenKhoan;
-    }
-
-    public void setDoanhThuChuyenKhoan(long doanhThuChuyenKhoan) {
-        this.doanhThuChuyenKhoan = tienKhongAm(doanhThuChuyenKhoan);
     }
 
     public int getSoHoaDon() {
