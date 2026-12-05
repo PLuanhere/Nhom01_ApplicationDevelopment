@@ -72,7 +72,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     private final JPanel pnlChiTiet = new JPanel(new BorderLayout());
     private final JPanel pnlDong = taoCotDoc();
     private final PhanTrangPanel phanTrang = new PhanTrangPanel(DEM_VIEN_BANG + DEM_NGANG_DONG);
-    private final JTextField txtTim = ThemeFlatLaf.taoOTimKiem("Gõ biển số hoặc mã phiếu để lọc tức thì...", 25);
+    private final JTextField txtTim = ThemeFlatLaf.taoOTimKiem("Tìm biển số hoặc mã phiếu...", 25);
     private final JToggleButton[] nutTab = new JToggleButton[BoLoc.values().length];
     private final NhanBoGocLabel[] demTab = new NhanBoGocLabel[BoLoc.values().length];
     private final Timer henTimKiem;
@@ -194,7 +194,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
 
     // Hiển thị phạm vi phiếu của tài khoản và lọc sau khi ngừng gõ.
     private JPanel taoThanhTimKiem() {
-        JPanel thanh = new JPanel(new BorderLayout());
+        JPanel thanh = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         thanh.setOpaque(false);
         txtTim.setFont(new Font(TEN_FONT, Font.PLAIN, 11));
         txtTim.putClientProperty(FlatClientProperties.STYLE,
@@ -218,7 +218,12 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
                 lenLichTimKiem();
             }
         });
-        thanh.add(txtTim, BorderLayout.WEST);
+        JButton btnLamMoi = ThemeFlatLaf.taoNutPhu("Làm mới");
+        btnLamMoi.putClientProperty(FlatClientProperties.MINIMUM_WIDTH, 108);
+        btnLamMoi.addActionListener(suKien -> lamMoi(trangYeuCau));
+        thanh.add(txtTim);
+        thanh.add(Box.createHorizontalStrut(8));
+        thanh.add(btnLamMoi);
         return thanh;
     }
 
