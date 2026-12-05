@@ -34,6 +34,9 @@ my-seft.md
 *.mdf
 *.ldf
 
+# Script bổ sung dữ liệu hóa đơn chỉ dùng cục bộ
+/database/BoSungDataLapHoaDon.sql
+
 # ==========================================
 # 4. Internal Docs, AI Agent Config & Archives (Do Not Push)
 # ==========================================
