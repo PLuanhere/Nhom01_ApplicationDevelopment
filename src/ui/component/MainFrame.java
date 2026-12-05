@@ -347,10 +347,14 @@ public class MainFrame extends JFrame {
     private boolean moManHinhTuThongBao(ThongBao thongBao) {
         String maManHinh = anhXaManHinhTuThongBao(thongBao.getLoai());
         String maPhieu = "KT_NGHIEM_THU".equals(maManHinh) ? thongBao.getMaLienKet() : null;
-        boolean coDichQuanLy = ("QL_KHO".equals(maManHinh) && "KHO".equals(thongBao.getLoai()))
+        boolean coDichQuanLy = ("KT_BAO_GIA".equals(maManHinh) && "BAO_GIA".equals(thongBao.getLoai()))
+                || ("QL_KHO".equals(maManHinh) && "KHO".equals(thongBao.getLoai()))
                 || ("QL_QUAY_LAI".equals(maManHinh) && thongBao.getMaLienKet() != null && !thongBao.getMaLienKet().isBlank())
                 || ("QL_XE_XUONG".equals(maManHinh) && "SUA_CHUA".equals(thongBao.getLoai()));
         boolean daChuyen = chuyenManHinhNoiBo(maManHinh, maPhieu, null, coDichQuanLy);
+        if (daChuyen && "KT_BAO_GIA".equals(maManHinh) && "BAO_GIA".equals(thongBao.getLoai()) && baoGiaPanel != null) {
+            return baoGiaPanel.moTuThongBao(thongBao.getMaLienKet());
+        }
         if (daChuyen && "SC_VIEC".equals(maManHinh) && viecCuaToiPanel != null
                 && thongBao.getMaLienKet() != null && !thongBao.getMaLienKet().isBlank()) {
             if ("NGHIEM_THU".equals(thongBao.getLoai())) {
@@ -649,6 +653,12 @@ public class MainFrame extends JFrame {
         new GioiThieuDialog(this).setVisible(true);
     }
 
+    private void moBaoGiaTheoPhieu(String maPhieu) {
+        if (chuyenManHinhNoiBo("KT_BAO_GIA", null, null, true) && baoGiaPanel != null) {
+            baoGiaPanel.moTheoPhieu(maPhieu);
+        }
+    }
+
     private String layTieuDeNhomVaiTro(String vaiTro) {
         if ("LE_TAN".equals(vaiTro)) {
             mapTenManHinh.put("LT_TIEP_NHAN", "Tiếp nhận xe");
@@ -784,7 +794,7 @@ public class MainFrame extends JFrame {
             dangKyManHinh(ma, tongQuanKiemTraPanel);
         } else if ("KT_PHIEU".equals(ma)) {
             danhSachPhieuKiemTraPanel = new DanhSachPhieuKiemTraPanel(taiKhoan, this::lamMoiThongBaoVaTrangThaiSql,
-                    () -> chuyenManHinh("KT_BAO_GIA"), ten -> topbarPanel.capNhatBreadcrumb(ten));
+                    this::moBaoGiaTheoPhieu, ten -> topbarPanel.capNhatBreadcrumb(ten));
             dangKyManHinh(ma, danhSachPhieuKiemTraPanel);
         } else if ("KT_NGHIEM_THU".equals(ma)) {
             nghiemThuXePanel = new NghiemThuXePanel(ten -> topbarPanel.capNhatBreadcrumb(ten),
