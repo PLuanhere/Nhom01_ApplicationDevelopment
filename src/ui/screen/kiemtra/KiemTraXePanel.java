@@ -115,6 +115,7 @@ public class KiemTraXePanel extends JPanel {
         btnQuayLai.addActionListener(e -> xuLyQuayLai());
         btnThem.setBackground(ThemeFlatLaf.MAU_CHINH_NHE);
         btnThem.setForeground(ThemeFlatLaf.MAU_CHINH);
+        btnThem.setToolTipText("Dòng vừa thêm có thể xóa trước khi lưu; các hạng mục đã lưu và bắt buộc được giữ nguyên.");
         dinhDangNut(btnThem, "#9CD8BC", 7, 13);
         btnThem.addActionListener(e -> themHangMuc());
         btnLuuTam.addActionListener(e -> luu(false));
@@ -352,6 +353,22 @@ public class KiemTraXePanel extends JPanel {
         dong.ten.requestFocusInWindow();
     }
 
+    // Chỉ bỏ dòng vừa thêm trên form; các mục bắt buộc và kết quả đã lưu được giữ nguyên.
+    private void xoaHangMuc(DongHangMuc dong) {
+        if (dangXuLy || baoCao.isHoanTat() || !dong.choNhapTen || dong.muc.getMa() != null) {
+            return;
+        }
+        if ((!dong.ten.getText().isBlank() || !dong.ketQua.getText().isBlank())
+                && JOptionPane.showConfirmDialog(this, "Bỏ dòng hạng mục và nội dung đang nhập?",
+                        "Xóa dòng chưa lưu", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+            return;
+        }
+        cacDong.remove(dong);
+        daSua = true;
+        locDanhSach();
+        btnThem.requestFocusInWindow();
+    }
+
     // Lọc phần hiển thị, các hạng mục đang ẩn vẫn được giữ để lưu.
     private void locDanhSach() {
         danhSach.xoaDuLieu();
@@ -409,6 +426,7 @@ public class KiemTraXePanel extends JPanel {
             dong.ten.setEditable(duocSua && dong.choNhapTen);
             dong.ten.setFocusable(duocSua && dong.choNhapTen);
             dong.nutTrangThai.setEnabled(duocSua);
+            dong.nutXoa.setEnabled(duocSua);
             dong.ketQua.setEditable(duocSua);
             dong.ketQua.setFocusable(duocSua);
         }
@@ -423,7 +441,7 @@ public class KiemTraXePanel extends JPanel {
         for (DongHangMuc dong : cacDong) {
             ketQua.add(dong.docDuLieu());
         }
-        BaoCaoKiemTra banLuu = new BaoCaoKiemTra(baoCao.getMaBaoCao(), phieu,
+        BaoCaoKiemTra banLuu = new BaoCaoKiemTra(baoCao.getMaBaoCaoKT(), phieu,
                 baoCao.getNguoiKiemTra(), baoCao.getSoKm(), baoCao.getHienTrang(), false, ketQua);
         if (hoanTat && !banLuu.duKetQuaDeHoanTat()) {
             JOptionPane.showMessageDialog(this, "Nhập kết quả cho tất cả mục khách yêu cầu và mục tổng quát trước khi hoàn tất.");
@@ -627,6 +645,7 @@ public class KiemTraXePanel extends JPanel {
         private final DongBangPanel panel = new DongBangPanel(DO_RONG_COT, Color.WHITE, 60, false, true);
         private final JTextField ten;
         private final JButton nutTrangThai = ThemeFlatLaf.taoNutPhu("");
+        private final JButton nutXoa = ThemeFlatLaf.taoNutPhu("Xóa dòng");
         private TrangThai trangThai;
         private final JTextArea ketQua;
 
@@ -670,12 +689,17 @@ public class KiemTraXePanel extends JPanel {
             capNhatMau();
 
             if (choNhapTen) {
-                JPanel oTen = new JPanel(new GridBagLayout());
+                JPanel oTen = new JPanel(new BorderLayout(0, 4));
                 oTen.setOpaque(false);
-                GridBagConstraints can = new GridBagConstraints();
-                can.fill = GridBagConstraints.HORIZONTAL;
-                can.weightx = 1;
-                oTen.add(ten, can);
+                oTen.add(ten, BorderLayout.CENTER);
+                nutXoa.setFont(ThemeFlatLaf.FONT_CHU_NHO);
+                nutXoa.setForeground(ThemeFlatLaf.MAU_CAM_CHU);
+                nutXoa.setToolTipText("Bỏ dòng hạng mục vừa thêm, chưa lưu vào phiếu");
+                nutXoa.addActionListener(e -> xoaHangMuc(this));
+                JPanel thaoTac = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+                thaoTac.setOpaque(false);
+                thaoTac.add(nutXoa);
+                oTen.add(thaoTac, BorderLayout.SOUTH);
                 panel.themCot(oTen, 0);
             } else {
                 String tenHienThi = muc.getTen();

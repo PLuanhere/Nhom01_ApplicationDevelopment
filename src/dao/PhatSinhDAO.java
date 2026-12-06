@@ -8,6 +8,7 @@ import entity.KyNang;
 import entity.PhieuSuaChua;
 import entity.PhieuTiepNhan;
 import entity.PhuTung;
+import entity.VatTuPhatSinh;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -15,7 +16,10 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import session.SessionNguoiDung;
 
@@ -48,6 +52,7 @@ public class PhatSinhDAO {
             p.setString(2, "%" + tuKhoa.trim() + "%"); p.setString(3, "%" + tuKhoa.trim() + "%");
             p.setInt(4, Math.max(0, trang - 1) * 10);
             try (ResultSet r = p.executeQuery()) { while (r.next()) { ds.add(doc(r)); } }
+            for (int i = 0; i < ds.size(); i++) { ds.set(i, ganVatTu(c, ds.get(i))); }
         }
         return ds;
     }
@@ -72,13 +77,15 @@ public class PhatSinhDAO {
     }
 
     private HoSoPhatSinh lay(Connection c, String ma) throws SQLException {
+        HoSoPhatSinh ketQua;
         try (PreparedStatement p = c.prepareStatement(SQL_DOC + " AND ps.MaPhatSinh=?")) {
             p.setString(1, SessionNguoiDung.getMaNhanVien()); p.setString(2, ma);
             try (ResultSet r = p.executeQuery()) {
                 if (!r.next()) { throw new IllegalStateException("Không tìm thấy phát sinh thuộc hồ sơ bạn phụ trách."); }
-                return doc(r);
+                ketQua = doc(r);
             }
         }
+        return ganVatTu(c, ketQua);
     }
 
     private HoSoPhatSinh doc(ResultSet r) throws SQLException {
@@ -98,44 +105,103 @@ public class PhatSinhDAO {
         return new HoSoPhatSinh(r.getString("MaPhatSinh"), sc, r.getNString("MoTaHuHong"), r.getNString("DeXuatXuLy"),
                 dv, vt, r.getDouble("SoLuong"), r.getLong("GiaCongDuKien"), r.getLong("DonGiaVatTuDuKien"),
                 r.getInt("ThoiGianThemPhut"), r.getString("TrangThai"), r.getTimestamp("ThoiDiemBao").toLocalDateTime(),
-                r.getLong("DonGiaDuKien"), r.getBoolean("DaLienKet"), r.getNString("PhanHoi"));
+                r.getLong("DonGiaDuKien"), r.getBoolean("DaLienKet"), r.getNString("PhanHoi"), List.of());
+    }
+
+    private HoSoPhatSinh ganVatTu(Connection c, HoSoPhatSinh ps) throws SQLException {
+        List<VatTuPhatSinh> vatTu = new ArrayList<>();
+        try (PreparedStatement p = c.prepareStatement("""
+                SELECT ct.MaPhuTung,pt.TenPhuTung,pt.DonViTinh,ct.SoLuong,ct.DonGia
+                FROM dbo.ChiTietVatTuPhatSinh ct JOIN dbo.PhuTung pt ON pt.MaPhuTung=ct.MaPhuTung
+                WHERE ct.MaPhatSinh=? ORDER BY ct.MaPhuTung
+                """)) {
+            p.setString(1, ps.maPhatSinh());
+            try (ResultSet r = p.executeQuery()) {
+                while (r.next()) {
+                    PhuTung pt = new PhuTung(); pt.setMaPhuTung(r.getString("MaPhuTung"));
+                    pt.setTenPhuTung(r.getNString("TenPhuTung")); pt.setDonViTinh(r.getNString("DonViTinh"));
+                    vatTu.add(new VatTuPhatSinh(pt, r.getDouble("SoLuong"), r.getLong("DonGia")));
+                }
+            }
+        }
+        return new HoSoPhatSinh(ps.maPhatSinh(), ps.phieu(), ps.moTa(), ps.deXuat(), ps.dichVu(), ps.vatTu(),
+                ps.soLuong(), ps.giaCong(), ps.giaVatTu(), ps.soPhut(), ps.trangThai(), ps.lucBao(), ps.giaCu(),
+                ps.daLienKet(), ps.phanHoi(), vatTu);
     }
 
     public static void kiemTraGia(DichVu dv, PhuTung vt, double sl, long cong, long giaVT, int phut) {
-        if (dv == null || dv.getKyNang() == null || cong < 0 || giaVT < 0 || phut < 1 || phut > 525600) {
-            throw new IllegalArgumentException("Chọn dịch vụ; giá không âm và thời gian từ 1 đến 525600 phút.");
-        }
-        new ChiTietBaoGia(null, null, dv, vt, dv.getTenDichVu(), vt == null ? dv.getDonViTinh() : vt.getDonViTinh(), sl, giaVT, true);
         if (vt == null && (sl != 1 || giaVT != 0)) { throw new IllegalArgumentException("Không chọn vật tư: số lượng phải là 1, giá vật tư bằng 0."); }
-        Math.addExact(cong, Math.round(sl * giaVT));
+        kiemTraGia(dv, vt == null ? List.of() : List.of(new VatTuPhatSinh(vt, sl, giaVT)), cong, phut);
+    }
+
+    public static void kiemTraGia(DichVu dv, List<VatTuPhatSinh> vatTu, long cong, int phut) {
+        if (dv == null || dv.getKyNang() == null || cong < 0 || phut < 1 || phut > 525600 || vatTu == null) {
+            throw new IllegalArgumentException("Chọn dịch vụ; tiền công không âm và thời gian từ 1 đến 525600 phút.");
+        }
+        long tong = cong;
+        HashSet<String> maDaCo = new HashSet<>();
+        for (VatTuPhatSinh dong : vatTu) {
+            if (dong == null || !maDaCo.add(dong.phuTung().getMaPhuTung().toUpperCase(Locale.ROOT))) {
+                throw new IllegalArgumentException("Mỗi vật tư chỉ được có một dòng; gộp số lượng trước khi lưu.");
+            }
+            // Kiểm tra lại đơn vị hiện có của đối tượng trước khi dùng bản chụp để ghi SQL.
+            new VatTuPhatSinh(dong.phuTung(), dong.soLuong(), dong.donGia());
+            try {
+                tong = Math.addExact(tong, dong.thanhTien());
+            } catch (ArithmeticException ex) {
+                throw new IllegalArgumentException("Tổng giá phát sinh vượt giới hạn số tiền.");
+            }
+        }
     }
 
     /** Lưu giá nháp không giữ kho; kho và bản chụp được kiểm tra lại lúc khách chốt. */
     public void luuGia(HoSoPhatSinh cu, DichVu dv, PhuTung vt, double sl, long cong, long giaVT, int phut) throws SQLException {
         kiemTraGia(dv, vt, sl, cong, giaVT, phut);
+        luuGia(cu, dv, vt == null ? List.of() : List.of(new VatTuPhatSinh(vt, sl, giaVT)), cong, phut);
+    }
+
+    public void luuGia(HoSoPhatSinh cu, DichVu dv, List<VatTuPhatSinh> vatTu, long cong, int phut) throws SQLException {
+        kiemTraGia(dv, vatTu, cong, phut);
+        List<VatTuPhatSinh> danhSach = sapXepVatTu(vatTu);
         giaoDich(cu, (c, ps) -> {
-            kiemTraDanhMuc(c, dv, vt, sl);
-            ghi(c, "UPDATE dbo.DeXuatPhatSinh SET MaDichVu=?,MaPhuTung=?,SoLuong=?,GiaCongDuKien=?,DonGiaVatTuDuKien=?,ThoiGianThemPhut=? WHERE MaPhatSinh=?",
-                    dv.getMaDichVu(), vt == null ? null : vt.getMaPhuTung(), sl, cong, giaVT, phut, ps.maPhatSinh());
+            kiemTraDanhMuc(c, dv, danhSach);
+            ghi(c, "UPDATE dbo.DeXuatPhatSinh SET MaDichVu=?,MaPhuTung=NULL,SoLuong=1,GiaCongDuKien=?,DonGiaVatTuDuKien=0,ThoiGianThemPhut=? WHERE MaPhatSinh=?",
+                    dv.getMaDichVu(), cong, phut, ps.maPhatSinh());
+            // Chỉ thay các dòng giá nháp; đề xuất đã chốt bị chặn trong giaoDich.
+            ghi(c, "DELETE FROM dbo.ChiTietVatTuPhatSinh WHERE MaPhatSinh=?", ps.maPhatSinh());
+            for (VatTuPhatSinh dong : danhSach) {
+                ghi(c, "INSERT dbo.ChiTietVatTuPhatSinh(MaPhatSinh,MaPhuTung,SoLuong,DonGia) VALUES(?,?,?,?)",
+                        ps.maPhatSinh(), dong.phuTung().getMaPhuTung(), dong.soLuong(), dong.donGia());
+            }
         });
     }
 
-    public void quyetDinh(HoSoPhatSinh cu, boolean dongY, String xacNhan) throws SQLException {
+    private static List<VatTuPhatSinh> sapXepVatTu(List<VatTuPhatSinh> vatTu) {
+        List<VatTuPhatSinh> ketQua = new ArrayList<>(vatTu);
+        ketQua.sort(Comparator.comparing(dong -> dong.phuTung().getMaPhuTung()));
+        return ketQua;
+    }
+
+    public String quyetDinh(HoSoPhatSinh cu, boolean dongY, String xacNhan) throws SQLException {
         if (xacNhan == null || xacNhan.isBlank() || xacNhan.trim().length() > 400) {
             throw new IllegalArgumentException("Ghi người, kênh và nội dung khách phản hồi (tối đa 400 ký tự).");
         }
+        List<String> phanCong = new ArrayList<>();
         giaoDich(cu, (c, ps) -> {
             String chungCu = "\nKhách " + (dongY ? "đồng ý" : "từ chối") + " · " + LocalDateTime.now()
                     + " · ghi nhận bởi " + SessionNguoiDung.getMaNhanVien() + ": " + xacNhan.trim();
             if (dongY) {
-                kiemTraGia(ps.dichVu(), ps.vatTu(), ps.soLuong(), ps.giaCong(), ps.giaVatTu(), ps.soPhut());
-                kiemTraDanhMuc(c, ps.dichVu(), ps.vatTu(), ps.soLuong());
-                if (ps.vatTu() != null && ghi(c, "UPDATE dbo.PhuTung SET SoLuongGiuCho=SoLuongGiuCho+? WHERE MaPhuTung=? AND HoatDong=1 AND SoLuongTon-SoLuongGiuCho>=?",
-                        ps.soLuong(), ps.vatTu().getMaPhuTung(), ps.soLuong()) != 1) {
-                    throw new IllegalStateException("Tồn khả dụng vừa thay đổi; tải lại vật tư trước khi chốt.");
+                kiemTraGia(ps.dichVu(), ps.danhSachVatTu(), ps.giaCong(), ps.soPhut());
+                List<VatTuPhatSinh> vatTu = sapXepVatTu(ps.danhSachVatTu());
+                kiemTraDanhMuc(c, ps.dichVu(), vatTu);
+                for (VatTuPhatSinh dong : vatTu) {
+                    if (ghi(c, "UPDATE dbo.PhuTung SET SoLuongGiuCho=SoLuongGiuCho+? WHERE MaPhuTung=? AND HoatDong=1 AND SoLuongTon-SoLuongGiuCho>=?",
+                            dong.soLuong(), dong.phuTung().getMaPhuTung(), dong.soLuong()) != 1) {
+                        throw new IllegalStateException("Tồn khả dụng của " + dong.phuTung().getTenPhuTung() + " vừa thay đổi; tải lại trước khi chốt.");
+                    }
                 }
                 ChiTietBaoGia dong = new ChiTietBaoGia(null, null, ps.dichVu(), null, ps.dichVu().getTenDichVu(), ps.dichVu().getDonViTinh(), 1, ps.giaCong(), true);
-                LocalDateTime han = new BaoGiaDAO().phanCong(c, ps.phieu().getMaPhieuSC(), dong, ps.soPhut(), LocalDateTime.now(), new ArrayList<>(), ps.maPhatSinh());
+                LocalDateTime han = new BaoGiaDAO().phanCong(c, ps.phieu().getMaPhieuSC(), dong, ps.soPhut(), LocalDateTime.now(), phanCong, ps.maPhatSinh());
                 ghi(c, "UPDATE dbo.PhieuSuaChua SET TrangThai='DANG_SUA',ThoiDiemHoanTat=NULL,HanHoanThanh=CASE WHEN HanHoanThanh<? THEN ? ELSE HanHoanThanh END WHERE MaPhieuSC=?",
                         Timestamp.valueOf(han), Timestamp.valueOf(han), ps.phieu().getMaPhieuSC());
                 ghi(c, "UPDATE dbo.PhieuTiepNhan SET TrangThaiHoSo='DANG_SUA_CHUA' WHERE MaPhieu=?", ps.phieu().getPhieuTiepNhan().getMaPhieu());
@@ -147,6 +213,41 @@ public class PhatSinhDAO {
             ghi(c, "UPDATE dbo.ThongBao SET DaDoc=1 WHERE NguoiNhan=? AND Loai='PHAT_SINH' AND MaLienKet=?", SessionNguoiDung.getMaNhanVien(), ps.maPhatSinh());
             if (!dongY) { moKhoaNghiemThu(c, ps); }
         });
+        return dongY ? "Đã thêm hạng mục phát sinh vào lệnh " + cu.phieu().getMaPhieuSC()
+                + ".\n" + String.join("\n", phanCong)
+                + "\nThợ nhận việc tại mục Sửa chữa; phiếu kiểm tra/báo giá gốc được giữ nguyên."
+                : "Đã ghi nhận khách từ chối; không thêm hạng mục hoặc giữ vật tư.";
+    }
+
+    /** Đọc người báo và kết quả phân công thực tế, không dự đoán người nhận trên giao diện. */
+    public String thongTinXuLy(String ma) throws SQLException {
+        quyen();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan();
+             PreparedStatement p = c.prepareStatement("""
+                SELECT bao.HoTen AS NguoiBao,ct.MaChiTietSC,tho.HoTen AS NguoiNhan,
+                    ct.TrangThaiPhanCong,ct.ThoiDiemDuKienBatDau
+                FROM dbo.DeXuatPhatSinh ps
+                JOIN dbo.PhieuSuaChua sc ON sc.MaPhieuSC=ps.MaPhieuSC
+                JOIN dbo.PhieuTiepNhan tn ON tn.MaPhieu=sc.MaPhieuTiepNhan
+                JOIN dbo.NhanVien bao ON bao.MaNhanVien=ps.NguoiBao
+                LEFT JOIN dbo.ChiTietSuaChua ct ON ct.MaPhatSinh=ps.MaPhatSinh
+                LEFT JOIN dbo.NhanVien tho ON tho.MaNhanVien=ct.MaThoThucHien
+                WHERE ps.MaPhatSinh=? AND tn.MaNhanVienKiemTra=? AND ps.LoaiPhatSinh='TRONG_SUA_CHUA'
+                """)) {
+            p.setString(1, ma); p.setString(2, SessionNguoiDung.getMaNhanVien());
+            try (ResultSet r = p.executeQuery()) {
+                if (!r.next()) { throw new IllegalStateException("Không tìm thấy phát sinh thuộc hồ sơ bạn phụ trách."); }
+                String ketQua = "Thợ báo phát sinh: " + r.getNString("NguoiBao");
+                if (r.getString("MaChiTietSC") != null) {
+                    ketQua += " · Hạng mục " + r.getString("MaChiTietSC") + " · Người nhận: " + r.getNString("NguoiNhan")
+                            + ("HANG_CHO".equals(r.getString("TrangThaiPhanCong")) ? " · Đang xếp hàng chờ" : " · Đã giao")
+                            + (r.getTimestamp("ThoiDiemDuKienBatDau") == null ? "" : " · Bắt đầu dự kiến: "
+                                    + r.getTimestamp("ThoiDiemDuKienBatDau").toLocalDateTime()
+                                            .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+                }
+                return ketQua;
+            }
+        }
     }
 
     private void moKhoaNghiemThu(Connection c, HoSoPhatSinh ps) throws SQLException {
@@ -162,20 +263,21 @@ public class PhatSinhDAO {
         }
     }
 
-    private void kiemTraDanhMuc(Connection c, DichVu dv, PhuTung vt, double sl) throws SQLException {
+    private void kiemTraDanhMuc(Connection c, DichVu dv, List<VatTuPhatSinh> vatTu) throws SQLException {
         try (PreparedStatement p = c.prepareStatement("SELECT MaKyNang FROM dbo.DichVu WHERE MaDichVu=? AND HoatDong=1")) {
             p.setString(1, dv.getMaDichVu());
             try (ResultSet r = p.executeQuery()) {
                 if (!r.next() || !Objects.equals(r.getString(1), dv.getKyNang().getMaKyNang())) { throw new IllegalStateException("Dịch vụ/kỹ năng đã thay đổi; tải lại danh mục."); }
             }
         }
-        if (vt != null) {
+        for (VatTuPhatSinh dong : vatTu) {
+            PhuTung vt = dong.phuTung();
             try (PreparedStatement p = c.prepareStatement("SELECT DonViTinh,SoLuongTon-SoLuongGiuCho FROM dbo.PhuTung WITH(UPDLOCK,HOLDLOCK) WHERE MaPhuTung=? AND HoatDong=1")) {
                 p.setString(1, vt.getMaPhuTung());
                 try (ResultSet r = p.executeQuery()) {
                     if (!r.next()) { throw new IllegalStateException("Vật tư không còn hoạt động."); }
                     if (!Objects.equals(vt.getDonViTinh(), r.getNString(1))) { throw new IllegalStateException("Đơn vị vật tư đã đổi; chọn lại vật tư."); }
-                    if (sl > r.getDouble(2)) { throw new IllegalStateException("Vật tư không đủ. Tồn khả dụng: " + r.getDouble(2) + " " + vt.getDonViTinh() + "."); }
+                    if (dong.soLuong() > r.getDouble(2)) { throw new IllegalStateException(vt.getTenPhuTung() + " không đủ. Tồn khả dụng: " + r.getDouble(2) + " " + vt.getDonViTinh() + "."); }
                 }
             }
         }
@@ -216,7 +318,8 @@ public class PhatSinhDAO {
         return Objects.equals(a.dichVu(), b.dichVu()) && Objects.equals(a.vatTu(), b.vatTu())
                 && Objects.equals(a.phieu().getMaPhieuSC(), b.phieu().getMaPhieuSC())
                 && a.soLuong() == b.soLuong() && a.giaCong() == b.giaCong() && a.giaVatTu() == b.giaVatTu()
-                && a.soPhut() == b.soPhut() && Objects.equals(a.deXuat(), b.deXuat());
+                && a.soPhut() == b.soPhut() && Objects.equals(a.deXuat(), b.deXuat())
+                && a.danhSachVatTu().equals(b.danhSachVatTu());
     }
 
     private void quyen() {

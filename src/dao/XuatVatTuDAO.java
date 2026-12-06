@@ -36,20 +36,21 @@ class XuatVatTuDAO {
             GROUP BY sc.MaPhieuSC, p.MaPhuTung, p.TenPhuTung, d.DonGia, dc.SoLuong
             HAVING SUM(d.SoLuong) > COALESCE(dc.SoLuong, 0)
             UNION ALL
-            SELECT sc.MaPhieuSC,p.MaPhuTung,p.TenPhuTung,ps.DonGiaVatTuDuKien,
-                   ps.SoLuong-COALESCE(dc.SoLuong,0) AS SoLuongCon
+            SELECT sc.MaPhieuSC,p.MaPhuTung,p.TenPhuTung,vt.DonGia,
+                   vt.SoLuong-COALESCE(dc.SoLuong,0) AS SoLuongCon
             FROM dbo.ChiTietSuaChua c
             JOIN dbo.PhieuSuaChua sc ON sc.MaPhieuSC=c.MaPhieuSC
             JOIN dbo.PhieuTiepNhan tn ON tn.MaPhieu=sc.MaPhieuTiepNhan
             JOIN dbo.DeXuatPhatSinh ps ON ps.MaPhatSinh=c.MaPhatSinh AND ps.MaPhieuSC=sc.MaPhieuSC
-            JOIN dbo.PhuTung p ON p.MaPhuTung=ps.MaPhuTung
+            JOIN dbo.ChiTietVatTuPhatSinh vt ON vt.MaPhatSinh=ps.MaPhatSinh
+            JOIN dbo.PhuTung p ON p.MaPhuTung=vt.MaPhuTung
             LEFT JOIN DaCap dc ON dc.MaPhieuSC=sc.MaPhieuSC AND dc.MaChiTietSC=c.MaChiTietSC
-                AND dc.MaPhuTung=ps.MaPhuTung AND dc.DonGia=ps.DonGiaVatTuDuKien
+                AND dc.MaPhuTung=vt.MaPhuTung AND dc.DonGia=vt.DonGia
             WHERE ps.LoaiPhatSinh='TRONG_SUA_CHUA' AND ps.TrangThai='DA_DONG_Y'
                 AND c.LaPhatSinh=1 AND tn.TrangThaiHoSo='DANG_SUA_CHUA'
                 AND sc.TrangThai IN ('DANG_SUA','CAN_SUA_LAI')
                 AND c.TrangThaiSua='DANG_SUA' AND c.TrangThaiPhanCong='DA_GIAO'
-                AND c.MaThoThucHien=? AND c.MaChiTietSC=? AND ps.SoLuong>COALESCE(dc.SoLuong,0)
+                AND c.MaThoThucHien=? AND c.MaChiTietSC=? AND vt.SoLuong>COALESCE(dc.SoLuong,0)
             ORDER BY MaPhuTung, DonGia
             """;
 
