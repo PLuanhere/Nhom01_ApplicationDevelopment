@@ -264,7 +264,7 @@ public class XemInHoaDonPanel extends JPanel {
             pnlO.setOpaque(true);
             pnlO.setBorder(keDuoi
                     ? BorderFactory.createCompoundBorder(
-                            BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeFlatLaf.MAU_VIEN),
+                            new VienNgangDongHoaDon(),
                             BorderFactory.createEmptyBorder(5, 7, 5, 7))
                     : BorderFactory.createEmptyBorder(5, 7, 5, 7));
             pnlO.add(lbl, BorderLayout.CENTER);
@@ -418,6 +418,32 @@ public class XemInHoaDonPanel extends JPanel {
         for (Component component : container.getComponents()) {
             if (component instanceof Container containerCon) {
                 sapXepDeIn(containerCon);
+            }
+        }
+    }
+
+    /** Chỉ vẽ cạnh dưới, không phát lệnh vẽ hình chữ nhật có chiều rộng bằng 0.
+     * Một số bộ xuất PDF biến các cạnh 0px của MatteBorder thành đường hairline. */
+    private static final class VienNgangDongHoaDon extends javax.swing.border.AbstractBorder {
+        private static final long serialVersionUID = 1L;
+
+        @Override public Insets getBorderInsets(Component c) {
+            return new Insets(0, 0, 1, 0);
+        }
+
+        @Override public Insets getBorderInsets(Component c, Insets insets) {
+            insets.set(0, 0, 1, 0);
+            return insets;
+        }
+
+        @Override public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+            if (width <= 0 || height <= 0) return;
+            Graphics copy = g.create();
+            try {
+                copy.setColor(ThemeFlatLaf.MAU_VIEN);
+                copy.fillRect(x, y + height - 1, width, 1);
+            } finally {
+                copy.dispose();
             }
         }
     }

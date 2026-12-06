@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -58,6 +59,11 @@ public class HoSoLeTanPanel extends JPanel {
     private String trangThai = "";
     private String maXe = "";
     private int trang = 1;
+    private BiConsumer<HoSoLeTan, JButton> moPhieu = (h, nut) -> { };
+
+    public void datSuKienInPhieu(BiConsumer<HoSoLeTan, JButton> moPhieu) {
+        this.moPhieu = moPhieu;
+    }
 
     public HoSoLeTanPanel(Runnable tiepNhan, Consumer<HoSoLeTan> moChiTiet) {
         setLayout(new BorderLayout(12, 12)); setBackground(ThemeFlatLaf.MAU_NEN_APP);
@@ -168,7 +174,18 @@ public class HoSoLeTanPanel extends JPanel {
         });
         tbl.getSelectionModel().addListSelectionListener(e -> btnXem.setEnabled(tbl.getSelectedRow() >= 0));
         btnXem.setEnabled(false);
-        JPanel pnlThaoTac = GiaoDienLeTan.hang(lblKetQua, btnXem);
+        JButton btnInPhieu = ThemeFlatLaf.taoNutPhu("In phiếu tiếp nhận");
+        btnInPhieu.setEnabled(false);
+        tbl.getSelectionModel().addListSelectionListener(e -> {
+            int dong = tbl.getSelectedRow();
+            btnInPhieu.setEnabled(dong >= 0 && !"DA_HUY".equals(
+                    danhSach.get(tbl.convertRowIndexToModel(dong)).getTrangThai()));
+        });
+        btnInPhieu.addActionListener(e -> {
+            int dong = tbl.getSelectedRow();
+            if (dong >= 0) moPhieu.accept(danhSach.get(tbl.convertRowIndexToModel(dong)), btnInPhieu);
+        });
+        JPanel pnlThaoTac = GiaoDienLeTan.hang(lblKetQua, btnXem, btnInPhieu);
         pnlThaoTac.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
         JPanel pnlChanBang = new JPanel(new BorderLayout()); pnlChanBang.setOpaque(false);
         pnlChanBang.add(pnlThaoTac, BorderLayout.NORTH);

@@ -6,6 +6,7 @@ import java.awt.BorderLayout;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -27,8 +28,14 @@ public class ChiTietHoSoLeTanPanel extends JPanel {
     private final JTabbedPane tab = new JTabbedPane();
     private final PhanTrangPanel pnlTrang = new PhanTrangPanel(true, "dòng", true);
     private final JButton btnQuayLai = ThemeFlatLaf.taoNutPhu("Tiếp nhận xe quay lại");
+    private final JButton btnInPhieu = ThemeFlatLaf.taoNutPhu("In phiếu tiếp nhận");
     private HoSoLeTan hoSo;
     private int trang = 1;
+    private BiConsumer<HoSoLeTan, JButton> moPhieu = (h, nut) -> { };
+
+    public void datSuKienInPhieu(BiConsumer<HoSoLeTan, JButton> moPhieu) {
+        this.moPhieu = moPhieu;
+    }
 
     public ChiTietHoSoLeTanPanel(Runnable quayVe, Consumer<HoSoLeTan> tiepNhanQuayLai) {
         setLayout(new BorderLayout(12, 12)); setBackground(ThemeFlatLaf.MAU_NEN_APP);
@@ -37,10 +44,14 @@ public class ChiTietHoSoLeTanPanel extends JPanel {
         JButton btnMoi = ThemeFlatLaf.taoNutPhu("Làm mới"); btnMoi.addActionListener(e -> {
             if (hoSo != null) { moHoSo(hoSo.getPhieu().getMaPhieu()); }
         });
+        btnInPhieu.setEnabled(false);
+        btnInPhieu.addActionListener(e -> {
+            if (hoSo != null) moPhieu.accept(hoSo, btnInPhieu);
+        });
         btnQuayLai.setEnabled(false);
         btnQuayLai.addActionListener(e -> { if (hoSo != null) { tiepNhanQuayLai.accept(hoSo); } });
         JPanel pnlDau = new JPanel(new BorderLayout(0, 12)); pnlDau.setOpaque(false);
-        pnlDau.add(GiaoDienLeTan.dau("Chi tiết hồ sơ", btnVe, btnMoi), BorderLayout.NORTH);
+        pnlDau.add(GiaoDienLeTan.dau("Chi tiết hồ sơ", btnVe, btnMoi, btnInPhieu), BorderLayout.NORTH);
         pnlDau.add(GiaoDienLeTan.the("Thông tin tiếp nhận · chỉ đọc", lblThongTin), BorderLayout.CENTER);
         add(pnlDau, BorderLayout.NORTH);
         for (String ten : new String[] { "Kiểm tra", "Các bản báo giá", "Sửa chữa & nghiệm thu", "Hóa đơn", "Bàn giao" }) {
@@ -59,6 +70,7 @@ public class ChiTietHoSoLeTanPanel extends JPanel {
     public void moHoSo(String ma) {
         try {
             hoSo = new HoSoLeTanDAO().timTheoMa(ma);
+            btnInPhieu.setEnabled(hoSo != null && !"DA_HUY".equals(hoSo.getTrangThai()));
             var p = hoSo.getPhieu();
             String nv = p.getNhanVienKiemTra() == null ? "Chưa phân công" : p.getNhanVienKiemTra().getHoTen();
             lblThongTin.setText("<html><b>" + GiaoDienLeTan.html(p.getMaPhieu() + " · " + p.getXe().getBienSo())
@@ -76,7 +88,7 @@ public class ChiTietHoSoLeTanPanel extends JPanel {
                     : "Chỉ mở lượt quay lại khi đã bàn giao hoặc toàn bộ hóa đơn đã thanh toán/miễn thu.");
             trang = 1; taiChiTiet();
         } catch (SQLException | RuntimeException ex) {
-            hoSo = null; btnQuayLai.setEnabled(false); mau.setRowCount(0);
+            hoSo = null; btnQuayLai.setEnabled(false); btnInPhieu.setEnabled(false); mau.setRowCount(0);
             lblThongTin.setText("Không tải được hồ sơ. Quay lại danh sách và thử lại.");
             lblTrangThai.setText(ex.getMessage());
         }
