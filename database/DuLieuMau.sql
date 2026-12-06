@@ -12,6 +12,10 @@
 USE QuanLiGarage;
 GO
 
+-- Các bảng có filtered index yêu cầu tùy chọn này ở cả kết nối chạy dữ liệu mẫu.
+SET QUOTED_IDENTIFIER ON;
+GO
+
 -- 1. Thong tin Garage
 INSERT INTO dbo.ThongTinGarage (MaCauHinh, TenGarage, DiaChi, SoDienThoai)
 VALUES (
@@ -374,4 +378,14 @@ INSERT INTO dbo.ThongBao (MaThongBao, NguoiNhan, TieuDe, NoiDung, Loai, MaLienKe
 ('TB-0006', 'NV004', N'Có phát sinh PS-0002 cần báo giá',     N'Thợ báo ắc quy xe 51K-456.78 yếu (11.4V), cần tư vấn khách.',             'PHAT_SINH', 'PS-0002',  0),
 ('TB-0007', 'NV006', N'Hạng mục gầm SC-0002 cần sửa lại',     N'Nghiệm thu chưa đạt: chạy thử còn tiếng kêu nhẹ bên phụ.',                'NGHIEM_THU','CTSC-0005',0),
 ('TB-0008', 'NV006', N'Việc mới xếp hàng chờ SC-0003',        N'Hạng mục Thay bugi 4 máy (51G-789.10) đã xếp hàng chờ cho bạn.',          'HANG_CHO',  'CTSC-0007',0);
+
+-- Dữ liệu nhiều vật tư dùng cùng nguồn giá tách với migration; không suy diễn giá gộp cũ.
+INSERT dbo.ChiTietVatTuPhatSinh (MaPhatSinh, MaPhuTung, SoLuong, DonGia)
+SELECT ps.MaPhatSinh, ps.MaPhuTung, ps.SoLuong, ps.DonGiaVatTuDuKien
+FROM dbo.DeXuatPhatSinh ps
+WHERE ps.LoaiPhatSinh = 'TRONG_SUA_CHUA' AND ps.MaPhuTung IS NOT NULL
+  AND (ps.TrangThai IN ('CHO_KHACH_DUYET', 'TU_CHOI')
+       OR EXISTS (SELECT 1 FROM dbo.ChiTietSuaChua ct WHERE ct.MaPhatSinh = ps.MaPhatSinh))
+  AND NOT EXISTS (SELECT 1 FROM dbo.ChiTietVatTuPhatSinh vt
+                  WHERE vt.MaPhatSinh = ps.MaPhatSinh AND vt.MaPhuTung = ps.MaPhuTung);
 GO

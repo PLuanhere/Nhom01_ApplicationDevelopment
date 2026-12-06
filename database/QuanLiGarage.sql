@@ -426,6 +426,19 @@ ALTER TABLE dbo.ChiTietSuaChua ADD CONSTRAINT FK_CTSC_PhatSinh
 CREATE UNIQUE INDEX UX_CTSC_PhatSinh ON dbo.ChiTietSuaChua(MaPhatSinh) WHERE MaPhatSinh IS NOT NULL;
 GO
 
+-- Một dịch vụ phát sinh có thể cần nhiều vật tư; giá được giữ riêng theo từng món.
+CREATE TABLE dbo.ChiTietVatTuPhatSinh (
+    MaPhatSinh VARCHAR(30)   NOT NULL,
+    MaPhuTung  VARCHAR(20)   NOT NULL,
+    SoLuong    DECIMAL(10,2) NOT NULL,
+    DonGia     BIGINT        NOT NULL,
+    CONSTRAINT PK_ChiTietVatTuPhatSinh PRIMARY KEY (MaPhatSinh, MaPhuTung),
+    CONSTRAINT FK_CTVTPS_PhatSinh FOREIGN KEY (MaPhatSinh) REFERENCES dbo.DeXuatPhatSinh(MaPhatSinh),
+    CONSTRAINT FK_CTVTPS_PhuTung FOREIGN KEY (MaPhuTung) REFERENCES dbo.PhuTung(MaPhuTung),
+    CONSTRAINT CK_CTVTPS_HopLe CHECK (SoLuong > 0 AND DonGia >= 0)
+);
+GO
+
 -- ============================================================================
 -- NHOM 6: HOA DON BAT BIEN/BO SUNG, THANH TOAN, BAN GIAO & BAO CAO (7 BANG)
 -- ============================================================================
