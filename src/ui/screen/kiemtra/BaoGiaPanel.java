@@ -11,12 +11,17 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.GridLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import javax.swing.BorderFactory;
+import javax.swing.AbstractAction;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -26,6 +31,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 import session.SessionNguoiDung;
@@ -185,11 +191,10 @@ public class BaoGiaPanel extends JPanel {
     private JPanel taoDanhSach() {
         JPanel pnl = new JPanel(new BorderLayout(8, 12)); pnl.setOpaque(false);
         JButton btnTim = ThemeFlatLaf.taoNutPhu("Tìm kiếm");
-        JButton btnMo = ThemeFlatLaf.taoNutChinh("Mở hồ sơ đã chọn");
         JPanel pnlDau = new JPanel(new BorderLayout()); pnlDau.setOpaque(false);
         JLabel lblTen = new JLabel("Báo giá sửa chữa"); lblTen.setFont(ThemeFlatLaf.FONT_TIEU_DE_LON);
         pnlDau.add(lblTen, BorderLayout.NORTH);
-        pnlDau.add(GiaoDienBaoGia.hang(txtTim, btnTim, btnMo), BorderLayout.CENTER); pnl.add(pnlDau, BorderLayout.NORTH);
+        pnlDau.add(GiaoDienBaoGia.hang(txtTim, btnTim), BorderLayout.CENTER); pnl.add(pnlDau, BorderLayout.NORTH);
         tabDanhSach.addTab("Kiểm tra hoàn tất · chưa lập giá", GiaoDienBaoGia.cuon(tblCanCu));
         tabDanhSach.addTab("Báo giá & lịch sử phiên bản", GiaoDienBaoGia.cuon(tblBaoGia)); pnl.add(tabDanhSach, BorderLayout.CENTER);
         tabDanhSach.addTab("Phát sinh trong sửa chữa", GiaoDienBaoGia.cuon(tblPhatSinh));
@@ -198,8 +203,31 @@ public class BaoGiaPanel extends JPanel {
         btnTim.addActionListener(e -> { trang = 1; lamMoi(); }); txtTim.addActionListener(e -> btnTim.doClick());
         tabDanhSach.addChangeListener(e -> { trang = 1; lamMoi(); });
         pnlTrang.datSuKienChuyenTrang(t -> { trang = t; lamMoi(); });
-        btnMo.addActionListener(e -> moDongChon());
+        dangKyMoDong(tblCanCu);
+        dangKyMoDong(tblBaoGia);
+        dangKyMoDong(tblPhatSinh);
         return pnl;
+    }
+
+    private void dangKyMoDong(JTable bang) {
+        bang.setToolTipText("Nhấp đúp một dòng hoặc chọn dòng rồi nhấn Enter để mở hồ sơ.");
+        bang.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                int dong = bang.rowAtPoint(e.getPoint());
+                if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2 && dong >= 0) {
+                    bang.setRowSelectionInterval(dong, dong);
+                    moDongChon();
+                }
+            }
+        });
+        bang.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "moHoSo");
+        bang.getActionMap().put("moHoSo", new AbstractAction() {
+            private static final long serialVersionUID = 1L;
+
+            @Override public void actionPerformed(ActionEvent e) {
+                if (bang.getSelectedRow() >= 0) { moDongChon(); }
+            }
+        });
     }
 
     private JPanel taoChiTiet() {
@@ -256,19 +284,19 @@ public class BaoGiaPanel extends JPanel {
             if (tabDanhSach.getSelectedIndex() == 2) {
                 int tong = phatSinhDAO.dem(txtTim.getText()); trang = Math.min(trang, Math.max(1, (tong + 9) / 10));
                 phatSinh = phatSinhDAO.danhSach(txtTim.getText(), trang); mauPhatSinh.setRowCount(0);
-                for (entity.HoSoPhatSinh ps : phatSinh) { mauPhatSinh.addRow(new Object[] { ps.maPhatSinh(), ps.phieu().getPhieuTiepNhan().getMaPhieu(), ps.moTa(), HoSoLeTan.tenTrangThai(ps.trangThai()), GiaoDienBaoGia.tien(ps.tongTien()) }); }
-                pnlTrang.capNhatDuLieu(trang, tong); lblTrangThai.setText(tong == 0 ? "Không có phát sinh thuộc hồ sơ bạn phụ trách." : "Mở đề xuất để định giá và ghi nhận khách duyệt; đề xuất chờ xử lý hiển thị trước."); return;
+                for (entity.HoSoPhatSinh ps : phatSinh) { mauPhatSinh.addRow(new Object[] { ps.maPhatSinh(), ps.phieu().getPhieuTiepNhan().getMaPhieu(), ps.moTa(), ps.tenTrangThai(), GiaoDienBaoGia.tien(ps.tongTien()) }); }
+                pnlTrang.capNhatDuLieu(trang, tong); lblTrangThai.setText(tong == 0 ? "Không có phát sinh thuộc hồ sơ bạn phụ trách." : "Nhấp đúp hoặc nhấn Enter để mở phát sinh; đề xuất chờ xử lý hiển thị trước."); return;
             }
             if (tabDanhSach.getSelectedIndex() == 0) {
                 int tong = dao.demCanCu(txtTim.getText()); trang = Math.min(trang, Math.max(1, (tong + 9) / 10));
                 canCu = dao.layCanCu(txtTim.getText(), trang); mauCanCu.setRowCount(0);
                 for (BaoCaoKiemTra b : canCu) { mauCanCu.addRow(new Object[] { b.getPhieu().getMaPhieu(), b.getPhieu().getXe().getBienSo(), b.getPhieu().getKhachHang().getHoTen(), b.getHienTrang() }); }
-                pnlTrang.capNhatDuLieu(trang, tong); lblTrangThai.setText(tong == 0 ? "Chưa có kết quả kiểm tra hoàn tất phù hợp được phân công cho bạn." : "Chọn báo cáo để lập báo giá.");
+                pnlTrang.capNhatDuLieu(trang, tong); lblTrangThai.setText(tong == 0 ? "Chưa có kết quả kiểm tra hoàn tất phù hợp được phân công cho bạn." : "Nhấp đúp một báo cáo hoặc chọn dòng rồi nhấn Enter để lập báo giá.");
             } else {
                 int tong = dao.demBaoGia(txtTim.getText()); trang = Math.min(trang, Math.max(1, (tong + 9) / 10));
                 baoGia = dao.timKiem(txtTim.getText(), trang); mauBaoGia.setRowCount(0);
                 for (BaoGia b : baoGia) { mauBaoGia.addRow(new Object[] { b.getMaBaoGia(), b.getPhieuTiepNhan().getMaPhieu(), b.getPhieuTiepNhan().getXe().getBienSo(), HoSoLeTan.tenTrangThai(b.getTrangThai()), GiaoDienBaoGia.tien(b.getTongTien()) }); }
-                pnlTrang.capNhatDuLieu(trang, tong); lblTrangThai.setText(tong == 0 ? "Không tìm thấy báo giá phù hợp." : "Bản đã chốt giữ nguyên nội dung; các bản cũ dùng để đối chiếu.");
+                pnlTrang.capNhatDuLieu(trang, tong); lblTrangThai.setText(tong == 0 ? "Không tìm thấy báo giá phù hợp." : "Nhấp đúp hoặc nhấn Enter để mở báo giá. Bản đã chốt giữ nguyên nội dung.");
             }
         } catch (SQLException | RuntimeException ex) { mauCanCu.setRowCount(0); mauBaoGia.setRowCount(0); lblTrangThai.setText("Không tải được dữ liệu: " + ex.getMessage()); }
     }
