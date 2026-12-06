@@ -5,6 +5,7 @@ import dao.XeDAO;
 import entity.KhachHang;
 import entity.Xe;
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -56,6 +57,7 @@ public class KhachHangXePanel extends JPanel {
             }
         }
         JButton btnTimKhach = ThemeFlatLaf.taoNutPhu("Tìm khách");
+        dongBoChieuCaoTimKiem(txtTimKhach, btnTimKhach);
         btnTimKhach.addActionListener(e -> { trangKhach = 1; taiKhach(); });
         txtTimKhach.addActionListener(e -> { trangKhach = 1; taiKhach(); });
         JButton btnSuaKhach = ThemeFlatLaf.taoNutPhu("Sửa khách"); btnSuaKhach.addActionListener(e -> suaKhach(true));
@@ -67,6 +69,7 @@ public class KhachHangXePanel extends JPanel {
         pnlKhach.add(pnlCuoiKhach, BorderLayout.SOUTH);
         pnlNoiDung.add(GiaoDienLeTan.the("1. Chọn khách hàng", pnlKhach));
         JButton btnTimXe = ThemeFlatLaf.taoNutPhu("Tìm xe");
+        dongBoChieuCaoTimKiem(txtTimXe, btnTimXe);
         btnTimXe.addActionListener(e -> { trangXe = 1; taiXe(); });
         txtTimXe.addActionListener(e -> { trangXe = 1; taiXe(); });
         JButton btnThemXe = ThemeFlatLaf.taoNutPhu("+ Thêm xe"); btnThemXe.addActionListener(e -> suaXe(false));
@@ -100,6 +103,13 @@ public class KhachHangXePanel extends JPanel {
         });
         btnSuaKhach.setEnabled(false); btnThemXe.setEnabled(false); btnTimXe.setEnabled(false); txtTimXe.setEnabled(false);
         btnSuaXe.setEnabled(false); btnLichSu.setEnabled(false); btnNhan.setEnabled(false);
+    }
+
+    private static void dongBoChieuCaoTimKiem(JTextField txt, JButton nut) {
+        int cao = Math.max(34, nut.getPreferredSize().height);
+        nut.setPreferredSize(new Dimension(nut.getPreferredSize().width, cao));
+        txt.setPreferredSize(new Dimension(txt.getPreferredSize().width, cao));
+        txt.setMinimumSize(new Dimension(txt.getMinimumSize().width, cao));
     }
 
     public void lamMoi() { taiKhach(); }
