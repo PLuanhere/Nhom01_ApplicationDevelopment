@@ -6,7 +6,7 @@ import java.util.Objects;
 
 // Báo cáo gắn với phiếu tiếp nhận và danh sách hạng mục của phiếu đó.
 public class BaoCaoKiemTra {
-    private final String maBaoCao;
+    private final String maBaoCaoKT;
     private final PhieuTiepNhan phieu;
     private final NhanVien nguoiKiemTra;
     private final long soKm;
@@ -14,9 +14,9 @@ public class BaoCaoKiemTra {
     private final boolean hoanTat;
     private final List<ChiTietKiemTra> hangMuc;
 
-    public BaoCaoKiemTra(String maBaoCao, PhieuTiepNhan phieu, NhanVien nguoiKiemTra,
+    public BaoCaoKiemTra(String maBaoCaoKT, PhieuTiepNhan phieu, NhanVien nguoiKiemTra,
             long soKm, String hienTrang, boolean hoanTat, List<ChiTietKiemTra> hangMuc) {
-        this.maBaoCao = maBaoCao;
+        this.maBaoCaoKT = maBaoCaoKT;
         this.phieu = phieu;
         this.nguoiKiemTra = nguoiKiemTra;
         this.soKm = soKm;
@@ -25,8 +25,8 @@ public class BaoCaoKiemTra {
         this.hangMuc = ganBaoCaoChoHangMuc(hangMuc);
     }
 
-    public String getMaBaoCao() {
-        return maBaoCao;
+    public String getMaBaoCaoKT() {
+        return maBaoCaoKT;
     }
 
     public PhieuTiepNhan getPhieu() {
@@ -86,11 +86,11 @@ public class BaoCaoKiemTra {
             return false;
         }
         BaoCaoKiemTra baoCaoKhac = (BaoCaoKiemTra) doiTuong;
-        return maBaoCao != null && maBaoCao.equals(baoCaoKhac.maBaoCao);
+        return maBaoCaoKT != null && maBaoCaoKT.equals(baoCaoKhac.maBaoCaoKT);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hashCode(maBaoCao);
+        return Objects.hashCode(maBaoCaoKT);
     }
 }

@@ -210,7 +210,7 @@ public class BaoGiaDAO {
     /** Mỗi lần lưu chỉnh sửa tạo phiên bản mới, không sửa đè nội dung đã trình bày cho khách. */
     public BaoGia luu(BaoCaoKiemTra baoCao, BaoGia coSo, List<ChiTietBaoGia> dong, int phut) throws SQLException {
         quyen(); kiemTraDong(dong, phut);
-        if (baoCao == null || baoCao.getMaBaoCao() == null) { throw new IllegalArgumentException("Chưa chọn báo cáo kiểm tra."); }
+        if (baoCao == null || baoCao.getMaBaoCaoKT() == null) { throw new IllegalArgumentException("Chưa chọn báo cáo kiểm tra."); }
         String ma;
         synchronized (ConnectDB.KHOA_GIAO_DICH) {
             Connection c = ConnectDB.getInstance().getConnection();
@@ -219,19 +219,19 @@ public class BaoGiaDAO {
                 khoaPhieu(c, baoCao.getPhieu().getMaPhieu());
                 String sql = "SELECT MaBaoCao FROM dbo.BaoCaoKiemTra WITH(UPDLOCK,HOLDLOCK) "
                         + "WHERE MaBaoCao=? AND MaPhieuTiepNhan=? AND TrangThai='HOAN_TAT'";
-                if (!tonTai(c, sql, baoCao.getMaBaoCao(), baoCao.getPhieu().getMaPhieu())) {
+                if (!tonTai(c, sql, baoCao.getMaBaoCaoKT(), baoCao.getPhieu().getMaPhieu())) {
                     throw new IllegalStateException("Báo cáo chưa hoàn tất hoặc không còn thuộc hồ sơ.");
                 }
                 String goc;
                 int phien = 1;
                 if (coSo == null) {
-                    if (tonTai(c, "SELECT MaBaoGia FROM dbo.BaoGia WITH(UPDLOCK,HOLDLOCK) WHERE MaBaoCao=?", baoCao.getMaBaoCao())) {
+                    if (tonTai(c, "SELECT MaBaoGia FROM dbo.BaoGia WITH(UPDLOCK,HOLDLOCK) WHERE MaBaoCao=?", baoCao.getMaBaoCaoKT())) {
                         throw new IllegalStateException("Báo cáo đã có báo giá; tải lại để mở đúng phiên bản.");
                     }
                     goc = SinhMaUtil.sinhMaMoi(c, "BaoGia", "MaBaoGiaGoc", "BG-", 4);
                 } else {
                     BaoGia hienTai = khoaBaoGia(c, coSo);
-                    if (!hienTai.getBaoCaoKiemTra().getMaBaoCao().equals(baoCao.getMaBaoCao())) {
+                    if (!hienTai.getBaoCaoKiemTra().getMaBaoCaoKT().equals(baoCao.getMaBaoCaoKT())) {
                         throw new IllegalStateException("Báo cáo không khớp phiên bản cơ sở.");
                     }
                     goc = hienTai.getMaBaoGiaGoc(); phien = hienTai.getPhienBan() + 1;
@@ -242,7 +242,7 @@ public class BaoGiaDAO {
                 ma = goc + "-V" + phien;
                 ghi(c, "INSERT dbo.BaoGia(MaBaoGia,MaBaoGiaGoc,PhienBan,MaBaoCao,MaPhieuTiepNhan,NguoiLap,"
                         + "ThoiGianDuKienPhut,TrangThai) VALUES(?,?,?,?,?,?,?,'CHO_KHACH_DUYET')",
-                        ma, goc, phien, baoCao.getMaBaoCao(), baoCao.getPhieu().getMaPhieu(), SessionNguoiDung.getMaNhanVien(), phut);
+                        ma, goc, phien, baoCao.getMaBaoCaoKT(), baoCao.getPhieu().getMaPhieu(), SessionNguoiDung.getMaNhanVien(), phut);
                 for (ChiTietBaoGia d : dong) {
                     ghi(c, "INSERT dbo.ChiTietBaoGia(MaChiTietBG,MaBaoGia,LoaiHangMuc,MaDichVu,MaPhuTung,"
                             + "MaKyNangYeuCau,TenHangMuc,DonViTinh,SoLuong,DonGia,DaChon) VALUES(?,?,?,?,?,?,?,?,?,?,1)",
@@ -507,7 +507,7 @@ public class BaoGiaDAO {
     private boolean cungNoiDung(BaoGia a, BaoGia b) {
         if (!Objects.equals(a.getTrangThai(), b.getTrangThai()) || a.getPhienBan() != b.getPhienBan()
                 || !Objects.equals(a.getMaBaoGiaGoc(), b.getMaBaoGiaGoc())
-                || !Objects.equals(a.getBaoCaoKiemTra().getMaBaoCao(), b.getBaoCaoKiemTra().getMaBaoCao())
+                || !Objects.equals(a.getBaoCaoKiemTra().getMaBaoCaoKT(), b.getBaoCaoKiemTra().getMaBaoCaoKT())
                 || !Objects.equals(a.getPhieuTiepNhan().getMaPhieu(), b.getPhieuTiepNhan().getMaPhieu())
                 || a.getThoiGianDuKienPhut() != b.getThoiGianDuKienPhut() || a.getChiTiet().size() != b.getChiTiet().size()) { return false; }
         for (int i = 0; i < a.getChiTiet().size(); i++) {
