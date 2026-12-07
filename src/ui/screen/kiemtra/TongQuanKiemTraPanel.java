@@ -8,9 +8,7 @@ import entity.ThongBao;
 import entity.TongQuanKiemTra;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.Cursor;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
@@ -27,7 +25,6 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
-import javax.swing.OverlayLayout;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import ui.component.NhanBoGocLabel;
@@ -60,10 +57,10 @@ public class TongQuanKiemTraPanel extends JPanel {
     private final transient Runnable lamMoiChamDo;
 
     // Các nhãn được cập nhật sau khi truy vấn SQL hoàn tất.
-    private final JLabel lblChoKiemTra = taoNhan("—", 26, true, MAU_CHU);
-    private final JLabel lblTreHan = taoNhan("—", 26, true, ThemeFlatLaf.MAU_DO_CHU);
-    private final JLabel lblChoChotGia = taoNhan("—", 26, true, ThemeFlatLaf.MAU_CAM_CHU);
-    private final JLabel lblChoNghiemThu = taoNhan("—", 26, true, MAU_XANH);
+    private final JLabel lblChoKiemTra = new JLabel("—");
+    private final JLabel lblTreHan = new JLabel("—");
+    private final JLabel lblChoChotGia = new JLabel("—");
+    private final JLabel lblChoNghiemThu = new JLabel("—");
     private final JLabel lblGoiY = taoNhan("Đang tải dữ liệu tổng quan…", 11, false, MAU_THONG_TIN);
     private final JLabel lblDaKiemTra = taoNhan("—", 12, true, MAU_CHU);
     private final JLabel lblDaDuyetGia = taoNhan("—", 12, true, MAU_CHU);
@@ -93,7 +90,7 @@ public class TongQuanKiemTraPanel extends JPanel {
     private void dungGiaoDien() {
         JPanel noiDung = taoCot();
         noiDung.setOpaque(true);
-        noiDung.setBackground(Color.WHITE);
+        noiDung.setBackground(ThemeFlatLaf.MAU_NEN_APP);
         noiDung.setBorder(BorderFactory.createEmptyBorder(16, 22, 16, 22));
 
         JPanel tieuDe = taoCot();
@@ -103,15 +100,12 @@ public class TongQuanKiemTraPanel extends JPanel {
                 12, false, MAU_PHU));
         themKhoi(noiDung, tieuDe, 12);
 
-        JPanel kpi = new JPanel(new GridLayout(1, 4, 12, 0));
+        JPanel kpi = new JPanel(new GridLayout(1, 4, 10, 0));
         kpi.setOpaque(false);
-        kpi.add(taoTheKpi("Chờ kiểm tra", lblChoKiemTra, "Phiếu mới được phân công", Color.WHITE, MAU_VIEN, DichDenKpi.CHO_KIEM_TRA));
-        kpi.add(taoTheKpi("Trễ hạn trả kết quả", lblTreHan, "Đã quá giờ hẹn — xử lý ngay!",
-                ThemeFlatLaf.MAU_DO_NEN, MAU_VIEN_DO, DichDenKpi.TRE_HAN));
-        kpi.add(taoTheKpi("Chờ khách chốt giá", lblChoChotGia, "Đã báo giá — chờ phản hồi",
-                ThemeFlatLaf.MAU_CAM_NEN, ThemeFlatLaf.MAU_CAM_VIEN, DichDenKpi.BAO_GIA));
-        kpi.add(taoTheKpi("Chờ nghiệm thu sau sửa", lblChoNghiemThu, "Thợ vừa báo hoàn tất",
-                ThemeFlatLaf.MAU_CHINH_NHE, ThemeFlatLaf.MAU_CHINH_VIEN, DichDenKpi.NGHIEM_THU));
+        kpi.add(taoTheKpi("Chờ kiểm tra", lblChoKiemTra, DichDenKpi.CHO_KIEM_TRA));
+        kpi.add(taoTheKpi("Trễ hạn trả kết quả", lblTreHan, DichDenKpi.TRE_HAN));
+        kpi.add(taoTheKpi("Chờ khách chốt giá", lblChoChotGia, DichDenKpi.BAO_GIA));
+        kpi.add(taoTheKpi("Chờ nghiệm thu sau sửa", lblChoNghiemThu, DichDenKpi.NGHIEM_THU));
         themKhoi(noiDung, kpi, 12);
 
         TheBoGocPanel banner = new TheBoGocPanel(new BorderLayout(8, 0), 6,
@@ -147,55 +141,29 @@ public class TongQuanKiemTraPanel extends JPanel {
         add(cuon, BorderLayout.CENTER);
     }
 
-    // Tạo một thẻ KPI với màu nền, viền và cỡ số theo thiết kế.
-    private JPanel taoTheKpi(String ten, JLabel giaTri, String ghiChu, Color nen, Color vien,
-            DichDenKpi dichDen) {
-        TheBoGocPanel the = new TheBoGocPanel(null, 7, nen, vien);
-        the.setLayout(new BoxLayout(the, BoxLayout.Y_AXIS));
+    private JPanel taoTheKpi(String ten, JLabel giaTri, DichDenKpi dichDen) {
+        TheBoGocPanel the = new TheBoGocPanel(new BorderLayout(0, 10), 8, ThemeFlatLaf.MAU_NEN_THE, MAU_VIEN);
         the.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
-        Color mauNhan = Color.WHITE.equals(nen) ? MAU_PHU : giaTri.getForeground();
-        the.add(taoNhan(ten, 12, true, mauNhan));
-        the.add(Box.createVerticalStrut(4));
-        giaTri.setMaximumSize(new Dimension(Integer.MAX_VALUE, giaTri.getPreferredSize().height));
-        the.add(giaTri);
-        the.add(Box.createVerticalStrut(4));
-        the.add(taoNhan(ghiChu, 11, false, mauNhan));
 
-        // Nút phủ toàn thẻ để nhấp vào tiêu đề, số liệu hay khoảng trống đều mở danh sách.
-        JButton nutMo = new JButton();
-        nutMo.setContentAreaFilled(false);
-        nutMo.setBorder(BorderFactory.createEmptyBorder());
-        nutMo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        nutMo.getAccessibleContext().setAccessibleName("Mở " + ten);
+        JLabel tieuDe = new JLabel(ten);
+        tieuDe.setFont(ThemeFlatLaf.FONT_CHU_DAM);
+        the.add(tieuDe, BorderLayout.NORTH);
+
+        giaTri.setFont(ThemeFlatLaf.FONT_TIEU_DE_LON);
+        if (dichDen == DichDenKpi.TRE_HAN) {
+            giaTri.setForeground(ThemeFlatLaf.MAU_DO_CHU);
+        }
+
+        JButton nutMo = ThemeFlatLaf.taoNutPhu("Xem hồ sơ");
+        nutMo.getAccessibleContext().setAccessibleName("Xem hồ sơ " + ten.toLowerCase(Locale.ROOT));
         nutMo.addActionListener(e -> moDichDenKpi.accept(dichDen));
-        nutMo.getModel().addChangeListener(e -> capNhatVienKpi(the, nutMo, vien));
-        nutMo.addFocusListener(new java.awt.event.FocusAdapter() {
-            @Override
-            public void focusGained(java.awt.event.FocusEvent e) {
-                capNhatVienKpi(the, nutMo, vien);
-            }
 
-            @Override
-            public void focusLost(java.awt.event.FocusEvent e) {
-                capNhatVienKpi(the, nutMo, vien);
-            }
-        });
-        JPanel khung = new JPanel();
-        khung.setOpaque(false);
-        khung.setLayout(new OverlayLayout(khung));
-        nutMo.setAlignmentX(Component.CENTER_ALIGNMENT);
-        nutMo.setAlignmentY(Component.CENTER_ALIGNMENT);
-        nutMo.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
-        the.setAlignmentX(Component.CENTER_ALIGNMENT);
-        the.setAlignmentY(Component.CENTER_ALIGNMENT);
-        khung.add(nutMo);
-        khung.add(the);
-        return khung;
-    }
-
-    // Hiện viền tương tác khi rê chuột hoặc dùng Tab để chọn thẻ.
-    private void capNhatVienKpi(TheBoGocPanel the, JButton nutMo, Color vien) {
-        the.setMauVienBoGoc(nutMo.isFocusOwner() || nutMo.getModel().isRollover() ? MAU_XANH : vien);
+        JPanel noiDungThe = new JPanel(new BorderLayout(0, 8));
+        noiDungThe.setOpaque(false);
+        noiDungThe.add(giaTri, BorderLayout.CENTER);
+        noiDungThe.add(nutMo, BorderLayout.SOUTH);
+        the.add(noiDungThe, BorderLayout.CENTER);
+        return the;
     }
 
     // Đặt số chưa đọc cạnh tiêu đề và nút đánh dấu ở mép phải.
@@ -331,10 +299,10 @@ public class TongQuanKiemTraPanel extends JPanel {
 
     // Điền số liệu SQL và tạo một dòng cho mỗi thông báo chưa đọc.
     private void hienDuLieu(TongQuanKiemTra duLieu) {
-        lblChoKiemTra.setText(dinhDangSo(duLieu.getSoChoKiemTra()));
-        lblTreHan.setText(dinhDangSo(duLieu.getSoTreHan()));
-        lblChoChotGia.setText(dinhDangSo(duLieu.getSoChoChotGia()));
-        lblChoNghiemThu.setText(dinhDangSo(duLieu.getSoChoNghiemThu()));
+        lblChoKiemTra.setText(String.valueOf(duLieu.getSoChoKiemTra()));
+        lblTreHan.setText(String.valueOf(duLieu.getSoTreHan()));
+        lblChoChotGia.setText(String.valueOf(duLieu.getSoChoChotGia()));
+        lblChoNghiemThu.setText(String.valueOf(duLieu.getSoChoNghiemThu()));
         lblDaKiemTra.setText(dinhDangSo(duLieu.getSoDaKiemTra()) + " xe");
         lblDaDuyetGia.setText(dinhDangSo(duLieu.getSoDaDuyetGia()) + " xe");
         lblDaNghiemThu.setText(dinhDangSo(duLieu.getSoDaNghiemThu()) + " xe");
