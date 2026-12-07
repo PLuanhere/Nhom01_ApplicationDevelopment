@@ -2,6 +2,8 @@ package connectDB;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 
 /**
@@ -79,7 +81,37 @@ public class ConnectDB {
         String url = docBienMoiTruong("GARAGE_DB_URL", URL_MAC_DINH);
         String user = docBienMoiTruong("GARAGE_DB_USER", USER_MAC_DINH);
         String pass = docBienMoiTruong("GARAGE_DB_PASSWORD", PASS_MAC_DINH);
-        return DriverManager.getConnection(url, user, pass);
+        Connection moi = DriverManager.getConnection(url, user, pass);
+        try {
+            kiemTraKieuVAT(moi);
+            return moi;
+        } catch (SQLException ex) {
+            try {
+                moi.close();
+            } catch (SQLException loiDong) {
+                ex.addSuppressed(loiDong);
+            }
+            throw ex;
+        }
+    }
+
+    /** Chặn bản ứng dụng long đọc nhầm DECIMAL phần trăm của DB chưa nâng cấp. */
+    private static void kiemTraKieuVAT(Connection conn) throws SQLException {
+        String sql = """
+                SELECT COUNT_BIG(*) AS SoCotDung
+                FROM sys.columns c
+                JOIN sys.tables t ON t.object_id = c.object_id
+                JOIN sys.schemas s ON s.schema_id = t.schema_id
+                WHERE s.name = 'dbo' AND c.name = 'ThueSuatVAT'
+                  AND t.name IN ('DichVu', 'PhuTung', 'ChiTietBaoGia', 'ChiTietHoaDon')
+                  AND c.system_type_id = 127 AND c.is_nullable = 0
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+            if (!rs.next() || rs.getLong("SoCotDung") != 4) {
+                throw new SQLException("Cơ sở dữ liệu chưa đúng phiên bản VAT số nguyên (8.25% = 8250). "
+                        + "Dừng ứng dụng, sao lưu DB và chạy migration VAT BIGINT trước khi sử dụng.");
+            }
+        }
     }
 
     private String docBienMoiTruong(String tenBien, String giaTriMacDinh) {

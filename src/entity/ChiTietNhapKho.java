@@ -47,7 +47,7 @@ public class ChiTietNhapKho {
         if (!Double.isFinite(soLuong) || soLuong <= 0) {
             throw new IllegalArgumentException("Số lượng nhập phải lớn hơn 0.");
         }
-        this.soLuong = soLuong;
+        this.soLuong = TinhTienVAT.soLuongPhanTram(soLuong) / 100.0;
     }
 
     public long getDonGiaNhap() {
@@ -63,7 +63,7 @@ public class ChiTietNhapKho {
 
     /** Tính thành tiền của dòng nhập kho. */
     public long getThanhTien() {
-        return Math.round(soLuong * donGiaNhap);
+        return TinhTienVAT.tienTruocThue(soLuong, donGiaNhap);
     }
 
     @Override

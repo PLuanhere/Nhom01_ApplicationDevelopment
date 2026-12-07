@@ -13,6 +13,8 @@ public class DichVu {
     private int thoiGianDuKienPhut;
     private String moTa;
     private boolean hoatDong;
+    /** Phần trăm x 1000: 8.25% = 8250. */
+    private long thueSuatVAT = 0L;
 
     public DichVu() { }
     public DichVu(String maDichVu, String tenDichVu, String nhomDichVu, KyNang kyNang,
@@ -21,6 +23,14 @@ public class DichVu {
         setDonViTinh(donViTinh); setDonGia(donGia); setThoiGianDuKienPhut(thoiGianDuKienPhut);
         setMoTa(moTa); setHoatDong(hoatDong);
     }
+    public DichVu(String maDichVu, String tenDichVu, String nhomDichVu, KyNang kyNang,
+                  String donViTinh, long donGia, int thoiGianDuKienPhut, String moTa, boolean hoatDong,
+                  long thueSuatVAT) {
+        this(maDichVu, tenDichVu, nhomDichVu, kyNang, donViTinh, donGia, thoiGianDuKienPhut, moTa, hoatDong);
+        setThueSuatVAT(thueSuatVAT);
+    }
+    public long getThueSuatVAT() { return thueSuatVAT; }
+    public void setThueSuatVAT(long v) { thueSuatVAT = TinhTienVAT.kiemTraThueSuat(v); }
     public String getMaDichVu() { return maDichVu; }
     public void setMaDichVu(String v) { maDichVu = batBuoc(v, "Mã dịch vụ"); }
     public String getTenDichVu() { return tenDichVu; }

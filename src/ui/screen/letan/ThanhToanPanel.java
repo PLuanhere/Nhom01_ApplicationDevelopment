@@ -435,17 +435,14 @@ public class ThanhToanPanel extends JPanel {
     }
 
     private long docTienKhachDua() {
-        String giaTri = txtTienKhachDua.getText().trim().replace(".", "").replace(",", "");
+        String giaTri = txtTienKhachDua.getText().trim();
         if (giaTri.isEmpty()) {
             throw new IllegalArgumentException("Vui lòng nhập số tiền khách đưa.");
         }
-        if (!giaTri.matches("\\d+")) {
-            throw new IllegalArgumentException("Số tiền khách đưa chỉ được chứa chữ số.");
-        }
         try {
-            return Long.parseLong(giaTri);
+            return DinhDangUtil.docTien(giaTri);
         } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException("Số tiền khách đưa vượt giới hạn cho phép.");
+            throw new IllegalArgumentException("Tiền khách đưa phải là số nguyên không âm, phân nhóm nghìn đúng và trong giới hạn cho phép.");
         }
     }
 

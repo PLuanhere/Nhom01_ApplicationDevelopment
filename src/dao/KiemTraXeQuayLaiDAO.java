@@ -191,7 +191,7 @@ public class KiemTraXeQuayLaiDAO {
     // Dùng snapshot dòng hóa đơn đã bàn giao để tính đúng số tiền lịch sử.
     private HoaDonDoiChieu docHoaDonGoc(Connection ketNoi, String maHoaDon) throws SQLException {
         String sql = """
-                SELECT h.TrangThai, ct.MaChiTietHD, ct.SoLuong, ct.DonGia
+                SELECT h.TrangThai, ct.MaChiTietHD, ct.SoLuong, ct.DonGia, ct.ThueSuatVAT
                 FROM dbo.HoaDon h LEFT JOIN dbo.ChiTietHoaDon ct ON ct.MaHoaDon = h.MaHoaDon
                 WHERE h.MaHoaDon = ?
                 """;
@@ -205,7 +205,8 @@ public class KiemTraXeQuayLaiDAO {
                 List<DongTien> danhSachDong = new ArrayList<>();
                 do {
                     if (dong.getString("MaChiTietHD") != null) {
-                        danhSachDong.add(new DongTien(dong.getDouble("SoLuong"), dong.getLong("DonGia")));
+                        danhSachDong.add(new DongTien(dong.getDouble("SoLuong"), dong.getLong("DonGia"),
+                                DocThueSuatVAT.doc(dong, "ThueSuatVAT")));
                     }
                 } while (dong.next());
                 return new HoaDonDoiChieu(maHoaDon, trangThai, danhSachDong);

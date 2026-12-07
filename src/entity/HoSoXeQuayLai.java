@@ -107,7 +107,7 @@ public class HoSoXeQuayLai {
         public long tinhTongTien() {
             long tong = 0;
             for (DongTien dong : danhSachDong) {
-                tong += dong.tinhThanhTien();
+                tong = Math.addExact(tong, dong.tinhThanhTien());
             }
             return tong;
         }
@@ -117,15 +117,21 @@ public class HoSoXeQuayLai {
     public static class DongTien {
         private final double soLuong;
         private final long donGia;
+        private final long thueSuatVAT;
 
         public DongTien(double soLuong, long donGia) {
+            this(soLuong, donGia, 0L);
+        }
+
+        public DongTien(double soLuong, long donGia, long thueSuatVAT) {
             this.soLuong = soLuong;
             this.donGia = donGia;
+            this.thueSuatVAT = TinhTienVAT.kiemTraThueSuat(thueSuatVAT);
         }
 
         // Giá trị một dòng được suy ra khi hiển thị.
         public long tinhThanhTien() {
-            return Math.round(soLuong * donGia);
+            return TinhTienVAT.tongTien(soLuong, donGia, thueSuatVAT);
         }
     }
 }

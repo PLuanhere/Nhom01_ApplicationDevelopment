@@ -198,9 +198,13 @@ public final class ReportStatisticsSmoke {
         java.util.concurrent.CountDownLatch batDau = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch choPhep = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch ketThuc = new java.util.concurrent.CountDownLatch(1);
+        // Ngày 7 hằng tháng: đầu tháng trùng now-6; chỉ làm chậm yêu cầu sau bước khởi tạo.
+        java.util.concurrent.atomic.AtomicBoolean daBatMoPhong = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.atomic.AtomicBoolean daNhanYeuCauCham = new java.util.concurrent.atomic.AtomicBoolean();
         BaoCaoDAO daoCham = new BaoCaoDAO() {
             @Override public KpiDoanhThu layKpi(LocalDate tu, LocalDate den) {
-                if (tu.equals(LocalDate.now().minusDays(6))) {
+                if (daBatMoPhong.get() && tu.equals(LocalDate.now().minusDays(6))
+                        && daNhanYeuCauCham.compareAndSet(false, true)) {
                     batDau.countDown();
                     try {
                         if (!choPhep.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Chờ quá lâu");
@@ -210,7 +214,8 @@ public final class ReportStatisticsSmoke {
                 return new KpiDoanhThu(100, 100, 1, 0);
             }
             @Override public List<DoanhThuNgay> layDoanhThuTheoNgay(LocalDate tu, LocalDate den) {
-                if (tu.equals(LocalDate.now().minusDays(6))) ketThuc.countDown();
+                if (daBatMoPhong.get() && choPhep.getCount() == 0
+                        && tu.equals(LocalDate.now().minusDays(6))) ketThuc.countDown();
                 return List.of(new DoanhThuNgay(den, 100));
             }
             @Override public TrangBaoCao layTrangBaoCaoDaLuu(String tuKhoa, int trang) {
@@ -219,6 +224,7 @@ public final class ReportStatisticsSmoke {
         };
         SwingUtilities.invokeAndWait(() -> panel = new BaoCaoThongKePanel(daoCham, giaoDich));
         choKetQua();
+        daBatMoPhong.set(true);
         SwingUtilities.invokeAndWait(() -> {
             try { ((JComboBox<?>) doc("cmbKy")).setSelectedIndex(1); }
             catch (Exception ex) { throw new AssertionError(ex); }

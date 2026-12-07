@@ -1,7 +1,7 @@
 package dao;
 
 import connectDB.ConnectDB;
-import java.math.BigDecimal;
+import entity.TinhTienVAT;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -72,7 +72,8 @@ class XuatVatTuDAO {
             try (ResultSet dong = lenh.executeQuery()) {
                 while (dong.next()) {
                     danhSach.add(new VatTuChoCap(dong.getString("MaPhieuSC"), dong.getString("MaPhuTung"),
-                            dong.getNString("TenPhuTung"), dong.getLong("DonGia"), dong.getBigDecimal("SoLuongCon")));
+                            dong.getNString("TenPhuTung"), dong.getLong("DonGia"),
+                            TinhTienVAT.soLuongPhanTram(dong.getDouble("SoLuongCon"))));
                 }
             }
         }
@@ -84,18 +85,20 @@ class XuatVatTuDAO {
             throws SQLException {
         String sql = """
                 UPDATE dbo.PhuTung
-                SET SoLuongTon = SoLuongTon - ?, SoLuongGiuCho = SoLuongGiuCho - ?
+                SET SoLuongTon = SoLuongTon - CAST(? AS DECIMAL(18,2)) / 100,
+                    SoLuongGiuCho = SoLuongGiuCho - CAST(? AS DECIMAL(18,2)) / 100
                 OUTPUT deleted.SoLuongTon, inserted.SoLuongTon
-                WHERE MaPhuTung = ? AND SoLuongTon >= ? AND SoLuongGiuCho >= ?
+                WHERE MaPhuTung = ? AND SoLuongTon >= CAST(? AS DECIMAL(18,2)) / 100
+                    AND SoLuongGiuCho >= CAST(? AS DECIMAL(18,2)) / 100
                 """;
         double tonTruoc;
         double tonSau;
         try (PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
-            lenh.setBigDecimal(1, dong.soLuong());
-            lenh.setBigDecimal(2, dong.soLuong());
+            lenh.setLong(1, dong.soLuongPhanTram());
+            lenh.setLong(2, dong.soLuongPhanTram());
             lenh.setString(3, dong.maPhuTung());
-            lenh.setBigDecimal(4, dong.soLuong());
-            lenh.setBigDecimal(5, dong.soLuong());
+            lenh.setLong(4, dong.soLuongPhanTram());
+            lenh.setLong(5, dong.soLuongPhanTram());
             try (ResultSet ton = lenh.executeQuery()) {
                 if (!ton.next()) {
                     throw new SQLException("Tồn hoặc lượng giữ chỗ không đủ cho " + dong.tenPhuTung() + ".");
@@ -107,13 +110,14 @@ class XuatVatTuDAO {
         String maCap = SinhMaUtil.sinhMaMoi(ketNoi, "PhuTungSuDung", "MaCapVatTu", "CVT-", 4);
         try (PreparedStatement lenh = ketNoi.prepareStatement("""
                 INSERT dbo.PhuTungSuDung (MaCapVatTu, MaPhieuSC, MaChiTietSC, MaPhuTung, SoLuongCap,
-                    SoLuongThucDung, DonGia, NguoiThucHien) VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+                    SoLuongThucDung, DonGia, NguoiThucHien)
+                    VALUES (?, ?, ?, ?, CAST(? AS DECIMAL(18,2)) / 100, 0, ?, ?)
                 """)) {
             lenh.setString(1, maCap);
             lenh.setString(2, dong.maPhieu());
             lenh.setString(3, maChiTiet);
             lenh.setString(4, dong.maPhuTung());
-            lenh.setBigDecimal(5, dong.soLuong());
+            lenh.setLong(5, dong.soLuongPhanTram());
             lenh.setLong(6, dong.donGia());
             lenh.setString(7, nguoiLay);
             lenh.executeUpdate();
@@ -121,11 +125,12 @@ class XuatVatTuDAO {
         String maBienDong = SinhMaUtil.sinhMaMoi(ketNoi, "BienDongKho", "MaBienDong", "BDK-", 4);
         try (PreparedStatement lenh = ketNoi.prepareStatement("""
                 INSERT dbo.BienDongKho (MaBienDong, MaPhuTung, LoaiBienDong, SoLuongThayDoi, TonTruoc,
-                    TonSau, MaChungTu, NguoiThucHien, LyDo) VALUES (?, ?, 'CAP_SUA_CHUA', ?, ?, ?, ?, ?, ?)
+                    TonSau, MaChungTu, NguoiThucHien, LyDo)
+                    VALUES (?, ?, 'CAP_SUA_CHUA', CAST(? AS DECIMAL(18,2)) / 100, ?, ?, ?, ?, ?)
                 """)) {
             lenh.setString(1, maBienDong);
             lenh.setString(2, dong.maPhuTung());
-            lenh.setBigDecimal(3, dong.soLuong().negate());
+            lenh.setLong(3, -dong.soLuongPhanTram());
             lenh.setDouble(4, tonTruoc);
             lenh.setDouble(5, tonSau);
             lenh.setString(6, maCap);
@@ -135,6 +140,6 @@ class XuatVatTuDAO {
         }
     }
     // Thông tin phần vật tư chưa cấp theo giá đã duyệt.
-    private record VatTuChoCap(String maPhieu, String maPhuTung, String tenPhuTung, long donGia, BigDecimal soLuong) {
+    private record VatTuChoCap(String maPhieu, String maPhuTung, String tenPhuTung, long donGia, long soLuongPhanTram) {
     }
 }

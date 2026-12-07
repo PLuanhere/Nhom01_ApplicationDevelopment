@@ -26,10 +26,19 @@ public class DinhDangUtil {
     }
 
     public static String dinhDangSoLuong(double soLuong) {
-        if (soLuong == Math.floor(soLuong)) {
-            return String.valueOf((long) soLuong);
+        // Chỉ định dạng hiển thị, không validate lại hiệu số tồn kho có sai số nhị phân.
+        DecimalFormatSymbols kyHieu = new DecimalFormatSymbols(Locale.forLanguageTag("vi-VN"));
+        kyHieu.setDecimalSeparator(',');
+        return new DecimalFormat("0.##", kyHieu).format(soLuong);
+    }
+
+    /** Tiền VND nguyên: chữ số liền hoặc nhóm ba chữ số, không nhận số thập phân. */
+    public static long docTien(String giaTri) {
+        String raw = giaTri == null ? "" : giaTri.trim();
+        if (!raw.matches("[0-9]+|[0-9]{1,3}(\\.[0-9]{3})+|[0-9]{1,3}(,[0-9]{3})+|[0-9]{1,3}( [0-9]{3})+")) {
+            throw new NumberFormatException("Tiền phải là số nguyên không âm; dấu phân nhóm phải đủ 3 chữ số.");
         }
-        return String.format(Locale.US, "%.2f", soLuong).replace('.', ',');
+        return Long.parseLong(raw.replace(".", "").replace(",", "").replace(" ", ""));
     }
 
     public static String dinhDangNgay(LocalDate ngay) {

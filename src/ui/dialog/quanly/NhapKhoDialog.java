@@ -568,9 +568,16 @@ public class NhapKhoDialog extends JDialog {
 
     private void capNhatTongKet() {
         long tongTien = 0;
+        String loiTien = null;
         Map<String, Integer> demMa = new HashMap<>();
         for (DongNhapVatTu dong : danhSachDong) {
-            tongTien += dong.tinhThanhTienTam();
+            try {
+                tongTien = Math.addExact(tongTien, dong.tinhThanhTienTam());
+            } catch (ArithmeticException ex) {
+                loiTien = "Vượt giới hạn số tiền";
+            } catch (IllegalArgumentException ex) {
+                if (loiTien == null) { loiTien = "Kiểm tra số lượng / đơn giá"; }
+            }
             PhuTung pt = dong.layVatTu();
             if (pt != null) {
                 demMa.put(pt.getMaPhuTung(), demMa.getOrDefault(pt.getMaPhuTung(), 0) + 1);
@@ -595,7 +602,8 @@ public class NhapKhoDialog extends JDialog {
             lblTongMatHang.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
         }
 
-        lblTongGiaTri.setText("Tổng giá trị nhập: " + DinhDangUtil.dinhDangTien(tongTien));
+        lblTongGiaTri.setText("Tổng giá trị nhập: "
+                + (loiTien == null ? DinhDangUtil.dinhDangTien(tongTien) : loiTien));
         btnXacNhan.setText("Xác nhận nhập kho (" + danhSachDong.size() + " mặt hàng)");
         capNhatTrangThaiNutThemDong();
     }
@@ -643,6 +651,7 @@ public class NhapKhoDialog extends JDialog {
         List<ChiTietNhapKho> dsChiTiet = new ArrayList<>();
         Map<String, Integer> mapDongDaChon = new HashMap<>();
         List<String> dsCanhBaoGiaCao = new ArrayList<>();
+        long tongTienNhap = 0;
 
         for (int i = 0; i < danhSachDong.size(); i++) {
             DongNhapVatTu dong = danhSachDong.get(i);
@@ -671,12 +680,13 @@ public class NhapKhoDialog extends JDialog {
                 baoLoiVaFocus("Dòng " + soDong + ": Số lượng nhập phải lớn hơn 0.", dong.txtSoLuong);
                 return;
             }
-            if (Math.abs(soLuong * 100.0 - Math.rint(soLuong * 100.0)) > 1e-6) {
+            try {
+                soLuong = entity.TinhTienVAT.soLuongPhanTram(soLuong) / 100.0;
+            } catch (IllegalArgumentException ex) {
                 baoLoiVaFocus("Dòng " + soDong + ": Số lượng nhập chỉ cho phép tối đa 2 chữ số thập phân.",
                         dong.txtSoLuong);
                 return;
             }
-            soLuong = Math.round(soLuong * 100.0) / 100.0;
             if (!"lít".equals(pt.getDonViTinh()) && Math.abs(soLuong - Math.rint(soLuong)) > 1e-6) {
                 baoLoiVaFocus("Dòng " + soDong + ": Vật tư đơn vị \"" + pt.getDonViTinh()
                         + "\" chỉ chấp nhận số lượng nhập nguyên.", dong.txtSoLuong);
@@ -685,8 +695,8 @@ public class NhapKhoDialog extends JDialog {
 
             long donGiaNhap;
             try {
-                String rawGia = dong.txtDonGia.getText().trim().replace(".", "").replace(",", "").replace(" ", "");
-                donGiaNhap = Long.parseLong(rawGia);
+                String rawGia = dong.txtDonGia.getText();
+                donGiaNhap = DinhDangUtil.docTien(rawGia);
             } catch (NumberFormatException ex) {
                 baoLoiVaFocus("Dòng " + soDong + ": Đơn giá nhập phải là số nguyên không âm (VNĐ).", dong.txtDonGia);
                 return;
@@ -701,7 +711,13 @@ public class NhapKhoDialog extends JDialog {
                         + DinhDangUtil.dinhDangTien(pt.getGiaBan()));
             }
 
-            dsChiTiet.add(new ChiTietNhapKho(phieu, pt, soLuong, donGiaNhap));
+            try {
+                tongTienNhap = Math.addExact(tongTienNhap, entity.TinhTienVAT.tienTruocThue(soLuong, donGiaNhap));
+                dsChiTiet.add(new ChiTietNhapKho(phieu, pt, soLuong, donGiaNhap));
+            } catch (ArithmeticException | IllegalArgumentException ex) {
+                baoLoiVaFocus("Dòng " + soDong + ": Số lượng, tiền dòng hoặc tổng phiếu vượt giới hạn cho phép.", dong.txtSoLuong);
+                return;
+            }
         }
 
         phieu.setDanhSachChiTiet(dsChiTiet);
@@ -728,7 +744,7 @@ public class NhapKhoDialog extends JDialog {
                 this,
                 "Xác nhận lập phiếu nhập kho gồm " + dsChiTiet.size() + " mặt hàng?\n"
                         + "Nhà cung cấp: " + nhaCungCap
-                        + "\nTổng giá trị nhập: " + DinhDangUtil.dinhDangTien(phieu.getTongTienNhap()),
+                        + "\nTổng giá trị nhập: " + DinhDangUtil.dinhDangTien(tongTienNhap),
                 "Xác nhận nhập kho",
                 JOptionPane.YES_NO_OPTION
         );
@@ -758,7 +774,7 @@ public class NhapKhoDialog extends JDialog {
                             dispose();
                         }
                     });
-                } catch (final SQLException ex) {
+                } catch (final SQLException | RuntimeException ex) {
                     SwingUtilities.invokeLater(new Runnable() {
                         @Override
                         public void run() {
@@ -1007,11 +1023,12 @@ public class NhapKhoDialog extends JDialog {
         }
 
         private void dinhDangLaiDonGia() {
-            String raw = txtDonGia.getText().trim().replace(".", "").replace(",", "").replace(" ", "");
-            if (!raw.matches("\\d{1,15}")) {
+            long gia;
+            try {
+                gia = DinhDangUtil.docTien(txtDonGia.getText());
+            } catch (NumberFormatException ex) {
                 return;
             }
-            long gia = Long.parseLong(raw);
             dangCapNhatNoiBo = true;
             try {
                 txtDonGia.setText(dinhDangTienKhongDonVi(gia));
@@ -1021,23 +1038,24 @@ public class NhapKhoDialog extends JDialog {
         }
 
         private void capNhatThanhTien() {
-            long tt = tinhThanhTienTam();
-            lblThanhTien.setText(DinhDangUtil.dinhDangTien(tt));
+            try {
+                lblThanhTien.setText(DinhDangUtil.dinhDangTien(tinhThanhTienTam()));
+            } catch (ArithmeticException ex) {
+                lblThanhTien.setText("Vượt giới hạn tiền");
+            } catch (IllegalArgumentException ex) {
+                lblThanhTien.setText("Kiểm tra SL / giá");
+            }
             capNhatTongKet();
         }
 
         long tinhThanhTienTam() {
             String rawSL = txtSoLuong.getText().trim().replace(',', '.');
-            String rawGia = txtDonGia.getText().trim().replace(".", "").replace(",", "").replace(" ", "");
-            if (!rawSL.matches("\\d+(\\.\\d+)?") || !rawGia.matches("\\d{1,15}")) {
-                return 0;
+            if (!rawSL.matches("[0-9]+(\\.[0-9]{1,2})?")) {
+                throw new IllegalArgumentException("Số lượng nhập không hợp lệ.");
             }
             double sl = Double.parseDouble(rawSL);
-            long gia = Long.parseLong(rawGia);
-            if (!Double.isFinite(sl) || sl <= 0 || gia < 0) {
-                return 0;
-            }
-            return Math.round(sl * gia);
+            long gia = DinhDangUtil.docTien(txtDonGia.getText());
+            return entity.TinhTienVAT.tienTruocThue(sl, gia);
         }
     }
 
