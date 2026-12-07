@@ -36,7 +36,8 @@ import ui.screen.kiemtra.GiaoDienBaoGia;
 /** Chốt một đề xuất theo giá đã lưu, không thay đổi báo giá gốc. */
 public class PhatSinhDialog extends JDialog {
     private static final long serialVersionUID = 1L;
-    private final PhatSinhDAO dao = new PhatSinhDAO();
+    private final PhatSinhDAO dao;
+    private final BaoGiaDAO baoGiaDAO;
     private HoSoPhatSinh daDoc;
     private final List<VatTuPhatSinh> vatTu = new ArrayList<>();
     private final DefaultTableModel mauVatTu = new DefaultTableModel(new String[] { "Vật tư", "ĐVT", "Số lượng", "Giá chưa VAT (đ)", "Tiền chưa VAT", "VAT hiện tại (%)" }, 0) {
@@ -96,7 +97,14 @@ public class PhatSinhDialog extends JDialog {
     }
 
     public PhatSinhDialog(Window chu, HoSoPhatSinh ps, Runnable sauKhiLuu) throws SQLException {
+        this(chu, ps, sauKhiLuu, new PhatSinhDAO(), new BaoGiaDAO());
+    }
+
+    public PhatSinhDialog(Window chu, HoSoPhatSinh ps, Runnable sauKhiLuu,
+                          PhatSinhDAO dao, BaoGiaDAO baoGiaDAO) throws SQLException {
         super(chu, "Báo giá phát sinh · " + ps.maPhatSinh(), ModalityType.APPLICATION_MODAL);
+        this.dao = java.util.Objects.requireNonNull(dao);
+        this.baoGiaDAO = java.util.Objects.requireNonNull(baoGiaDAO);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         this.sauKhiLuu = sauKhiLuu;
         JPanel noiDung = new JPanel(new BorderLayout(8, 12));
@@ -109,7 +117,7 @@ public class PhatSinhDialog extends JDialog {
         moTa.setWrapStyleWord(true);
         noiDung.add(GiaoDienBaoGia.the("Nội dung đề xuất · chỉ đọc", GiaoDienBaoGia.cuon(moTa)), BorderLayout.NORTH);
         JPanel form = new JPanel(new GridBagLayout());
-        for (DichVu dv : new BaoGiaDAO().layDichVu()) {
+        for (DichVu dv : baoGiaDAO.layDichVu()) {
             cmbDV.addItem(dv);
         }
         cmbDV.setRenderer(new javax.swing.DefaultListCellRenderer() {
@@ -372,9 +380,8 @@ public class PhatSinhDialog extends JDialog {
             }
             dao.luuGia(daDoc, (DichVu) cmbDV.getSelectedItem(), List.copyOf(vatTu),
                     Long.parseLong(txtCong.getText().trim()), Integer.parseInt(txtPhut.getText().trim()));
-            nap(dao.lay(daDoc.maPhatSinh()));
             sauKhiLuu.run();
-            JOptionPane.showMessageDialog(this, "Đã lưu giá phát sinh. Có thể trao đổi giá với khách trước khi ghi nhận phản hồi.", "Báo giá phát sinh", JOptionPane.INFORMATION_MESSAGE);
+            dispose();
         } catch (NumberFormatException ex) {
             loi("Số lượng phải là số; tiền và thời gian phải là số nguyên hợp lệ.");
         }
@@ -458,7 +465,7 @@ public class PhatSinhDialog extends JDialog {
             dongGia.add(new ChiTietBaoGia(null, null, dv, dong.phuTung(), dong.phuTung().getTenPhuTung(),
                     dong.phuTung().getDonViTinh(), dong.soLuong(), dong.donGia(), true, dong.phuTung().getThueSuatVAT()));
         }
-        var ton = new BaoGiaDAO().layTonKhaDung(dongGia);
+        var ton = baoGiaDAO.layTonKhaDung(dongGia);
         for (int i = 0; i < vatTu.size(); i++) {
             VatTuPhatSinh dong = vatTu.get(i);
             double con = ton.getOrDefault(dong.phuTung().getMaPhuTung(), 0.0);

@@ -57,7 +57,7 @@ public class BaoGiaPanel extends JPanel {
     private final DefaultTableModel mauBaoGia = mau("Mã báo giá", "Phiếu", "Biển số", "Trạng thái", "Tổng tiền");
     private final DefaultTableModel mauPhatSinh = mau("Mã phát sinh", "Phiếu", "Hư hỏng", "Trạng thái", "Giá chưa VAT");
     private final JTable tblPhatSinh = bang(mauPhatSinh);
-    private final dao.PhatSinhDAO phatSinhDAO = new dao.PhatSinhDAO();
+    private final dao.PhatSinhDAO phatSinhDAO;
     private List<entity.HoSoPhatSinh> phatSinh = new ArrayList<>();
     private final JTable tblCanCu = bang(mauCanCu);
     private final JTable tblBaoGia = bang(mauBaoGia);
@@ -139,7 +139,12 @@ public class BaoGiaPanel extends JPanel {
     }
 
     public BaoGiaPanel(Runnable sauKhiLuu, BaoGiaDAO dao) {
+        this(sauKhiLuu, dao, new dao.PhatSinhDAO());
+    }
+
+    public BaoGiaPanel(Runnable sauKhiLuu, BaoGiaDAO dao, dao.PhatSinhDAO phatSinhDAO) {
         this.dao = java.util.Objects.requireNonNull(dao);
+        this.phatSinhDAO = java.util.Objects.requireNonNull(phatSinhDAO);
         this.sauKhiLuu = sauKhiLuu;
         setLayout(new BorderLayout());
         setBackground(ThemeFlatLaf.MAU_NEN_APP);
@@ -564,24 +569,43 @@ public class BaoGiaPanel extends JPanel {
     }
 
     public boolean moPhatSinh(String maLienKet) {
-        if (!coTheRoiMan()) {
+        // Chỉ mở modal, không rời màn hay hủy dữ liệu báo giá đang ở phía sau.
+        if (!ketThucNhap()) {
             return false;
         }
         try {
             entity.HoSoPhatSinh ps = phatSinhDAO.lay(maLienKet);
-            dangNhapGia = false;
-            coThayDoi = false;
-            boThe.show(pnlThe, "DS");
-            tabDanhSach.setSelectedIndex(2);
-            lamMoi();
-            new ui.dialog.kiemtra.PhatSinhDialog(SwingUtilities.getWindowAncestor(this), ps, () -> {
-                lamMoi(); sauKhiLuu.run();
-            }).setVisible(true);
+            int tabCu = tabDanhSach.getSelectedIndex();
+            JTable bangCu = tabCu == 0 ? tblCanCu : tabCu == 1 ? tblBaoGia : tblPhatSinh;
+            int dongCu = bangCu.getSelectedRow();
+            Object maDongCu = dongCu < 0 ? null : bangCu.getValueAt(dongCu, 0);
+            boolean[] daLuu = {false};
+            // Hộp thoại modal giữ nguyên màn/tab/bộ lọc/trang đang ở phía sau.
+            taoHopThoaiPhatSinh(ps, () -> daLuu[0] = true).setVisible(true);
+            if (daLuu[0]) {
+                if (pnlThe.getComponent(0).isVisible()) {
+                    lamMoi();
+                    for (int dong = 0; maDongCu != null && dong < bangCu.getRowCount(); dong++) {
+                        if (maDongCu.equals(bangCu.getValueAt(dong, 0))) {
+                            bangCu.setRowSelectionInterval(dong, dong);
+                            bangCu.scrollRectToVisible(bangCu.getCellRect(dong, 0, true));
+                            break;
+                        }
+                    }
+                    bangCu.requestFocusInWindow();
+                }
+                sauKhiLuu.run();
+            }
             return true;
         } catch (SQLException | RuntimeException ex) {
             thongBao(ex.getMessage());
             return false;
         }
+    }
+
+    protected ui.dialog.kiemtra.PhatSinhDialog taoHopThoaiPhatSinh(entity.HoSoPhatSinh ps,
+                                                                  Runnable sauKhiLuuGia) throws SQLException {
+        return new ui.dialog.kiemtra.PhatSinhDialog(SwingUtilities.getWindowAncestor(this), ps, sauKhiLuuGia);
     }
 
     private void hienChiTiet() throws SQLException {
