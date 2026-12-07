@@ -17,6 +17,7 @@ import java.awt.FlowLayout;
 import javax.swing.JComponent;
 import java.sql.SQLException;
 import java.time.format.DateTimeFormatter;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -51,7 +52,8 @@ public class PhieuTiepNhanPanel extends JPanel {
     private final Timer henTraCuu = new Timer(400, e -> taiKhach());
     private final JLabel lblKetQua = new JLabel("Chưa lưu phiếu.");
     private final JLabel lblHoSo = new JLabel("<html>Chọn khách và xe để đối chiếu hồ sơ.</html>");
-    private final Runnable sauKhiLuu;
+    private final Consumer<PhieuTiepNhan> sauKhiLuu;
+    private boolean dangLuu;
     private boolean dangTai;
     private boolean daLuu;
     private JComponent oNhapLoi;
@@ -60,6 +62,10 @@ public class PhieuTiepNhanPanel extends JPanel {
     private final JLabel lblPhieuGoc = new JLabel(" ");
 
     public PhieuTiepNhanPanel(Runnable quayLai, Runnable sauKhiLuu) {
+        this(quayLai, phieu -> sauKhiLuu.run());
+    }
+
+    public PhieuTiepNhanPanel(Runnable quayLai, Consumer<PhieuTiepNhan> sauKhiLuu) {
         this.sauKhiLuu = sauKhiLuu;
         setLayout(new BorderLayout(12, 12));
         setBackground(ThemeFlatLaf.MAU_NEN_APP);
@@ -471,9 +477,10 @@ public class PhieuTiepNhanPanel extends JPanel {
     }
 
     private void luu() {
-        if (daLuu) {
+        if (daLuu || dangLuu) {
             return;
         }
+        dangLuu = true;
         btnLuu.setEnabled(false);
         oNhapLoi = null;
         try {
@@ -516,7 +523,7 @@ public class PhieuTiepNhanPanel extends JPanel {
             if (!chkXacNhan.isSelected()) {
                 throw loiNhap(chkXacNhan, "Khách chưa xác nhận thông tin tiếp nhận.");
             }
-            PhieuTiepNhan phieu = new PhieuTiepNhanDAO().luu((Xe) cmbXe.getSelectedItem(), km,
+            PhieuTiepNhan phieu = taoPhieuTiepNhanDAO().luu((Xe) cmbXe.getSelectedItem(), km,
                     tinhTrang, txaTaiSan.getText(), txaYeuCau.getText(), chkXacNhan.isSelected(), phieuGoc);
             daLuu = true;
             henTraCuu.stop();
@@ -532,7 +539,15 @@ public class PhieuTiepNhanPanel extends JPanel {
                     + ". Báo giờ ước lượng cho khách; hệ thống tự giao phiếu khi có người rảnh."
                     : " · Đã giao: " + anToan(phieu.getNhanVienKiemTra().getHoTen())
                     + "</b><br>Nhân viên kiểm tra đã nhận thông báo mới.") + "</html>");
-            sauKhiLuu.run();
+            try {
+                sauKhiLuu.accept(phieu);
+            } catch (RuntimeException ex) {
+                // Giao dịch đã thành công: lỗi điều hướng/in không được báo là lỗi lưu.
+                JOptionPane.showMessageDialog(this,
+                        "Phiếu " + phieu.getMaPhieu() + " đã lưu thành công nhưng chưa mở được danh sách/in: "
+                                + ex.getMessage() + ". Vào Hồ sơ tiếp nhận để tìm và in lại, không cần tạo phiếu mới.",
+                        "Phiếu đã lưu", JOptionPane.WARNING_MESSAGE);
+            }
         } catch (SQLException | RuntimeException ex) {
             baoLoi(ex);
             if (oNhapLoi != null) {
@@ -541,8 +556,14 @@ public class PhieuTiepNhanPanel extends JPanel {
             }
         }
         finally {
+            dangLuu = false;
             btnLuu.setEnabled(!daLuu && chkXacNhan.isSelected());
         }
+    }
+
+    /** Cho phép kiểm thử luồng lưu trên EDT bằng DAO giả, không ghi dữ liệu thật. */
+    protected PhieuTiepNhanDAO taoPhieuTiepNhanDAO() {
+        return new PhieuTiepNhanDAO();
     }
 
     private IllegalArgumentException loiNhap(JComponent oNhap, String thongBao) {
