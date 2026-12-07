@@ -88,6 +88,7 @@ public class HoaDonPanel extends JPanel {
     private int trangHoaDon = 1;
     private boolean dangTaiHoaDon;
     private String maHoaDonCanFocus;
+    private String theTruocKhiXem = THE_DANH_SACH;
 
     public HoaDonPanel(Runnable suKienDuLieuThayDoi) {
         super(new CardLayout());
@@ -105,12 +106,14 @@ public class HoaDonPanel extends JPanel {
 
             @Override
             public void khiXemHoaDon(String maHoaDon) {
+                theTruocKhiXem = THE_THANH_TOAN;
                 moHoaDonDaLap(maHoaDon, null);
             }
 
             @Override
             public void khiThanhToanThanhCong(String maHoaDon, dao.ThanhToanDAO.KetQuaThanhToan ketQua) {
                 maHoaDonCanFocus = maHoaDon;
+                theTruocKhiXem = THE_DANH_SACH;
                 if (cmbTrangThaiHoaDon.getSelectedIndex() == 1) {
                     cmbTrangThaiHoaDon.setSelectedIndex(0);
                 }
@@ -118,7 +121,14 @@ public class HoaDonPanel extends JPanel {
                 moHoaDonDaLap(maHoaDon, null);
             }
         });
-        pnlXemHoaDon = new XemInHoaDonPanel(this::moDanhSachHoaDonVaFocus);
+        pnlXemHoaDon = new XemInHoaDonPanel(() -> {
+            if (THE_THANH_TOAN.equals(theTruocKhiXem)) {
+                theTruocKhiXem = THE_DANH_SACH;
+                boCucThe.show(this, THE_THANH_TOAN);
+                return;
+            }
+            moDanhSachHoaDonVaFocus();
+        });
         add(taoNoiDung(), THE_DANH_SACH);
         add(pnlThanhToan, THE_THANH_TOAN);
         add(pnlXemHoaDon, THE_XEM_HOA_DON);
@@ -246,9 +256,15 @@ public class HoaDonPanel extends JPanel {
         txt.putClientProperty(FlatClientProperties.STYLE,
                 "arc: 10; focusWidth: 0; borderColor: #D1DFDC; focusedBorderColor: #9CD8BC; margin: 4,10,4,10");
         txt.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { suKien.run(); }
-            @Override public void removeUpdate(DocumentEvent e) { suKien.run(); }
-            @Override public void changedUpdate(DocumentEvent e) { suKien.run(); }
+            @Override public void insertUpdate(DocumentEvent e) {
+                suKien.run();
+            }
+            @Override public void removeUpdate(DocumentEvent e) {
+                suKien.run();
+            }
+            @Override public void changedUpdate(DocumentEvent e) {
+                suKien.run();
+            }
         });
     }
 
@@ -397,6 +413,17 @@ public class HoaDonPanel extends JPanel {
     }
 
     public void moDanhSach() {
+        theTruocKhiXem = THE_DANH_SACH;
+        henTimChoLap.stop();
+        henTimHoaDon.stop();
+        if (!txtTimChoLap.getText().isEmpty()) {
+            txtTimChoLap.setText("");
+        }
+        if (!txtTimHoaDon.getText().isEmpty()) {
+            txtTimHoaDon.setText("");
+        }
+        henTimChoLap.stop();
+        henTimHoaDon.stop();
         boCucThe.show(this, THE_DANH_SACH);
         lamMoiTabDangChon();
     }
@@ -723,6 +750,7 @@ public class HoaDonPanel extends JPanel {
     private void moHoaDonDaLap(String maHoaDon, JButton btnXemHoaDon) {
         maHoaDonCanFocus = maHoaDon;
         if (btnXemHoaDon != null) {
+            theTruocKhiXem = THE_DANH_SACH;
             btnXemHoaDon.setEnabled(false);
             btnXemHoaDon.setText("Đang tải...");
         }

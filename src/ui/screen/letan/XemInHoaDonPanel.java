@@ -437,7 +437,8 @@ public class XemInHoaDonPanel extends JPanel {
         }
 
         @Override public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
-            if (width <= 0 || height <= 0) return;
+            if (width <= 0 || height <= 0)
+                return;
             Graphics copy = g.create();
             try {
                 copy.setColor(ThemeFlatLaf.MAU_VIEN);

@@ -322,6 +322,8 @@ public class MainFrame extends JFrame {
             khoVatTuPanel.lamMoi();
         } else if ("QL_QUAY_LAI".equals(maManHinh) && xeQuayLaiNgoaiLePanel != null) {
             xeQuayLaiNgoaiLePanel.lamMoi();
+        } else if ("QL_THONG_KE".equals(maManHinh) && baoCaoThongKePanel != null) {
+            baoCaoThongKePanel.lamMoi();
         }
         return true;
     }
@@ -349,7 +351,7 @@ public class MainFrame extends JFrame {
 
     // Từ thông báo chờ nghiệm thu, mở đúng phiếu thay vì chỉ mở hàng chờ.
     private boolean moManHinhTuThongBao(ThongBao thongBao) {
-        String maManHinh = anhXaManHinhTuThongBao(thongBao.getLoai());
+        String maManHinh = anhXaManHinhTuThongBao(thongBao);
         String maPhieu = "KT_NGHIEM_THU".equals(maManHinh) ? thongBao.getMaLienKet() : null;
         boolean coDichQuanLy = ("KT_BAO_GIA".equals(maManHinh) && ("BAO_GIA".equals(thongBao.getLoai()) || "PHAT_SINH".equals(thongBao.getLoai())))
                 || ("QL_KHO".equals(maManHinh) && "KHO".equals(thongBao.getLoai()))
@@ -463,9 +465,14 @@ public class MainFrame extends JFrame {
         return so == null ? 0 : so;
     }
 
-    private String anhXaManHinhTuThongBao(String loai) {
+    private String anhXaManHinhTuThongBao(ThongBao thongBao) {
+        String loai = thongBao.getLoai();
+        String maLienKet = thongBao.getMaLienKet();
         String vaiTro = taiKhoan.getVaiTro();
         if ("LE_TAN".equals(vaiTro)) {
+            if ("NGOAI_LE".equals(loai) && maLienKet != null && maLienKet.startsWith("PTN-")) {
+                return "LT_HO_SO";
+            }
             if ("THANH_TOAN".equals(loai) || "NGOAI_LE".equals(loai)) {
                 return "LT_HOA_DON";
             }
@@ -524,6 +531,26 @@ public class MainFrame extends JFrame {
                     khoVatTuPanel.lamMoi();
                 } else if (xeQuayLaiNgoaiLePanel != null && xeQuayLaiNgoaiLePanel.isShowing()) {
                     xeQuayLaiNgoaiLePanel.lamMoiTheoNguCanh();
+                } else if (baoCaoThongKePanel != null && baoCaoThongKePanel.isShowing()) {
+                    baoCaoThongKePanel.lamMoi();
+                } else if (trangChuLeTanPanel != null && trangChuLeTanPanel.isShowing()) {
+                    trangChuLeTanPanel.lamMoi();
+                } else if (hoSoLeTanPanel != null && hoSoLeTanPanel.isShowing()) {
+                    hoSoLeTanPanel.lamMoi();
+                } else if (khachHangXePanel != null && khachHangXePanel.isShowing()) {
+                    khachHangXePanel.lamMoi();
+                } else if (hoaDonPanel != null && hoaDonPanel.isShowing()) {
+                    hoaDonPanel.moDanhSach();
+                } else if (banGiaoXePanel != null && banGiaoXePanel.isShowing()) {
+                    banGiaoXePanel.moDanhSach();
+                } else if (tongQuanKiemTraPanel != null && tongQuanKiemTraPanel.isShowing()) {
+                    tongQuanKiemTraPanel.lamMoi();
+                } else if (baoGiaPanel != null && baoGiaPanel.isShowing()) {
+                    baoGiaPanel.lamMoi();
+                } else if (viecCuaToiPanel != null && viecCuaToiPanel.isShowing()) {
+                    viecCuaToiPanel.lamMoi();
+                } else if (lichSuLamViecPanel != null && lichSuLamViecPanel.isShowing()) {
+                    lichSuLamViecPanel.lamMoi();
                 }
             }
         });
@@ -537,7 +564,7 @@ public class MainFrame extends JFrame {
 
                 @Override
                 public void actionPerformed(ActionEvent e) {
-                    chuyenManHinh("LT_TIEP_NHAN");
+                    moTiepNhanMoi();
                 }
             });
         }
@@ -818,12 +845,15 @@ public class MainFrame extends JFrame {
             baoGiaPanel = new BaoGiaPanel(this::lamMoiThongBaoVaTrangThaiSql);
             dangKyManHinh(ma, baoGiaPanel);
         } else if ("LT_TONG_QUAN".equals(ma)) {
-            trangChuLeTanPanel = new TrangChuLeTanPanel(() -> chuyenManHinh("LT_TIEP_NHAN"),
-                    tt -> { chuyenManHinh("LT_HO_SO"); hoSoLeTanPanel.moToanBo(tt); },
+            trangChuLeTanPanel = new TrangChuLeTanPanel(this::moTiepNhanMoi,
+                    tt -> {
+                        chuyenManHinh("LT_HO_SO");
+                        hoSoLeTanPanel.moToanBo(tt);
+                    },
                     this::moChiTietLeTan, () -> chuyenManHinh("LT_KHACH_XE"));
             dangKyManHinh(ma, trangChuLeTanPanel);
         } else if ("LT_HO_SO".equals(ma)) {
-            hoSoLeTanPanel = new HoSoLeTanPanel(() -> chuyenManHinh("LT_TIEP_NHAN"), this::moChiTietLeTan);
+            hoSoLeTanPanel = new HoSoLeTanPanel(this::moTiepNhanMoi, this::moChiTietLeTan);
             hoSoLeTanPanel.datSuKienInPhieu((h, nut) -> moPhieuTiepNhan(h, "LT_HO_SO", nut));
             dangKyManHinh(ma, hoSoLeTanPanel);
         } else if ("LT_KHACH_XE".equals(ma)) {
@@ -932,7 +962,15 @@ public class MainFrame extends JFrame {
         chiTietHoSoLeTanPanel.moHoSo(hoSo.getPhieu().getMaPhieu());
     }
 
+    private void moTiepNhanMoi() {
+        if (phieuTiepNhanPanel == null || phieuTiepNhanPanel.moTiepNhanMoi()) {
+            chuyenManHinh("LT_TIEP_NHAN");
+        }
+    }
+
     private void moTiepNhanTuXe(Xe xe, entity.PhieuTiepNhan goc) {
-        if (phieuTiepNhanPanel.moTiepNhan(xe, goc)) { chuyenManHinh("LT_TIEP_NHAN"); }
+        if (phieuTiepNhanPanel.moTiepNhan(xe, goc)) {
+            chuyenManHinh("LT_TIEP_NHAN");
+        }
     }
 }

@@ -18,6 +18,7 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import session.SessionNguoiDung;
 
 /** DAO truy vấn danh sách xe đang trong xưởng, xe trễ hẹn và chi tiết hạng mục (04.2). */
 public class XeTrongXuongDAO {
@@ -82,8 +83,8 @@ public class XeTrongXuongDAO {
                     + "ISNULL(SUM(t.LaTreHen), 0) AS TongTreHen, "
                     + "ISNULL(SUM(t.LaChoTho), 0) AS TongCho "
                     + "FROM (SELECT "
-                    + " CASE WHEN COALESCE(psc.HanHoanThanh, ptn.ThoiDiemDuKienKT) IS NOT NULL "
-                    + "  AND COALESCE(psc.HanHoanThanh, ptn.ThoiDiemDuKienKT) < SYSDATETIME() THEN 1 ELSE 0 END AS LaTreHen, "
+                    + " CASE WHEN psc.HanHoanThanh IS NOT NULL "
+                    + "  AND psc.HanHoanThanh < SYSDATETIME() THEN 1 ELSE 0 END AS LaTreHen, "
                     + " CASE WHEN ptn.TrangThaiPhanCongKT = 'HANG_CHO' "
                     + "  OR EXISTS (SELECT 1 FROM dbo.ChiTietSuaChua c WHERE c.MaPhieuSC = psc.MaPhieuSC AND c.TrangThaiPhanCong = 'HANG_CHO') "
                     + "  OR EXISTS (SELECT 1 FROM dbo.DeXuatPhatSinh ps WHERE ps.MaPhieuSC = psc.MaPhieuSC AND ps.TrangThai = 'CHO_KHACH_DUYET') "
@@ -131,9 +132,9 @@ public class XeTrongXuongDAO {
 
             String sqlDanhSach = taoCauSelectCoBan()
                     + where
-                    + " ORDER BY CASE WHEN COALESCE(psc.HanHoanThanh, ptn.ThoiDiemDuKienKT) IS NOT NULL "
-                    + "  AND COALESCE(psc.HanHoanThanh, ptn.ThoiDiemDuKienKT) < SYSDATETIME() THEN 0 ELSE 1 END, "
-                    + " COALESCE(psc.HanHoanThanh, ptn.ThoiDiemDuKienKT, DATEADD(YEAR, 10, SYSDATETIME())) ASC, "
+                    + " ORDER BY CASE WHEN psc.HanHoanThanh IS NOT NULL "
+                    + "  AND psc.HanHoanThanh < SYSDATETIME() THEN 0 ELSE 1 END, "
+                    + " COALESCE(psc.HanHoanThanh, DATEADD(YEAR, 10, SYSDATETIME())) ASC, "
                     + " ptn.ThoiGianNhan DESC "
                     + "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
 
@@ -156,9 +157,9 @@ public class XeTrongXuongDAO {
                 + taoDanhSachCotSelect()
                 + taoFromVaJoin()
                 + " WHERE ptn.TrangThaiHoSo NOT IN ('DA_BAN_GIAO', 'DA_HUY') "
-                + " AND COALESCE(psc.HanHoanThanh, ptn.ThoiDiemDuKienKT) IS NOT NULL "
-                + " AND COALESCE(psc.HanHoanThanh, ptn.ThoiDiemDuKienKT) < SYSDATETIME() "
-                + " ORDER BY COALESCE(psc.HanHoanThanh, ptn.ThoiDiemDuKienKT) ASC";
+                + " AND psc.HanHoanThanh IS NOT NULL "
+                + " AND psc.HanHoanThanh < SYSDATETIME() "
+                + " ORDER BY psc.HanHoanThanh ASC";
 
         List<HoSoXeTrongXuong> ds = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -300,8 +301,8 @@ public class XeTrongXuongDAO {
             }
         }
         if (LOC_TRE_HEN.equals(cheDoLoc)) {
-            where.append(" AND COALESCE(psc.HanHoanThanh, ptn.ThoiDiemDuKienKT) IS NOT NULL "
-                    + " AND COALESCE(psc.HanHoanThanh, ptn.ThoiDiemDuKienKT) < SYSDATETIME() ");
+            where.append(" AND psc.HanHoanThanh IS NOT NULL "
+                    + " AND psc.HanHoanThanh < SYSDATETIME() ");
         } else if (LOC_CHO_THO_VAT_TU.equals(cheDoLoc)) {
             where.append(" AND (ptn.TrangThaiPhanCongKT = 'HANG_CHO' "
                     + " OR EXISTS (SELECT 1 FROM dbo.ChiTietSuaChua c WHERE c.MaPhieuSC = psc.MaPhieuSC AND c.TrangThaiPhanCong = 'HANG_CHO') "
@@ -346,7 +347,7 @@ public class XeTrongXuongDAO {
 
         PhieuSuaChua psc = null;
         String maPhieuSC = rs.getString("MaPhieuSC");
-        LocalDateTime hanGiao = duKienKT;
+        LocalDateTime hanGiao = null;
         if (maPhieuSC != null && !maPhieuSC.isBlank()) {
             psc = new PhieuSuaChua();
             psc.setMaPhieuSC(maPhieuSC);
@@ -428,6 +429,9 @@ public class XeTrongXuongDAO {
             return "Đã sửa xong " + tongHM + "/" + tongHM + " hạng mục — chờ NV kiểm tra nghiệm thu";
         }
         if ("CHO_THANH_TOAN".equals(trangThaiHoSo)) {
+            if (tongHM == 0) {
+                return "Chờ Lễ tân đối chiếu & trả xe";
+            }
             if (daDuyetMienThu) {
                 return "Đã duyệt bảo hành 0 đ — chờ Lễ tân lập hóa đơn miễn thu & bàn giao";
             }
@@ -437,6 +441,113 @@ public class XeTrongXuongDAO {
             return "NV kiểm tra đang đánh giá các hạng mục";
         }
         return "Đang xử lý theo quy trình";
+    }
+
+    /** Hủy hồ sơ trước khi phát hành lệnh sửa chữa và tự kéo hàng chờ kiểm tra nếu NV kiểm tra vừa rảnh. */
+    public void huyHoSoTruocSuaChua(String maPhieu) throws SQLException {
+        if (!SessionNguoiDung.daDangNhap() || !"QUAN_LY".equals(SessionNguoiDung.getVaiTro())) {
+            throw new SQLException("Chỉ tài khoản Quản lý mới được hủy hồ sơ từ màn Xe trong xưởng.");
+        }
+        if (maPhieu == null || maPhieu.isBlank()) {
+            throw new SQLException("Mã phiếu tiếp nhận không hợp lệ.");
+        }
+        synchronized (ConnectDB.KHOA_GIAO_DICH) {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try {
+                conn.setAutoCommit(false);
+
+                String maNVKiemTra = null;
+                String sqlKhoa = "SELECT TrangThaiHoSo, MaNhanVienKiemTra "
+                        + "FROM dbo.PhieuTiepNhan WITH (UPDLOCK, HOLDLOCK) WHERE MaPhieu = ?";
+                try (PreparedStatement ps = conn.prepareStatement(sqlKhoa)) {
+                    ps.setString(1, maPhieu);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new SQLException("Không tìm thấy phiếu tiếp nhận " + maPhieu + ".");
+                        }
+                        String trangThai = rs.getString("TrangThaiHoSo");
+                        if ("DA_BAN_GIAO".equals(trangThai) || "DA_HUY".equals(trangThai)) {
+                            throw new SQLException("Hồ sơ " + maPhieu + " đã kết thúc (" + trangThai + ").");
+                        }
+                        maNVKiemTra = rs.getString("MaNhanVienKiemTra");
+                    }
+                }
+
+                String sqlKiemTraSC = "SELECT TOP (1) 1 FROM dbo.PhieuSuaChua WITH (UPDLOCK, HOLDLOCK) "
+                        + "WHERE MaPhieuTiepNhan = ?";
+                try (PreparedStatement ps = conn.prepareStatement(sqlKiemTraSC)) {
+                    ps.setString(1, maPhieu);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            throw new SQLException("Hồ sơ đã phát hành lệnh sửa chữa, không thể hủy trực tiếp.");
+                        }
+                    }
+                }
+
+                String sqlHuyBaoGia = "UPDATE dbo.BaoGia "
+                        + "SET TrangThai = 'TU_CHOI', ThoiDiemChot = COALESCE(ThoiDiemChot, SYSDATETIME()) "
+                        + "WHERE MaPhieuTiepNhan = ? AND TrangThai IN ('NHAP', 'CHO_KHACH_DUYET')";
+                try (PreparedStatement ps = conn.prepareStatement(sqlHuyBaoGia)) {
+                    ps.setString(1, maPhieu);
+                    ps.executeUpdate();
+                }
+
+                String sqlHuyPhieu = "UPDATE dbo.PhieuTiepNhan "
+                        + "SET TrangThaiHoSo = 'DA_HUY' WHERE MaPhieu = ?";
+                try (PreparedStatement ps = conn.prepareStatement(sqlHuyPhieu)) {
+                    ps.setString(1, maPhieu);
+                    ps.executeUpdate();
+                }
+
+                if (maNVKiemTra != null && !maNVKiemTra.isBlank()) {
+                    keoHangChoKiemTraNeuRanh(conn, maNVKiemTra);
+                }
+
+                conn.commit();
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
+    private void keoHangChoKiemTraNeuRanh(Connection conn, String maNV) throws SQLException {
+        String sqlDangBan = "SELECT TOP (1) 1 FROM dbo.PhieuTiepNhan "
+                + "WHERE MaNhanVienKiemTra = ? "
+                + "AND TrangThaiHoSo IN ('CHO_KIEM_TRA', 'DANG_KIEM_TRA') "
+                + "AND TrangThaiPhanCongKT IN ('DA_PHAN_CONG', 'DANG_KIEM_TRA')";
+        try (PreparedStatement ps = conn.prepareStatement(sqlDangBan)) {
+            ps.setString(1, maNV);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return;
+                }
+            }
+        }
+        String sqlKeo = "WITH PhieuCho AS ("
+                + "    SELECT TOP (1) * FROM dbo.PhieuTiepNhan WITH (UPDLOCK, ROWLOCK) "
+                + "    WHERE TrangThaiPhanCongKT = 'HANG_CHO' AND TrangThaiHoSo = 'CHO_KIEM_TRA' "
+                + "    ORDER BY ThoiGianNhan ASC, MaPhieu ASC"
+                + ") "
+                + "UPDATE PhieuCho "
+                + "SET MaNhanVienKiemTra = ?, TrangThaiPhanCongKT = 'DA_PHAN_CONG', "
+                + "    ThoiDiemDuKienKT = SYSDATETIME() "
+                + "OUTPUT inserted.MaPhieu";
+        String maKeTiep = null;
+        try (PreparedStatement ps = conn.prepareStatement(sqlKeo)) {
+            ps.setString(1, maNV);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    maKeTiep = rs.getString(1);
+                }
+            }
+        }
+        if (maKeTiep != null) {
+            new ThongBaoDAO().taoThongBao(conn, maNV, "Phiếu kiểm tra mới " + maKeTiep,
+                    "Phiếu từ hàng chờ đã được phân công cho bạn.", "KIEM_TRA", maKeTiep);
+        }
     }
 
     private void ganThamSo(PreparedStatement ps, List<Object> thamSo) throws SQLException {

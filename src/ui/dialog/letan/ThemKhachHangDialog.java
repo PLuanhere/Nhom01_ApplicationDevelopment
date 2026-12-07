@@ -39,8 +39,11 @@ public class ThemKhachHangDialog extends JDialog {
     public ThemKhachHangDialog(Window chu, KhachHang cu) {
         super(chu, cu == null ? "Thêm khách hàng mới" : "Sửa hồ sơ khách hàng", ModalityType.APPLICATION_MODAL);
         if (cu != null) {
-            txtHoTen.setText(cu.getHoTen()); txtSoDienThoai.setText(cu.getSoDienThoai());
-            txtDiaChi.setText(cu.getDiaChi()); txtEmail.setText(cu.getEmail()); txtGhiChu.setText(cu.getGhiChu());
+            txtHoTen.setText(cu.getHoTen());
+            txtSoDienThoai.setText(cu.getSoDienThoai());
+            txtDiaChi.setText(cu.getDiaChi());
+            txtEmail.setText(cu.getEmail());
+            txtGhiChu.setText(cu.getGhiChu());
         }
 
         JPanel pnl = new JPanel(new GridBagLayout());
@@ -53,8 +56,10 @@ public class ThemKhachHangDialog extends JDialog {
         JButton btnLuu = ThemeFlatLaf.taoNutChinh("Lưu và chọn");
         JButton btnHuy = ThemeFlatLaf.taoNutPhu("Hủy");
         JPanel pnlNut = new JPanel();
-        pnlNut.add(btnHuy); pnlNut.add(btnLuu);
-        add(pnl, BorderLayout.CENTER); add(pnlNut, BorderLayout.SOUTH);
+        pnlNut.add(btnHuy);
+        pnlNut.add(btnLuu);
+        add(pnl, BorderLayout.CENTER);
+        add(pnlNut, BorderLayout.SOUTH);
         btnHuy.addActionListener(e -> dispose());
         btnLuu.addActionListener(e -> {
             btnLuu.setEnabled(false);
@@ -71,23 +76,35 @@ public class ThemKhachHangDialog extends JDialog {
                     txtSoDienThoai.requestFocusInWindow();
                 } else if (noiDung != null && noiDung.contains("Email")) {
                     txtEmail.requestFocusInWindow();
-                } else { txtHoTen.requestFocusInWindow(); }
-            } finally { btnLuu.setEnabled(true); }
+                } else {
+                    txtHoTen.requestFocusInWindow();
+                }
+            } finally {
+                btnLuu.setEnabled(true);
+            }
         });
         getRootPane().setDefaultButton(btnLuu);
         getRootPane().registerKeyboardAction(e -> dispose(), KeyStroke.getKeyStroke("ESCAPE"),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
-        pack(); setMinimumSize(getSize()); setLocationRelativeTo(chu);
+        pack();
+        setMinimumSize(getSize());
+        setLocationRelativeTo(chu);
     }
 
-    public KhachHang getKetQua() { return ketQua; }
+    public KhachHang getKetQua() {
+        return ketQua;
+    }
 
     private void themDong(JPanel pnl, int dong, String nhan, Component oNhap) {
         GridBagConstraints gc = new GridBagConstraints();
-        gc.insets = new Insets(6, 0, 6, 12); gc.gridx = 0; gc.gridy = dong;
+        gc.insets = new Insets(6, 0, 6, 12);
+        gc.gridx = 0;
+        gc.gridy = dong;
         gc.anchor = GridBagConstraints.WEST;
         pnl.add(new JLabel("<html>" + nhan.replace("*", "<font color='#DC2626'>*</font>") + "</html>"), gc);
-        gc.gridx = 1; gc.weightx = 1; gc.fill = GridBagConstraints.HORIZONTAL;
+        gc.gridx = 1;
+        gc.weightx = 1;
+        gc.fill = GridBagConstraints.HORIZONTAL;
         pnl.add(oNhap, gc);
     }
 }

@@ -97,7 +97,8 @@ public final class XemInPhieuTiepNhanPanel extends JPanel {
         return (graphics, pageFormat, pageIndex) -> {
             double rongGiay = pageFormat.getImageableWidth();
             double caoGiay = pageFormat.getImageableHeight();
-            if (rongGiay <= 0 || caoGiay <= 0 || pageIndex < 0) return Printable.NO_SUCH_PAGE;
+            if (rongGiay <= 0 || caoGiay <= 0 || pageIndex < 0)
+                return Printable.NO_SUCH_PAGE;
             double rongBoCuc = 840;
             double tiLe = Math.min(1, rongGiay / rongBoCuc);
             Paper giayBoCuc = new Paper();
@@ -123,7 +124,8 @@ public final class XemInPhieuTiepNhanPanel extends JPanel {
         new SwingWorker<Object[], Void>() {
             @Override protected Object[] doInBackground() throws Exception {
                 HoSoLeTan hoSo = new HoSoLeTanDAO().timTheoMa(maPhieu);
-                if (hoSo == null) throw new IllegalArgumentException("Hồ sơ không còn tồn tại.");
+                if (hoSo == null)
+                    throw new IllegalArgumentException("Hồ sơ không còn tồn tại.");
                 if ("DA_HUY".equals(hoSo.getTrangThai())) {
                     throw new IllegalArgumentException("Không in phiếu nhận xe cho hồ sơ đã hủy.");
                 }
@@ -153,7 +155,8 @@ public final class XemInPhieuTiepNhanPanel extends JPanel {
             PrinterJob mayIn = PrinterJob.getPrinterJob();
             mayIn.setJobName("Phieu tiep nhan " + maPhieu);
             mayIn.setPrintable(taoBanIn());
-            if (!mayIn.printDialog()) return;
+            if (!mayIn.printDialog())
+                return;
             btnIn.setEnabled(false);
             btnDong.setEnabled(false);
             btnIn.setText("Đang in...");
@@ -207,7 +210,8 @@ public final class XemInPhieuTiepNhanPanel extends JPanel {
                 + "; color: " + mau(ThemeFlatLaf.MAU_CHINH) + "; padding: 8px; font-weight: bold;}"
                 + "</style></head><body><table width='100%' cellspacing='0'><tr><td width='50%'>");
         html.append("<h2>").append(chu(garage == null ? "GARAGE" : garage.getTenGarage())).append("</h2>");
-        if (garage != null) html.append("<p class='phu'>").append(chu(garage.getDiaChi()))
+        if (garage != null)
+            html.append("<p class='phu'>").append(chu(garage.getDiaChi()))
                 .append("<br>Điện thoại: ").append(chu(garage.getSoDienThoai())).append("</p>");
         html.append("</td><td align='right'><h1>PHIẾU TIẾP NHẬN XE</h1><b>")
                 .append(chu(p.getMaPhieu())).append("</b><p class='phu'>BẢN GIAO KHÁCH HÀNG</p>")
@@ -220,7 +224,8 @@ public final class XemInPhieuTiepNhanPanel extends JPanel {
                 "Số km lúc nhận", Long.toString(p.getSoKm()));
         capThongTin(html, "Màu xe", xe == null ? null : xe.getMauXe(), "Mã hồ sơ", p.getMaPhieu());
         html.append("</table><br>");
-        if (p.getPhieuGoc() != null) them(html, "Hồ sơ gốc (xe quay lại)", p.getPhieuGoc().getMaPhieu());
+        if (p.getPhieuGoc() != null)
+            them(html, "Hồ sơ gốc (xe quay lại)", p.getPhieuGoc().getMaPhieu());
         html.append("<p class='muc'>NỘI DUNG TIẾP NHẬN</p>");
         them(html, "Tình trạng xe lúc nhận", p.getTinhTrangBanDau());
         them(html, "Tài sản / vật dụng gửi kèm", p.getTaiSanGuiKem());

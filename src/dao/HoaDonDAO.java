@@ -88,7 +88,8 @@ public class HoaDonDAO {
             String sql = "SELECT sc.MaPhieuSC, p.MaPhieu, k.MaKH, k.HoTen, k.SoDienThoai, "
                     + "x.MaXe, x.BienSo, x.HangXe, x.Model, sc.ThoiDiemHoanTat, "
                     + "CASE WHEN EXISTS (SELECT 1 FROM dbo.PheDuyetNgoaiLe pd "
-                    + "WHERE pd.MaPhieuSC = sc.MaPhieuSC AND pd.LoaiNgoaiLe = 'BAO_HANH_MIEN_THU' "
+                    + "WHERE (pd.MaPhieuSC = sc.MaPhieuSC OR pd.MaPhieuTiepNhan = sc.MaPhieuTiepNhan) "
+                    + "AND pd.LoaiNgoaiLe = 'BAO_HANH_MIEN_THU' "
                     + "AND pd.TrangThai = 'DA_DUYET') THEN 1 ELSE 0 END AS DaDuyetMienThu "
                     + dieuKien + taoThuTuSapXep(sapXepHopLe)
                     + "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
@@ -226,6 +227,7 @@ public class HoaDonDAO {
     public String lapHoaDonChinh(String maPhieuSC, String nguoiLap) throws SQLException {
         String maPhieu = chuanHoa(maPhieuSC);
         String maNhanVien = chuanHoa(nguoiLap);
+        kiemTraQuyenLeTan(maNhanVien);
         if (maPhieu.isEmpty() || maNhanVien.isEmpty()) {
             throw new IllegalArgumentException("Phiếu sửa chữa và người lập hóa đơn không được để trống.");
         }
@@ -236,9 +238,21 @@ public class HoaDonDAO {
             try {
                 conn.setAutoCommit(false);
                 String[] thongTin = khoaVaLayThongTinLapHoaDon(conn, maPhieu, maNhanVien);
+                if (coPheDuyetMienThu(conn, maPhieu)) {
+                    throw new SQLException("Hồ sơ này đã được Quản lý duyệt bảo hành miễn thu 0 đ. "
+                            + "Vui lòng dùng nút Miễn thu 0 đ thay vì lập hóa đơn chính.");
+                }
                 List<DuLieuChiTietHoaDon> chiTiet = layChiPhiThucTe(conn, maPhieu);
                 if (chiTiet.isEmpty()) {
                     throw new SQLException("Hồ sơ không có chi phí hợp lệ để lập hóa đơn.");
+                }
+                long tongTien = 0;
+                for (DuLieuChiTietHoaDon dong : chiTiet) {
+                    tongTien += Math.round(dong.soLuong() * dong.donGia());
+                }
+                if (tongTien <= 0) {
+                    throw new SQLException("Tổng tiền hóa đơn chính phải lớn hơn 0 đ. "
+                            + "Nếu là hồ sơ bảo hành miễn phí, vui lòng dùng luồng Miễn thu 0 đ.");
                 }
 
                 String maHoaDon = SinhMaUtil.sinhMaMoi(conn, "HoaDon", "MaHoaDon", "HD-", 4);
@@ -269,6 +283,7 @@ public class HoaDonDAO {
                         ps.executeUpdate();
                     }
                 }
+                danhDauThongBaoLeTanDaDoc(conn, maPhieu);
                 conn.commit();
                 return maHoaDon;
             } catch (SQLException | RuntimeException ex) {
@@ -307,6 +322,15 @@ public class HoaDonDAO {
                     ps.setNString(6, "Miễn thu 0 đồng theo phê duyệt ngoại lệ " + thongTin[2]);
                     ps.executeUpdate();
                 }
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "INSERT INTO dbo.ChiTietHoaDon (MaChiTietHD, MaHoaDon, LoaiDong, "
+                                + "TenHangMuc, DonViTinh, SoLuong, DonGia) "
+                                + "VALUES (?, ?, 'CONG_SUA_CHUA', ?, N'Lần', 1, 0)")) {
+                    ps.setString(1, SinhMaUtil.sinhMaMoi(conn, "ChiTietHoaDon", "MaChiTietHD", "CTHD-", 4));
+                    ps.setString(2, maHoaDon);
+                    ps.setNString(3, "Bảo hành miễn thu 0 đ theo phê duyệt " + thongTin[2]);
+                    ps.executeUpdate();
+                }
                 String maGiaoDich = SinhMaUtil.sinhMaMoi(conn, "GiaoDichThanhToan",
                         "MaGiaoDich", "GD-", 4);
                 try (PreparedStatement ps = conn.prepareStatement(
@@ -320,6 +344,7 @@ public class HoaDonDAO {
                     ps.executeUpdate();
                 }
                 capNhatPhieuDaHoanTatTaiChinh(conn, maPhieu);
+                danhDauThongBaoLeTanDaDoc(conn, maPhieu);
                 conn.commit();
                 return maHoaDon;
             } catch (SQLException | RuntimeException ex) {
@@ -345,8 +370,11 @@ public class HoaDonDAO {
         if (maPhieu.isEmpty() || moTaChuan.isEmpty() || xuLyChuan.isEmpty()) {
             throw new IllegalArgumentException("Mô tả và đề xuất sửa thêm không được để trống.");
         }
-        if (moTaChuan.length() > 1000 || xuLyChuan.length() > 1000) {
-            throw new IllegalArgumentException("Nội dung sửa thêm không được vượt quá 1000 ký tự.");
+        if (moTaChuan.length() > 1000) {
+            throw new IllegalArgumentException("Mô tả yêu cầu sửa thêm không được vượt quá 1000 ký tự.");
+        }
+        if (xuLyChuan.length() > 250) {
+            throw new IllegalArgumentException("Kết quả xử lý / hạng mục bổ sung không được vượt quá 250 ký tự.");
         }
         if (soTienBoSung <= 0) {
             throw new IllegalArgumentException("Số tiền bổ sung phải lớn hơn 0 đồng.");
@@ -406,11 +434,37 @@ public class HoaDonDAO {
         }
     }
 
+    private boolean coPheDuyetMienThu(Connection conn, String maPhieuSC) throws SQLException {
+        String sql = "SELECT TOP (1) 1 FROM dbo.PhieuSuaChua sc "
+                + "JOIN dbo.PheDuyetNgoaiLe pd "
+                + "ON (pd.MaPhieuSC = sc.MaPhieuSC OR pd.MaPhieuTiepNhan = sc.MaPhieuTiepNhan) "
+                + "WHERE sc.MaPhieuSC = ? AND pd.LoaiNgoaiLe = 'BAO_HANH_MIEN_THU' "
+                + "AND pd.TrangThai = 'DA_DUYET'";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maPhieuSC);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    private void danhDauThongBaoLeTanDaDoc(Connection conn, String maLienKet) throws SQLException {
+        String sql = "UPDATE dbo.ThongBao SET DaDoc = 1 "
+                + "WHERE DaDoc = 0 AND Loai IN ('THANH_TOAN', 'NGOAI_LE') "
+                + "AND MaLienKet = ? "
+                + "AND NguoiNhan IN (SELECT MaNhanVien FROM dbo.NhanVien WHERE BoPhan = 'LE_TAN')";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maLienKet);
+            ps.executeUpdate();
+        }
+    }
+
     private String[] khoaVaLayThongTinMienThu(Connection conn, String maPhieuSC, String nguoiLap)
             throws SQLException {
         String sql = "SELECT p.MaKH, p.MaXe, pd.MaPheDuyet FROM dbo.PhieuSuaChua sc WITH (UPDLOCK, HOLDLOCK) "
                 + "JOIN dbo.PhieuTiepNhan p ON p.MaPhieu = sc.MaPhieuTiepNhan "
-                + "JOIN dbo.PheDuyetNgoaiLe pd WITH (UPDLOCK, HOLDLOCK) ON pd.MaPhieuSC = sc.MaPhieuSC "
+                + "JOIN dbo.PheDuyetNgoaiLe pd WITH (UPDLOCK, HOLDLOCK) "
+                + "ON (pd.MaPhieuSC = sc.MaPhieuSC OR pd.MaPhieuTiepNhan = sc.MaPhieuTiepNhan) "
                 + "WHERE sc.MaPhieuSC = ? AND sc.TrangThai = 'DA_NGHIEM_THU' "
                 + "AND pd.LoaiNgoaiLe = 'BAO_HANH_MIEN_THU' AND pd.TrangThai = 'DA_DUYET' "
                 + "AND EXISTS (SELECT 1 FROM dbo.TaiKhoan tk JOIN dbo.NhanVien nv "

@@ -231,7 +231,7 @@ public class ViecCuaToiDAO {
     private void danhDauDaDoc(Connection ketNoi, String maTho, String maChiTiet) throws SQLException {
         String sql = """
                 UPDATE dbo.ThongBao SET DaDoc = 1
-                WHERE NguoiNhan = ? AND MaLienKet = ? AND Loai = 'SUA_CHUA' AND DaDoc = 0
+                WHERE NguoiNhan = ? AND MaLienKet = ? AND Loai IN ('SUA_CHUA', 'HANG_CHO') AND DaDoc = 0
                 """;
         try (PreparedStatement lenh = ketNoi.prepareStatement(sql)) {
             lenh.setString(1, maTho);

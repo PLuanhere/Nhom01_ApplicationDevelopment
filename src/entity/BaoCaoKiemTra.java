@@ -11,16 +11,23 @@ public class BaoCaoKiemTra {
     private final NhanVien nguoiKiemTra;
     private final long soKm;
     private final String hienTrang;
+    private final String ketLuanChung;
     private final boolean hoanTat;
     private final List<ChiTietKiemTra> hangMuc;
 
     public BaoCaoKiemTra(String maBaoCaoKT, PhieuTiepNhan phieu, NhanVien nguoiKiemTra,
             long soKm, String hienTrang, boolean hoanTat, List<ChiTietKiemTra> hangMuc) {
+        this(maBaoCaoKT, phieu, nguoiKiemTra, soKm, hienTrang, "", hoanTat, hangMuc);
+    }
+
+    public BaoCaoKiemTra(String maBaoCaoKT, PhieuTiepNhan phieu, NhanVien nguoiKiemTra,
+            long soKm, String hienTrang, String ketLuanChung, boolean hoanTat, List<ChiTietKiemTra> hangMuc) {
         this.maBaoCaoKT = maBaoCaoKT;
         this.phieu = phieu;
         this.nguoiKiemTra = nguoiKiemTra;
         this.soKm = soKm;
         this.hienTrang = hienTrang;
+        this.ketLuanChung = ketLuanChung == null ? "" : ketLuanChung;
         this.hoanTat = hoanTat;
         this.hangMuc = ganBaoCaoChoHangMuc(hangMuc);
     }
@@ -40,6 +47,10 @@ public class BaoCaoKiemTra {
     }
     public String getHienTrang() {
         return hienTrang;
+    }
+
+    public String getKetLuanChung() {
+        return ketLuanChung;
     }
     public boolean isHoanTat() {
         return hoanTat;

@@ -129,7 +129,6 @@ public class DichVuDialog extends JDialog {
         }
 
         List<MucKyNang> dsChonKyNang = new ArrayList<>();
-        dsChonKyNang.add(new MucKyNang(null, "Không yêu cầu kỹ năng riêng"));
         if (danhMucKyNang != null) {
             for (KyNang kn : danhMucKyNang) {
                 dsChonKyNang.add(new MucKyNang(kn, kn.getTenKyNang()));
@@ -304,7 +303,7 @@ public class DichVuDialog extends JDialog {
 
         themTruong(pnlLuoi, 0, 0, 2, "Tên dịch vụ *", txtTenDichVu);
         themTruong(pnlLuoi, 0, 1, 1, "Nhóm dịch vụ * (Chọn hoặc gõ mới)", cmbNhomDichVu);
-        themTruong(pnlLuoi, 1, 1, 1, "Kỹ năng yêu cầu (phân công thợ)", cmbKyNang);
+        themTruong(pnlLuoi, 1, 1, 1, "Kỹ năng yêu cầu * (phân công thợ)", cmbKyNang);
         themTruong(pnlLuoi, 0, 2, 1, "Đơn vị tính *", cmbDonViTinh);
         themTruong(pnlLuoi, 1, 2, 1, "Đơn giá tiền công (VNĐ) *", txtDonGia);
         themTruong(pnlLuoi, 0, 3, 1, "Thời lượng dự kiến (phút) *", spnThoiGianPhut);
@@ -453,6 +452,10 @@ public class DichVuDialog extends JDialog {
 
         MucKyNang mucKN = (MucKyNang) cmbKyNang.getSelectedItem();
         KyNang kyNangChon = mucKN == null ? null : mucKN.kyNang;
+        if (kyNangChon == null) {
+            baoLoiVaFocus("Vui lòng chọn kỹ năng yêu cầu cho dịch vụ.", cmbKyNang);
+            return;
+        }
         String moTa = txaMoTa.getText().trim();
 
         final DichVu dv = new DichVu();

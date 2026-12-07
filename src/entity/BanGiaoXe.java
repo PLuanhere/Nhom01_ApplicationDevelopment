@@ -25,10 +25,16 @@ public class BanGiaoXe {
     public BanGiaoXe(String maBanGiao, PhieuSuaChua phieuSuaChua, HoaDon hoaDon, NhanVien nguoiGiao,
                      String nguoiNhan, String soDienThoaiNguoiNhan, String tinhTrangLucGiao, String taiSanDaTra,
                      LocalDateTime thoiDiemGiao, String ghiChu) {
-        setMaBanGiao(maBanGiao); setPhieuSuaChua(phieuSuaChua); setHoaDon(hoaDon);
-        setNguoiGiao(nguoiGiao); setNguoiNhan(nguoiNhan); setSoDienThoaiNguoiNhan(soDienThoaiNguoiNhan);
+        setMaBanGiao(maBanGiao);
+        setPhieuSuaChua(phieuSuaChua);
+        setHoaDon(hoaDon);
+        setNguoiGiao(nguoiGiao);
+        setNguoiNhan(nguoiNhan);
+        setSoDienThoaiNguoiNhan(soDienThoaiNguoiNhan);
         setTinhTrangLucGiao(tinhTrangLucGiao);
-        setTaiSanDaTra(taiSanDaTra); setThoiDiemGiao(thoiDiemGiao); setGhiChu(ghiChu);
+        setTaiSanDaTra(taiSanDaTra);
+        setThoiDiemGiao(thoiDiemGiao);
+        setGhiChu(ghiChu);
         if (!hoaDon.getPhieuSuaChua().equals(phieuSuaChua)) {
             throw new IllegalArgumentException("Hóa đơn bàn giao phải thuộc đúng phiếu sửa chữa.");
         }
@@ -47,7 +53,8 @@ public class BanGiaoXe {
     }
 
     public void setPhieuSuaChua(PhieuSuaChua phieuSuaChua) {
-        if (phieuSuaChua == null) throw new IllegalArgumentException("Phiếu sửa chữa không được trống.");
+        if (phieuSuaChua == null)
+            throw new IllegalArgumentException("Phiếu sửa chữa không được trống.");
         this.phieuSuaChua = phieuSuaChua;
     }
 
@@ -56,7 +63,8 @@ public class BanGiaoXe {
     }
 
     public void setHoaDon(HoaDon hoaDon) {
-        if (hoaDon == null) throw new IllegalArgumentException("Hóa đơn không được trống.");
+        if (hoaDon == null)
+            throw new IllegalArgumentException("Hóa đơn không được trống.");
         this.hoaDon = hoaDon;
     }
 
@@ -65,7 +73,8 @@ public class BanGiaoXe {
     }
 
     public void setNguoiGiao(NhanVien nguoiGiao) {
-        if (nguoiGiao == null) throw new IllegalArgumentException("Người giao không được trống.");
+        if (nguoiGiao == null)
+            throw new IllegalArgumentException("Người giao không được trống.");
         this.nguoiGiao = nguoiGiao;
     }
 
@@ -111,7 +120,8 @@ public class BanGiaoXe {
     }
 
     public void setThoiDiemGiao(LocalDateTime thoiDiemGiao) {
-        if (thoiDiemGiao == null) throw new IllegalArgumentException("Thời điểm giao không được trống.");
+        if (thoiDiemGiao == null)
+            throw new IllegalArgumentException("Thời điểm giao không được trống.");
         this.thoiDiemGiao = thoiDiemGiao;
     }
 
@@ -141,7 +151,8 @@ public class BanGiaoXe {
     }
 
     private String batBuoc(String value, String field) {
-        if (value == null || value.isBlank()) throw new IllegalArgumentException(field + " không được để trống.");
+        if (value == null || value.isBlank())
+            throw new IllegalArgumentException(field + " không được để trống.");
         return value.trim();
     }
 }

@@ -20,7 +20,7 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
+import utils.SinhMaUtil;
 
 // Đọc hồ sơ gốc và ghi kết quả đối chiếu của phiếu quay lại được giao.
 public class KiemTraXeQuayLaiDAO {
@@ -117,6 +117,7 @@ public class KiemTraXeQuayLaiDAO {
                 if (!chuyenBaoGia) {
                     guiQuanLy(ketNoi, maPhieu, maNhanVien, noiDung, huongXuLy);
                 }
+                new KiemTraXeDAO().giaoPhieuTiepTheo(ketNoi, maNhanVien);
                 ketNoi.commit();
             } catch (SQLException | RuntimeException loi) {
                 try {
@@ -249,7 +250,8 @@ public class KiemTraXeQuayLaiDAO {
                 SELECT ?, ?, ?, ?, SYSDATETIME(), 'HOAN_TAT'
                 WHERE NOT EXISTS (SELECT 1 FROM dbo.BaoCaoKiemTra WHERE MaPhieuTiepNhan = ?)
                 """;
-        if (ghi(ketNoi, them, sinhMa("BKT"), maPhieu, maNhanVien, ketLuan, maPhieu) != 1) {
+        String maBaoCao = SinhMaUtil.sinhMaMoi(ketNoi, "BaoCaoKiemTra", "MaBaoCao", "BKT-", 4);
+        if (ghi(ketNoi, them, maBaoCao, maPhieu, maNhanVien, ketLuan, maPhieu) != 1) {
             throw new SQLException("Kết quả đối chiếu đã được lưu. Hãy mở lại phiếu để kiểm tra.");
         }
     }
@@ -283,7 +285,7 @@ public class KiemTraXeQuayLaiDAO {
     // Tạo đề nghị sau đối chiếu và thông báo cho các tài khoản Quản lý còn hoạt động.
     private void guiQuanLy(Connection ketNoi, String maPhieu, String maNhanVien, String ketLuan,
             HuongXuLy huongXuLy) throws SQLException {
-        String maDeNghi = sinhMa("PD");
+        String maDeNghi = SinhMaUtil.sinhMaMoi(ketNoi, "PheDuyetNgoaiLe", "MaPheDuyet", "PD-", 4);
         String sql = """
                 INSERT INTO dbo.PheDuyetNgoaiLe (MaPheDuyet, MaPhieuTiepNhan, LoaiNgoaiLe, LyDo, NguoiDeNghi)
                 SELECT ?, ?, ?, ?, ?
@@ -305,7 +307,7 @@ public class KiemTraXeQuayLaiDAO {
             }
         }
         for (String nguoiNhan : quanLy) {
-            thongBaoDAO.taoThongBao(ketNoi, sinhMa("TB"), nguoiNhan, "Xe quay lại · " + maPhieu,
+            thongBaoDAO.taoThongBao(ketNoi, nguoiNhan, "Xe quay lại · " + maPhieu,
                     "Phiếu " + maPhieu + " đã được đối chiếu và đang chờ duyệt ngoại lệ.", "NGOAI_LE", maDeNghi);
         }
     }
@@ -318,10 +320,5 @@ public class KiemTraXeQuayLaiDAO {
             }
             return lenh.executeUpdate();
         }
-    }
-
-    // Giữ quy ước tiền tố và chiều dài mã của các DAO hiện có.
-    private String sinhMa(String tienTo) {
-        return tienTo + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
     }
 }

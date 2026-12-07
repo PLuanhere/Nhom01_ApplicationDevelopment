@@ -99,8 +99,8 @@ public class BaoPhatSinhDialog extends JDialog {
         thongTin.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
         thongTin.add(new JLabel(BieuTuongUtil.iconThongTin(14, ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU)),
                 BorderLayout.WEST);
-        JTextArea huongDan = taoVanBan("Quy tắc bất biến hóa đơn: Hóa đơn chính được giữ nguyên. "
-                + "Phần sửa thêm cần qua báo giá bổ sung, khách duyệt, nghiệm thu rồi lập hóa đơn bổ sung riêng.", true);
+        JTextArea huongDan = taoVanBan("Phát sinh trong quá trình sửa chữa: đề xuất sẽ chuyển cho NV kiểm tra "
+                + "lập báo giá phát sinh và xin khách đồng ý trước khi thợ thực hiện & nghiệm thu.", true);
         huongDan.setFont(ThemeFlatLaf.FONT_CHU_NHO);
         huongDan.setForeground(ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU);
         huongDan.setPreferredSize(new Dimension(456, 43));

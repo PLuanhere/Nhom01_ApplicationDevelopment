@@ -61,6 +61,7 @@ public class ThongBaoDAO {
     public List<ThongBao> layDanhSachGanDay(String maNhanVien) throws SQLException {
         String sql = "SELECT TOP 10 MaThongBao, NguoiNhan, TieuDe, NoiDung, Loai, MaLienKet, DaDoc, ThoiDiemTao "
                 + "FROM dbo.ThongBao WHERE NguoiNhan = ? "
+                + "AND TieuDe <> N'Kết quả thực hiện hạng mục' "
                 + "ORDER BY DaDoc ASC, ThoiDiemTao DESC, MaThongBao DESC";
         return docDanhSach(maNhanVien, sql);
     }

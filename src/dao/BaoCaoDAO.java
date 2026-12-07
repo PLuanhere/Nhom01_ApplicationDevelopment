@@ -33,6 +33,12 @@ public class BaoCaoDAO {
 
     public KpiDoanhThu layKpi(LocalDate tuNgay, LocalDate denNgay) throws SQLException {
         kiemTraKhoangNgay(tuNgay, denNgay);
+        try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return layKpi(conn, tuNgay, denNgay);
+        }
+    }
+
+    private KpiDoanhThu layKpi(Connection conn, LocalDate tuNgay, LocalDate denNgay) throws SQLException {
         String sql = "SELECT COALESCE(SUM(CASE WHEN gd.TrangThai = 'THANH_CONG' "
                 + "AND gd.HinhThuc = 'TIEN_MAT' THEN gd.SoTienPhaiThu ELSE 0 END), 0) Tong, "
                 + "COALESCE(SUM(CASE WHEN gd.TrangThai = 'THANH_CONG' AND gd.HinhThuc = 'TIEN_MAT' "
@@ -43,8 +49,7 @@ public class BaoCaoDAO {
                 + "AND bg.ThoiDiemGiao < DATEADD(DAY, 1, ?)) SoXe "
                 + "FROM dbo.GiaoDichThanhToan gd WHERE gd.ThoiDiemThanhToan >= ? "
                 + "AND gd.ThoiDiemThanhToan < DATEADD(DAY, 1, ?)";
-        try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ganKhoangNgay(ps, tuNgay, denNgay, 1);
             ganKhoangNgay(ps, tuNgay, denNgay, 3);
             try (ResultSet rs = ps.executeQuery()) {
@@ -57,6 +62,13 @@ public class BaoCaoDAO {
 
     public List<DoanhThuNgay> layDoanhThuTheoNgay(LocalDate tuNgay, LocalDate denNgay) throws SQLException {
         kiemTraKhoangNgay(tuNgay, denNgay);
+        try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return layDoanhThuTheoNgay(conn, tuNgay, denNgay);
+        }
+    }
+
+    private List<DoanhThuNgay> layDoanhThuTheoNgay(Connection conn, LocalDate tuNgay,
+            LocalDate denNgay) throws SQLException {
         String sql = "SELECT CAST(ThoiDiemThanhToan AS DATE) Ngay, "
                 + "SUM(SoTienPhaiThu) TienMat "
                 + "FROM dbo.GiaoDichThanhToan WHERE TrangThai = 'THANH_CONG' "
@@ -64,8 +76,7 @@ public class BaoCaoDAO {
                 + "AND ThoiDiemThanhToan >= ? AND ThoiDiemThanhToan < DATEADD(DAY, 1, ?) "
                 + "GROUP BY CAST(ThoiDiemThanhToan AS DATE) ORDER BY Ngay";
         List<DoanhThuNgay> danhSach = new ArrayList<>();
-        try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ganKhoangNgay(ps, tuNgay, denNgay, 1);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -144,14 +155,14 @@ public class BaoCaoDAO {
                 || !maNhanVien.equals(SessionNguoiDung.getMaNhanVien())) {
             throw new SQLException("Chỉ Quản lý đang đăng nhập được phép lưu báo cáo.");
         }
-        KpiDoanhThu kpi = layKpi(tuNgay, denNgay);
-        List<DoanhThuNgay> bieuDo = layDoanhThuTheoNgay(tuNgay, denNgay);
-        String duLieuChiTiet = ThongKeDoanhThuUtil.taoSnapshot(tuNgay, denNgay, kpi, bieuDo, theoThang);
         synchronized (ConnectDB.KHOA_GIAO_DICH) {
             Connection conn = ConnectDB.getInstance().getConnection();
             boolean tuDongCommitCu = conn.getAutoCommit();
             try {
                 conn.setAutoCommit(false);
+                KpiDoanhThu kpi = layKpi(conn, tuNgay, denNgay);
+                List<DoanhThuNgay> bieuDo = layDoanhThuTheoNgay(conn, tuNgay, denNgay);
+                String duLieuChiTiet = ThongKeDoanhThuUtil.taoSnapshot(tuNgay, denNgay, kpi, bieuDo, theoThang);
                 String maBaoCao = SinhMaUtil.sinhMaMoi(conn, "BaoCaoLuu", "MaBaoCao", "BC-", 4);
                 String sql = "INSERT INTO dbo.BaoCaoLuu (MaBaoCao, TieuDe, TuNgay, DenNgay, "
                         + "TongDoanhThu, DoanhThuTienMat, SoHoaDon, SoXeHoanThanh, "

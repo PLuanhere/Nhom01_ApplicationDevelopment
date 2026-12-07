@@ -23,7 +23,9 @@ final class GiaoDienLeTan {
     static JPanel hang(Component... cacThanhPhan) {
         JPanel pnl = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 3));
         pnl.setOpaque(false);
-        for (Component c : cacThanhPhan) { pnl.add(c); }
+        for (Component c : cacThanhPhan) {
+            pnl.add(c);
+        }
         return pnl;
     }
 
@@ -32,20 +34,26 @@ final class GiaoDienLeTan {
         pnl.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
         JLabel lbl = new JLabel(tieuDe);
         lbl.setFont(ThemeFlatLaf.FONT_CHU_DAM);
-        pnl.add(lbl, BorderLayout.NORTH); pnl.add(noiDung, BorderLayout.CENTER);
+        pnl.add(lbl, BorderLayout.NORTH);
+        pnl.add(noiDung, BorderLayout.CENTER);
         return pnl;
     }
 
     static JPanel dau(String tieuDe, JButton... nut) {
-        JPanel pnl = new JPanel(new BorderLayout(10, 0)); pnl.setOpaque(false);
-        JLabel lbl = new JLabel(tieuDe); lbl.setFont(ThemeFlatLaf.FONT_TIEU_DE_LON);
-        pnl.add(lbl, BorderLayout.WEST); pnl.add(hang(nut), BorderLayout.EAST);
+        JPanel pnl = new JPanel(new BorderLayout(10, 0));
+        pnl.setOpaque(false);
+        JLabel lbl = new JLabel(tieuDe);
+        lbl.setFont(ThemeFlatLaf.FONT_TIEU_DE_LON);
+        pnl.add(lbl, BorderLayout.WEST);
+        pnl.add(hang(nut), BorderLayout.EAST);
         return pnl;
     }
 
     static DefaultTableModel mau(String... cot) {
         return new DefaultTableModel(cot, 0) {
-            @Override public boolean isCellEditable(int row, int col) { return false; }
+            @Override public boolean isCellEditable(int row, int col) {
+                return false;
+            }
         };
     }
 
@@ -59,8 +67,11 @@ final class GiaoDienLeTan {
     }
 
     static JScrollPane cuon(Component c) {
-        JScrollPane scr = new JScrollPane(c); scr.setBorder(null);
-        if (c instanceof JTable tbl) { scr.setColumnHeaderView(tbl.getTableHeader()); }
+        JScrollPane scr = new JScrollPane(c);
+        scr.setBorder(null);
+        if (c instanceof JTable tbl) {
+            scr.setColumnHeaderView(tbl.getTableHeader());
+        }
         scr.getVerticalScrollBar().setUnitIncrement(16);
         return scr;
     }

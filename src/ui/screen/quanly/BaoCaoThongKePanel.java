@@ -117,6 +117,7 @@ public class BaoCaoThongKePanel extends JPanel {
     private List<BaoCaoLuu> danhSachBaoCaoHienTai = List.of();
     private int yeuCauTongQuan;
     private int yeuCauGiaoDich;
+    private int yeuCauBaoCao;
     private boolean dangDatNgay;
 
     public BaoCaoThongKePanel() {
@@ -139,6 +140,11 @@ public class BaoCaoThongKePanel extends JPanel {
         add(taoTabs(), BorderLayout.CENTER);
         ganSuKien();
         SwingUtilities.invokeLater(this::taiTatCa);
+    }
+
+    /** Làm mới toàn bộ KPI, biểu đồ, giao dịch và danh sách báo cáo đã lưu. */
+    public void lamMoi() {
+        taiTatCa();
     }
 
     private JPanel taoDauTrang() {
@@ -314,7 +320,8 @@ public class BaoCaoThongKePanel extends JPanel {
         });
         DocumentListener doiNgay = new DocumentListener() {
             private void thayDoi() {
-                if (dangDatNgay) return;
+                if (dangDatNgay)
+                    return;
                 yeuCauTongQuan++;
                 yeuCauGiaoDich++;
                 btnLuuBaoCao.setEnabled(false);
@@ -329,14 +336,24 @@ public class BaoCaoThongKePanel extends JPanel {
                 lblTrangThaiKy.setText("Đang nhập khoảng ngày…");
                 henDoiNgay.restart();
             }
-            @Override public void insertUpdate(DocumentEvent e) { thayDoi(); }
-            @Override public void removeUpdate(DocumentEvent e) { thayDoi(); }
-            @Override public void changedUpdate(DocumentEvent e) { thayDoi(); }
+            @Override public void insertUpdate(DocumentEvent e) {
+                thayDoi();
+            }
+            @Override public void removeUpdate(DocumentEvent e) {
+                thayDoi();
+            }
+            @Override public void changedUpdate(DocumentEvent e) {
+                thayDoi();
+            }
         };
         txtTuNgay.getDocument().addDocumentListener(doiNgay);
         txtDenNgay.getDocument().addDocumentListener(doiNgay);
-        txtTuNgay.addActionListener(e -> { henDoiNgay.stop(); apDungKhoangNgay(); });
-        txtDenNgay.addActionListener(e -> { henDoiNgay.stop(); apDungKhoangNgay(); });
+        txtTuNgay.addActionListener(e -> {
+            henDoiNgay.stop(); apDungKhoangNgay();
+        });
+        txtDenNgay.addActionListener(e -> {
+            henDoiNgay.stop(); apDungKhoangNgay();
+        });
         btnLuuBaoCao.addActionListener(e -> luuBaoCao());
         cmbHinhThuc.addActionListener(e -> taiGiaoDich(1));
         cmbTrangThai.addActionListener(e -> taiGiaoDich(1));
@@ -465,12 +482,22 @@ public class BaoCaoThongKePanel extends JPanel {
     }
 
     private void taiBaoCao(int trang) {
+        final String tuKhoa = txtTimBaoCao.getText().trim();
+        final int yeuCau = ++yeuCauBaoCao;
         Thread luong = new Thread(() -> {
             try {
-                TrangBaoCao ketQua = baoCaoDAO.layTrangBaoCaoDaLuu(txtTimBaoCao.getText().trim(), trang);
-                SwingUtilities.invokeLater(() -> hienThiBaoCao(ketQua));
+                TrangBaoCao ketQua = baoCaoDAO.layTrangBaoCaoDaLuu(tuKhoa, trang);
+                SwingUtilities.invokeLater(() -> {
+                    if (yeuCau == yeuCauBaoCao) {
+                        hienThiBaoCao(ketQua);
+                    }
+                });
             } catch (SQLException ex) {
-                SwingUtilities.invokeLater(() -> baoLoi("Không tải được báo cáo đã lưu: " + ex.getMessage()));
+                SwingUtilities.invokeLater(() -> {
+                    if (yeuCau == yeuCauBaoCao) {
+                        baoLoi("Không tải được báo cáo đã lưu: " + ex.getMessage());
+                    }
+                });
             }
         }, "garage-bao-cao-da-luu");
         luong.setDaemon(true);
@@ -498,7 +525,8 @@ public class BaoCaoThongKePanel extends JPanel {
             return;
         }
         henDoiNgay.stop();
-        if (!docKhoangNgay()) return;
+        if (!docKhoangNgay())
+            return;
         final LocalDate tu = tuNgay;
         final LocalDate den = denNgay;
         final String maNhanVien = SessionNguoiDung.getMaNhanVien();
@@ -507,7 +535,8 @@ public class BaoCaoThongKePanel extends JPanel {
         String macDinh = "Báo cáo doanh thu " + DinhDangUtil.dinhDangNgay(tuNgay)
                 + " - " + DinhDangUtil.dinhDangNgay(denNgay);
         String tieuDe = JOptionPane.showInputDialog(this, "Nhập tiêu đề bản chụp báo cáo:", macDinh);
-        if (tieuDe == null) return;
+        if (tieuDe == null)
+            return;
         btnLuuBaoCao.setEnabled(false);
         Thread luong = new Thread(() -> {
             try {
@@ -537,7 +566,8 @@ public class BaoCaoThongKePanel extends JPanel {
             return;
         }
         int dongModel = tblBaoCao.convertRowIndexToModel(dong);
-        if (dongModel >= danhSachBaoCaoHienTai.size()) return;
+        if (dongModel >= danhSachBaoCaoHienTai.size())
+            return;
         BaoCaoLuu bc = danhSachBaoCaoHienTai.get(dongModel);
         JTextArea txa = new JTextArea(taoNoiDungBaoCao(bc), 24, 72);
         txa.setEditable(false);
@@ -603,12 +633,17 @@ public class BaoCaoThongKePanel extends JPanel {
 
     private void datKyNhanh(int luaChon) {
         LocalDate homNay = LocalDate.now();
-        if (luaChon == 1) thietLapKhoangNgay(homNay.minusDays(6), homNay);
-        else if (luaChon == 2) thietLapKhoangNgay(homNay.withDayOfMonth(1), homNay);
-        else if (luaChon == 3) thietLapKhoangNgay(
+        if (luaChon == 1)
+            thietLapKhoangNgay(homNay.minusDays(6), homNay);
+        else if (luaChon == 2)
+            thietLapKhoangNgay(homNay.withDayOfMonth(1), homNay);
+        else if (luaChon == 3)
+            thietLapKhoangNgay(
                 LocalDate.of(homNay.getYear(), ((homNay.getMonthValue() - 1) / 3) * 3 + 1, 1), homNay);
-        else if (luaChon == 4) thietLapKhoangNgay(homNay.withDayOfYear(1), homNay);
-        else thietLapKhoangNgay(homNay, homNay);
+        else if (luaChon == 4)
+            thietLapKhoangNgay(homNay.withDayOfYear(1), homNay);
+        else
+            thietLapKhoangNgay(homNay, homNay);
     }
 
     private void thietLapKhoangNgay(LocalDate tu, LocalDate den) {
@@ -641,8 +676,10 @@ public class BaoCaoThongKePanel extends JPanel {
     }
 
     private String hienThiHinhThuc(HinhThucThanhToan hinhThuc) {
-        if (hinhThuc == HinhThucThanhToan.TIEN_MAT) return "Thu tiền";
-        if (hinhThuc == HinhThucThanhToan.MIEN_THU) return "Miễn thu";
+        if (hinhThuc == HinhThucThanhToan.TIEN_MAT)
+            return "Thu tiền";
+        if (hinhThuc == HinhThucThanhToan.MIEN_THU)
+            return "Miễn thu";
         return "Không xác định";
     }
 
@@ -675,7 +712,9 @@ public class BaoCaoThongKePanel extends JPanel {
     private static DefaultTableModel taoModel(String[] cot) {
         return new DefaultTableModel(cot, 0) {
             private static final long serialVersionUID = 1L;
-            @Override public boolean isCellEditable(int row, int column) { return false; }
+            @Override public boolean isCellEditable(int row, int column) {
+                return false;
+            }
         };
     }
 
@@ -693,9 +732,15 @@ public class BaoCaoThongKePanel extends JPanel {
 
     private void ganTimKiem(JTextField txt, Timer timer) {
         txt.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { timer.restart(); }
-            @Override public void removeUpdate(DocumentEvent e) { timer.restart(); }
-            @Override public void changedUpdate(DocumentEvent e) { timer.restart(); }
+            @Override public void insertUpdate(DocumentEvent e) {
+                timer.restart();
+            }
+            @Override public void removeUpdate(DocumentEvent e) {
+                timer.restart();
+            }
+            @Override public void changedUpdate(DocumentEvent e) {
+                timer.restart();
+            }
         });
     }
 
@@ -745,7 +790,8 @@ public class BaoCaoThongKePanel extends JPanel {
                     return;
                 }
                 long lonNhat = 1;
-                for (DoanhThuNgay dong : duLieu) lonNhat = Math.max(lonNhat, dong.tienMat());
+                for (DoanhThuNgay dong : duLieu)
+                    lonNhat = Math.max(lonNhat, dong.tienMat());
                 int rongVe = Math.max(1, rong - trai - phai);
                 int caoVe = Math.max(1, cao - tren - duoi);
                 g2.setColor(ThemeFlatLaf.MAU_VIEN);

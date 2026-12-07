@@ -22,10 +22,24 @@ public class TongQuanKiemTraDAO {
             )
             SELECT
                 (SELECT COUNT(*) FROM HoSo WHERE TrangThaiHoSo = 'CHO_KIEM_TRA') AS ChoKiemTra,
-                (SELECT COUNT(*) FROM HoSo WHERE TrangThaiHoSo IN ('CHO_KIEM_TRA', 'DANG_KIEM_TRA')
-                    AND ThoiDiemDuKienKT < HienTai) AS TreHan,
+                (SELECT COUNT(*) FROM HoSo hs
+                    WHERE hs.TrangThaiHoSo IN ('CHO_KIEM_TRA', 'DANG_KIEM_TRA')
+                      AND hs.ThoiDiemDuKienKT < HienTai
+                      AND NOT EXISTS (
+                          SELECT 1 FROM dbo.BaoCaoKiemTra bc
+                          WHERE bc.MaPhieuTiepNhan = hs.MaPhieu AND bc.TrangThai = 'HOAN_TAT'
+                      )) AS TreHan,
                 (SELECT COUNT(*) FROM HoSo WHERE TrangThaiHoSo = 'CHO_DUYET_GIA') AS ChoChotGia,
-                (SELECT COUNT(*) FROM HoSo WHERE TrangThaiHoSo = 'CHO_NGHIEM_THU') AS ChoNghiemThu,
+                (SELECT COUNT(*) FROM HoSo hs
+                    WHERE hs.TrangThaiHoSo = 'CHO_NGHIEM_THU'
+                       OR (hs.TrangThaiHoSo = 'DANG_SUA_CHUA' AND EXISTS (
+                           SELECT 1 FROM dbo.PhieuSuaChua sc
+                           JOIN dbo.ChiTietSuaChua ct ON ct.MaPhieuSC = sc.MaPhieuSC
+                           WHERE sc.MaPhieuTiepNhan = hs.MaPhieu
+                             AND ct.TrangThaiSua = 'HOAN_THANH'
+                             AND ct.KetQuaNghiemThu = 'CHUA_NGHIEM_THU'
+                             AND ct.SoLanSuaLai > 0
+                       ))) AS ChoNghiemThu,
                 (SELECT COUNT(*) FROM dbo.BaoCaoKiemTra WHERE NguoiKiemTra = ? AND TrangThai = 'HOAN_TAT'
                     AND ThoiDiemHoanTat >= HomNay AND ThoiDiemHoanTat <= HienTai) AS DaKiemTra,
                 (SELECT COUNT(DISTINCT MaPhieuTiepNhan) FROM dbo.BaoGia AS bg JOIN HoSo AS hs

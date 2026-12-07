@@ -168,13 +168,17 @@ public class BanGiaoXePanel extends JPanel {
     }
 
     private JPanel taoTabCho() {
-        ganTimKiem(txtTimCho, () -> { lanCho++; trangCho = 1; henTimCho.restart(); });
+        ganTimKiem(txtTimCho, () -> {
+            lanCho++; trangCho = 1; henTimCho.restart();
+        });
         cmbSapXepCho.addActionListener(e -> lamMoiCho(1));
         return taoKhungDanhSach(txtTimCho, cmbSapXepCho, pnlBangCho, phanTrangCho, this::lamMoiCho);
     }
 
     private JPanel taoTabDaGiao() {
-        ganTimKiem(txtTimDaGiao, () -> { lanDaGiao++; trangDaGiao = 1; henTimDaGiao.restart(); });
+        ganTimKiem(txtTimDaGiao, () -> {
+            lanDaGiao++; trangDaGiao = 1; henTimDaGiao.restart();
+        });
         cmbSapXepDaGiao.addActionListener(e -> lamMoiDaGiao(1));
         return taoKhungDanhSach(txtTimDaGiao, cmbSapXepDaGiao, pnlBangDaGiao,
                 phanTrangDaGiao, this::lamMoiDaGiao);
@@ -263,10 +267,13 @@ public class BanGiaoXePanel extends JPanel {
         JLabel lblMoTa = new JLabel("Đối chiếu người nhận, hiện trạng xe và toàn bộ tài sản trước khi giao chìa khóa.");
         lblMoTa.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
         lblMoTa.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
-        pnlTieuDe.add(lblTieuDe); pnlTieuDe.add(Box.createVerticalStrut(3)); pnlTieuDe.add(lblMoTa);
+        pnlTieuDe.add(lblTieuDe);
+        pnlTieuDe.add(Box.createVerticalStrut(3));
+        pnlTieuDe.add(lblMoTa);
         JButton btnQuayLai = ThemeFlatLaf.taoNutPhu("Quay lại");
         btnQuayLai.addActionListener(e -> boCucThe.show(this, THE_DANH_SACH));
-        pnlDau.add(pnlTieuDe, BorderLayout.WEST); pnlDau.add(btnQuayLai, BorderLayout.EAST);
+        pnlDau.add(pnlTieuDe, BorderLayout.WEST);
+        pnlDau.add(btnQuayLai, BorderLayout.EAST);
         pnlTrang.add(pnlDau, BorderLayout.NORTH);
 
         JPanel pnlHaiCot = new JPanel(new GridLayout(1, 2, 12, 0));
@@ -324,8 +331,10 @@ public class BanGiaoXePanel extends JPanel {
         JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         pnlNut.setOpaque(false);
         pnlNut.add(btnHoaDon);
-        pnlNut.add(Box.createHorizontalStrut(8));
-        pnlNut.add(btnSuaThem);
+        if (hoSo.tongTien() > 0) {
+            pnlNut.add(Box.createHorizontalStrut(8));
+            pnlNut.add(btnSuaThem);
+        }
         pnl.add(pnlNut, BorderLayout.SOUTH);
         return pnl;
     }
@@ -385,10 +394,15 @@ public class BanGiaoXePanel extends JPanel {
                 txtSoDienThoaiNguoiNhan, txaTinhTrang,
                 txaTaiSan, txaGhiChu, btnXacNhan));
         JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        pnlNut.setOpaque(false); pnlNut.add(btnXacNhan);
+        pnlNut.setOpaque(false);
+        pnlNut.add(btnXacNhan);
         GridBagConstraints gbcNut = new GridBagConstraints();
-        gbcNut.gridx = 0; gbcNut.gridy = 6; gbcNut.weightx = 1; gbcNut.fill = GridBagConstraints.HORIZONTAL;
-        gbcNut.insets = new Insets(8, 0, 0, 0); pnlForm.add(pnlNut, gbcNut);
+        gbcNut.gridx = 0;
+        gbcNut.gridy = 6;
+        gbcNut.weightx = 1;
+        gbcNut.fill = GridBagConstraints.HORIZONTAL;
+        gbcNut.insets = new Insets(8, 0, 0, 0);
+        pnlForm.add(pnlNut, gbcNut);
         pnlForm.setAlignmentX(LEFT_ALIGNMENT);
         pnlNoiDung.add(pnlForm);
         pnl.add(pnlNoiDung, BorderLayout.NORTH);
@@ -408,13 +422,23 @@ public class BanGiaoXePanel extends JPanel {
         String tinhTrang = txaTinhTrang.getText().trim();
         String taiSan = txaTaiSan.getText().trim();
         String ghiChuNhap = txaGhiChu.getText().trim();
-        if (nguoiNhan.length() < 2) { baoLoiNhap("Vui lòng nhập đầy đủ họ tên người nhận.", txtNguoiNhan); return; }
+        if (nguoiNhan.length() < 2) {
+            baoLoiNhap("Vui lòng nhập đầy đủ họ tên người nhận.", txtNguoiNhan);
+            return;
+        }
         if (!soDienThoaiNguoiNhan.matches("^0\\d{9}$")) {
             baoLoiNhap("Số điện thoại người nhận phải gồm 10 chữ số và bắt đầu bằng 0.",
-                    txtSoDienThoaiNguoiNhan); return;
+                    txtSoDienThoaiNguoiNhan);
+            return;
         }
-        if (tinhTrang.isEmpty()) { baoLoiNhap("Vui lòng ghi tình trạng xe lúc giao.", txaTinhTrang); return; }
-        if (taiSan.isEmpty()) { baoLoiNhap("Vui lòng xác nhận tài sản đã trả.", txaTaiSan); return; }
+        if (tinhTrang.isEmpty()) {
+            baoLoiNhap("Vui lòng ghi tình trạng xe lúc giao.", txaTinhTrang);
+            return;
+        }
+        if (taiSan.isEmpty()) {
+            baoLoiNhap("Vui lòng xác nhận tài sản đã trả.", txaTaiSan);
+            return;
+        }
         if (ghiChuNhap.length() > 500) {
             baoLoiNhap("Ghi chú bàn giao không được vượt quá 500 ký tự.", txaGhiChu);
             return;
@@ -427,8 +451,10 @@ public class BanGiaoXePanel extends JPanel {
                 "Xác nhận đã đối chiếu xe, người nhận và tài sản?\nSau khi bàn giao, hồ sơ "
                         + hoSo.maPhieuSC() + " sẽ được đóng." + canhBaoNguoiNhan,
                 "Xác nhận bàn giao xe", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (chon != JOptionPane.YES_OPTION) return;
-        btnXacNhan.setEnabled(false); btnXacNhan.setText("Đang bàn giao...");
+        if (chon != JOptionPane.YES_OPTION)
+            return;
+        btnXacNhan.setEnabled(false);
+        btnXacNhan.setText("Đang bàn giao...");
         Thread luong = new Thread(() -> {
             try {
                 KetQuaBanGiao ketQua = banGiaoXeDAO.xacNhanBanGiao(hoSo.maPhieuSC(),
@@ -450,7 +476,8 @@ public class BanGiaoXePanel extends JPanel {
                 });
             }
         }, "garage-xac-nhan-ban-giao");
-        luong.setDaemon(true); luong.start();
+        luong.setDaemon(true);
+        luong.start();
     }
 
     private void moSuaThemTruocBanGiao(HoSoBanGiao hoSo, JButton btnSuaThem) {
@@ -489,6 +516,16 @@ public class BanGiaoXePanel extends JPanel {
         }
         if (moTa.isEmpty() || xuLy.isEmpty() || soTien <= 0) {
             JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ mô tả, kết quả xử lý và số tiền.",
+                    "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (moTa.length() > 1000) {
+            JOptionPane.showMessageDialog(this, "Mô tả yêu cầu sửa thêm tối đa 1000 ký tự.",
+                    "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (xuLy.length() > 250) {
+            JOptionPane.showMessageDialog(this, "Kết quả xử lý / hạng mục bổ sung tối đa 250 ký tự.",
                     "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -596,8 +633,11 @@ public class BanGiaoXePanel extends JPanel {
     }
 
     private void moHoaDon(String maHoaDon, String theQuayLai, JButton btn) {
-        if (maHoaDon == null || maHoaDon.isBlank()) return;
-        btn.setEnabled(false); String nhanCu = btn.getText(); btn.setText("Đang tải...");
+        if (maHoaDon == null || maHoaDon.isBlank())
+            return;
+        btn.setEnabled(false);
+        String nhanCu = btn.getText();
+        btn.setText("Đang tải...");
         Thread luong = new Thread(() -> {
             try {
                 var hoaDon = hoaDonDAO.timHoaDonTheoMa(maHoaDon);
@@ -621,119 +661,171 @@ public class BanGiaoXePanel extends JPanel {
                 });
             }
         }, "garage-ban-giao-xem-hoa-don");
-        luong.setDaemon(true); luong.start();
+        luong.setDaemon(true);
+        luong.start();
     }
 
     private void lamMoiTabDangChon() {
-        if (tabBanGiao.getSelectedIndex() == TAB_DA_GIAO) lamMoiDaGiao(phanTrangDaGiao.getTrangHienTai());
-        else lamMoiCho(phanTrangCho.getTrangHienTai());
+        if (tabBanGiao.getSelectedIndex() == TAB_DA_GIAO)
+            lamMoiDaGiao(phanTrangDaGiao.getTrangHienTai());
+        else
+            lamMoiCho(phanTrangCho.getTrangHienTai());
     }
 
     private void lamMoiCho(int trang) {
-        henTimCho.stop(); trangCho = trang; lanCho++;
-        if (!dangTaiCho) taiTrangCho();
+        henTimCho.stop();
+        trangCho = trang;
+        lanCho++;
+        if (!dangTaiCho)
+            taiTrangCho();
     }
 
     private void taiTrangCho() {
         dangTaiCho = true;
-        int lan = lanCho; int trang = trangCho;
-        String tuKhoa = txtTimCho.getText().trim(); SapXepBanGiao sapXep = laySapXep(cmbSapXepCho);
+        int lan = lanCho;
+        int trang = trangCho;
+        String tuKhoa = txtTimCho.getText().trim();
+        SapXepBanGiao sapXep = laySapXep(cmbSapXepCho);
         pnlBangCho.hienThongTin("Đang tải các hồ sơ đủ điều kiện bàn giao...");
         Thread luong = new Thread(() -> {
             try {
                 TrangBanGiao ketQua = banGiaoXeDAO.layTrangChoBanGiao(tuKhoa, trang, sapXep);
-                SwingUtilities.invokeLater(() -> { if (lan == lanCho) hienTrangCho(ketQua); ketThucTaiCho(lan); });
+                SwingUtilities.invokeLater(() -> {
+                    if (lan == lanCho) hienTrangCho(ketQua); ketThucTaiCho(lan);
+                });
             } catch (SQLException ex) {
                 SwingUtilities.invokeLater(() -> {
-                    if (lan == lanCho) { pnlBangCho.hienThongTin("Không tải được danh sách chờ bàn giao.");
-                        pnlBangCho.datLoi(ex.getMessage()); phanTrangCho.capNhatDuLieu(1, 0); }
+                    if (lan == lanCho) {
+                        pnlBangCho.hienThongTin("Không tải được danh sách chờ bàn giao.");
+                        pnlBangCho.datLoi(ex.getMessage()); phanTrangCho.capNhatDuLieu(1, 0);
+                    }
                     ketThucTaiCho(lan);
                 });
             }
-        }, "garage-ban-giao-cho"); luong.setDaemon(true); luong.start();
+        }, "garage-ban-giao-cho");
+        luong.setDaemon(true);
+        luong.start();
     }
 
     private void ketThucTaiCho(int lan) {
         dangTaiCho = false;
-        if (lan != lanCho && !henTimCho.isRunning()) taiTrangCho();
+        if (lan != lanCho && !henTimCho.isRunning())
+            taiTrangCho();
     }
 
     private void hienTrangCho(TrangBanGiao trang) {
-        pnlBangCho.xoaDuLieu(); List<HoSoBanGiao> ds = trang.danhSach();
-        for (int i = 0; i < ds.size(); i++) pnlBangCho.themDong(taoDongCho(ds.get(i), i < ds.size() - 1));
-        if (ds.isEmpty()) pnlBangCho.hienThongTin("Không có hồ sơ nào đang chờ bàn giao.");
-        phanTrangCho.capNhatDuLieu(trang.trang(), trang.tongBanGhi()); pnlBangCho.capNhatHienThi();
+        pnlBangCho.xoaDuLieu();
+        List<HoSoBanGiao> ds = trang.danhSach();
+        for (int i = 0; i < ds.size(); i++)
+            pnlBangCho.themDong(taoDongCho(ds.get(i), i < ds.size() - 1));
+        if (ds.isEmpty())
+            pnlBangCho.hienThongTin("Không có hồ sơ nào đang chờ bàn giao.");
+        phanTrangCho.capNhatDuLieu(trang.trang(), trang.tongBanGhi());
+        pnlBangCho.capNhatHienThi();
     }
 
     private void lamMoiDaGiao(int trang) {
-        henTimDaGiao.stop(); trangDaGiao = trang; lanDaGiao++;
-        if (!dangTaiDaGiao) taiTrangDaGiao();
+        henTimDaGiao.stop();
+        trangDaGiao = trang;
+        lanDaGiao++;
+        if (!dangTaiDaGiao)
+            taiTrangDaGiao();
     }
 
     private void taiTrangDaGiao() {
         dangTaiDaGiao = true;
-        int lan = lanDaGiao; int trang = trangDaGiao;
-        String tuKhoa = txtTimDaGiao.getText().trim(); SapXepBanGiao sapXep = laySapXep(cmbSapXepDaGiao);
+        int lan = lanDaGiao;
+        int trang = trangDaGiao;
+        String tuKhoa = txtTimDaGiao.getText().trim();
+        SapXepBanGiao sapXep = laySapXep(cmbSapXepDaGiao);
         pnlBangDaGiao.hienThongTin("Đang tải lịch sử bàn giao xe...");
         Thread luong = new Thread(() -> {
             try {
                 TrangBanGiao ketQua = banGiaoXeDAO.layTrangDaBanGiao(tuKhoa, trang, sapXep);
-                SwingUtilities.invokeLater(() -> { if (lan == lanDaGiao) hienTrangDaGiao(ketQua); ketThucTaiDaGiao(lan); });
+                SwingUtilities.invokeLater(() -> {
+                    if (lan == lanDaGiao) hienTrangDaGiao(ketQua); ketThucTaiDaGiao(lan);
+                });
             } catch (SQLException ex) {
                 SwingUtilities.invokeLater(() -> {
-                    if (lan == lanDaGiao) { pnlBangDaGiao.hienThongTin("Không tải được lịch sử bàn giao.");
-                        pnlBangDaGiao.datLoi(ex.getMessage()); phanTrangDaGiao.capNhatDuLieu(1, 0); }
+                    if (lan == lanDaGiao) {
+                        pnlBangDaGiao.hienThongTin("Không tải được lịch sử bàn giao.");
+                        pnlBangDaGiao.datLoi(ex.getMessage()); phanTrangDaGiao.capNhatDuLieu(1, 0);
+                    }
                     ketThucTaiDaGiao(lan);
                 });
             }
-        }, "garage-ban-giao-lich-su"); luong.setDaemon(true); luong.start();
+        }, "garage-ban-giao-lich-su");
+        luong.setDaemon(true);
+        luong.start();
     }
 
     private void ketThucTaiDaGiao(int lan) {
         dangTaiDaGiao = false;
-        if (lan != lanDaGiao && !henTimDaGiao.isRunning()) taiTrangDaGiao();
+        if (lan != lanDaGiao && !henTimDaGiao.isRunning())
+            taiTrangDaGiao();
     }
 
     private void hienTrangDaGiao(TrangBanGiao trang) {
-        pnlBangDaGiao.xoaDuLieu(); List<HoSoBanGiao> ds = trang.danhSach();
-        for (int i = 0; i < ds.size(); i++) pnlBangDaGiao.themDong(taoDongDaGiao(ds.get(i), i < ds.size() - 1));
-        if (ds.isEmpty()) pnlBangDaGiao.hienThongTin("Chưa có phiếu bàn giao phù hợp.");
-        phanTrangDaGiao.capNhatDuLieu(trang.trang(), trang.tongBanGhi()); pnlBangDaGiao.capNhatHienThi();
+        pnlBangDaGiao.xoaDuLieu();
+        List<HoSoBanGiao> ds = trang.danhSach();
+        for (int i = 0; i < ds.size(); i++)
+            pnlBangDaGiao.themDong(taoDongDaGiao(ds.get(i), i < ds.size() - 1));
+        if (ds.isEmpty())
+            pnlBangDaGiao.hienThongTin("Chưa có phiếu bàn giao phù hợp.");
+        phanTrangDaGiao.capNhatDuLieu(trang.trang(), trang.tongBanGhi());
+        pnlBangDaGiao.capNhatHienThi();
         focusBanGiao(ds);
     }
 
     private void taiTrangChuaBanGiaoCanFocus() {
         String ma = maBanGiaoCanFocus;
-        if (ma == null || ma.isBlank()) { lamMoiDaGiao(1); return; }
+        if (ma == null || ma.isBlank()) {
+            lamMoiDaGiao(1);
+            return;
+        }
         Thread luong = new Thread(() -> {
             try {
                 int trang = banGiaoXeDAO.timTrangDaBanGiao(ma, txtTimDaGiao.getText().trim(),
                         laySapXep(cmbSapXepDaGiao));
-                SwingUtilities.invokeLater(() -> { if (ma.equals(maBanGiaoCanFocus)) lamMoiDaGiao(trang); });
+                SwingUtilities.invokeLater(() -> {
+                    if (ma.equals(maBanGiaoCanFocus)) lamMoiDaGiao(trang);
+                });
             } catch (SQLException ex) {
                 SwingUtilities.invokeLater(() -> lamMoiDaGiao(1));
             }
-        }, "garage-tim-trang-ban-giao"); luong.setDaemon(true); luong.start();
+        }, "garage-tim-trang-ban-giao");
+        luong.setDaemon(true);
+        luong.start();
     }
 
     private void focusBanGiao(List<HoSoBanGiao> ds) {
-        if (!tabBanGiao.isShowing() || maBanGiaoCanFocus == null) return;
+        if (!tabBanGiao.isShowing() || maBanGiaoCanFocus == null)
+            return;
         for (int i = 0; i < ds.size(); i++) {
             if (maBanGiaoCanFocus.equals(ds.get(i).maBanGiao()) && pnlBangDaGiao.chonDong(i)) {
-                maBanGiaoCanFocus = null; return;
+                maBanGiaoCanFocus = null;
+                return;
             }
         }
     }
 
     private Timer taoHenGio(Runnable hanhDong) {
-        Timer timer = new Timer(250, e -> hanhDong.run()); timer.setRepeats(false); return timer;
+        Timer timer = new Timer(250, e -> hanhDong.run());
+        timer.setRepeats(false);
+        return timer;
     }
 
     private void ganTimKiem(JTextField txtTim, Runnable hanhDong) {
         txtTim.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { hanhDong.run(); }
-            public void removeUpdate(DocumentEvent e) { hanhDong.run(); }
-            public void changedUpdate(DocumentEvent e) { hanhDong.run(); }
+            public void insertUpdate(DocumentEvent e) {
+                hanhDong.run();
+            }
+            public void removeUpdate(DocumentEvent e) {
+                hanhDong.run();
+            }
+            public void changedUpdate(DocumentEvent e) {
+                hanhDong.run();
+            }
         });
     }
 
@@ -742,21 +834,29 @@ public class BanGiaoXePanel extends JPanel {
     }
 
     private void cauHinhBoLoc(JComboBox<String> cmb, int chieuRong) {
-        cmb.setFont(ThemeFlatLaf.FONT_CHU_THUONG); cmb.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
-        cmb.setBackground(Color.WHITE); cmb.setPreferredSize(new Dimension(chieuRong, 34));
+        cmb.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
+        cmb.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
+        cmb.setBackground(Color.WHITE);
+        cmb.setPreferredSize(new Dimension(chieuRong, 34));
         cmb.putClientProperty(FlatClientProperties.STYLE,
                 "arc: 10; borderColor: #D1DFDC; focusedBorderColor: #9CD8BC; padding: 4,10,4,10");
     }
 
     private JTextArea taoONhapNhieuDong(String goiY, int soDong) {
-        JTextArea txa = new JTextArea(soDong, 28); txa.setLineWrap(true); txa.setWrapStyleWord(true);
-        txa.setFont(ThemeFlatLaf.FONT_CHU_THUONG); txa.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
-        txa.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, goiY); return txa;
+        JTextArea txa = new JTextArea(soDong, 28);
+        txa.setLineWrap(true);
+        txa.setWrapStyleWord(true);
+        txa.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
+        txa.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
+        txa.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, goiY);
+        return txa;
     }
 
     private JScrollPane taoScroll(JTextArea txa) {
-        JScrollPane scr = new JScrollPane(txa); scr.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN));
-        scr.getVerticalScrollBar().setUnitIncrement(16); return scr;
+        JScrollPane scr = new JScrollPane(txa);
+        scr.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN));
+        scr.getVerticalScrollBar().setUnitIncrement(16);
+        return scr;
     }
 
     private void themThanhPhan(JPanel pnl, java.awt.Component thanhPhan, int dong, int khoangDuoi) {
@@ -771,12 +871,22 @@ public class BanGiaoXePanel extends JPanel {
     }
 
     private void themTruong(JPanel pnl, String ten, java.awt.Component oNhap, int dong) {
-        JPanel pnlTruong = taoCotDoc(); JLabel lbl = new JLabel(ten); lbl.setFont(ThemeFlatLaf.FONT_CHU_DAM);
-        lbl.setForeground(ThemeFlatLaf.MAU_CHU_CHINH); lbl.setAlignmentX(LEFT_ALIGNMENT);
-        if (oNhap instanceof javax.swing.JComponent thanhPhan) thanhPhan.setAlignmentX(LEFT_ALIGNMENT);
-        pnlTruong.add(lbl); pnlTruong.add(Box.createVerticalStrut(5)); pnlTruong.add(oNhap);
-        GridBagConstraints gbc = new GridBagConstraints(); gbc.gridx = 0; gbc.gridy = dong;
-        gbc.weightx = 1; gbc.fill = GridBagConstraints.HORIZONTAL; gbc.insets = new Insets(0, 0, 14, 0);
+        JPanel pnlTruong = taoCotDoc();
+        JLabel lbl = new JLabel(ten);
+        lbl.setFont(ThemeFlatLaf.FONT_CHU_DAM);
+        lbl.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
+        lbl.setAlignmentX(LEFT_ALIGNMENT);
+        if (oNhap instanceof javax.swing.JComponent thanhPhan)
+            thanhPhan.setAlignmentX(LEFT_ALIGNMENT);
+        pnlTruong.add(lbl);
+        pnlTruong.add(Box.createVerticalStrut(5));
+        pnlTruong.add(oNhap);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = dong;
+        gbc.weightx = 1;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.insets = new Insets(0, 0, 14, 0);
         gbc.anchor = GridBagConstraints.WEST;
         pnl.add(pnlTruong, gbc);
     }
@@ -788,38 +898,58 @@ public class BanGiaoXePanel extends JPanel {
         pnl.setAlignmentX(LEFT_ALIGNMENT);
         JPanel pnlNoiDung = taoCotDoc();
         JLabel lblTen = new JLabel(ten);
-        lblTen.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM); lblTen.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
+        lblTen.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
+        lblTen.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
         JLabel lblGiaTri = new JLabel("<html><body style='width:500px'>" + giaTriHienThi(giaTri) + "</body></html>");
-        lblGiaTri.setFont(ThemeFlatLaf.FONT_CHU_THUONG); lblGiaTri.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
-        lblTen.setAlignmentX(LEFT_ALIGNMENT); lblGiaTri.setAlignmentX(LEFT_ALIGNMENT);
-        pnlNoiDung.add(lblTen); pnlNoiDung.add(Box.createVerticalStrut(4)); pnlNoiDung.add(lblGiaTri);
+        lblGiaTri.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
+        lblGiaTri.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
+        lblTen.setAlignmentX(LEFT_ALIGNMENT);
+        lblGiaTri.setAlignmentX(LEFT_ALIGNMENT);
+        pnlNoiDung.add(lblTen);
+        pnlNoiDung.add(Box.createVerticalStrut(4));
+        pnlNoiDung.add(lblGiaTri);
         pnl.add(pnlNoiDung, BorderLayout.CENTER);
         pnl.setMaximumSize(new Dimension(Integer.MAX_VALUE, pnl.getPreferredSize().height));
-        if (pnlDanhSach.getComponentCount() > 0) pnlDanhSach.add(Box.createVerticalStrut(9));
+        if (pnlDanhSach.getComponentCount() > 0)
+            pnlDanhSach.add(Box.createVerticalStrut(9));
         pnlDanhSach.add(pnl);
     }
 
     private JPanel taoHaiDong(String dongChinh, String dongPhu) {
-        JPanel pnl = taoCotDoc(); pnl.add(taoNhan(dongChinh, Font.BOLD, ThemeFlatLaf.MAU_CHU_CHINH));
+        JPanel pnl = taoCotDoc();
+        pnl.add(taoNhan(dongChinh, Font.BOLD, ThemeFlatLaf.MAU_CHU_CHINH));
         JLabel lblPhu = taoNhan(dongPhu, Font.PLAIN, ThemeFlatLaf.MAU_CHU_PHU);
-        lblPhu.setFont(ThemeFlatLaf.FONT_CHU_NHO); pnl.add(Box.createVerticalStrut(3)); pnl.add(lblPhu); return pnl;
+        lblPhu.setFont(ThemeFlatLaf.FONT_CHU_NHO);
+        pnl.add(Box.createVerticalStrut(3));
+        pnl.add(lblPhu);
+        return pnl;
     }
 
     private JPanel taoKhungNut(JButton btn) {
         btn.putClientProperty(FlatClientProperties.STYLE, "arc: 9; margin: 6,12,6,12; borderColor: #D1DFDC");
-        JPanel pnl = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)); pnl.setOpaque(false); pnl.add(btn); return pnl;
+        JPanel pnl = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        pnl.setOpaque(false);
+        pnl.add(btn);
+        return pnl;
     }
 
     private JPanel taoCotDoc() {
-        JPanel pnl = new JPanel(); pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS)); pnl.setOpaque(false); return pnl;
+        JPanel pnl = new JPanel();
+        pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
+        pnl.setOpaque(false);
+        return pnl;
     }
 
     private JLabel taoNhan(String noiDung, int kieuChu, Color mauChu) {
-        JLabel lbl = new JLabel(giaTriHienThi(noiDung)); lbl.setFont(new Font(ThemeFlatLaf.TEN_FONT, kieuChu, 12));
-        lbl.setForeground(mauChu); return lbl;
+        JLabel lbl = new JLabel(giaTriHienThi(noiDung));
+        lbl.setFont(new Font(ThemeFlatLaf.TEN_FONT, kieuChu, 12));
+        lbl.setForeground(mauChu);
+        return lbl;
     }
 
-    private String giaTriHienThi(String giaTri) { return giaTri == null || giaTri.isBlank() ? "—" : giaTri; }
+    private String giaTriHienThi(String giaTri) {
+        return giaTri == null || giaTri.isBlank() ? "—" : giaTri;
+    }
 
     private void baoLoiNhap(String noiDung, java.awt.Component oNhap) {
         JOptionPane.showMessageDialog(this, noiDung, "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);

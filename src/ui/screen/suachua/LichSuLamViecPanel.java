@@ -190,9 +190,15 @@ public class LichSuLamViecPanel extends JPanel {
             o.addActionListener(suKien -> datTrang(1, false));
         }
         txtTim.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent suKien) { datTrang(1, true); }
-            @Override public void removeUpdate(DocumentEvent suKien) { datTrang(1, true); }
-            @Override public void changedUpdate(DocumentEvent suKien) { datTrang(1, true); }
+            @Override public void insertUpdate(DocumentEvent suKien) {
+                datTrang(1, true);
+            }
+            @Override public void removeUpdate(DocumentEvent suKien) {
+                datTrang(1, true);
+            }
+            @Override public void changedUpdate(DocumentEvent suKien) {
+                datTrang(1, true);
+            }
         });
         phanTrang.capNhatDuLieu(1, 0);
         phanTrang.datSuKienChuyenTrang(trangMoi -> datTrang(trangMoi, false));
@@ -323,9 +329,15 @@ public class LichSuLamViecPanel extends JPanel {
     private class MauBang extends AbstractTableModel {
         private static final long serialVersionUID = 1L;
 
-        @Override public int getRowCount() { return danhSach.size(); }
-        @Override public int getColumnCount() { return TEN_COT.length; }
-        @Override public String getColumnName(int cot) { return TEN_COT[cot]; }
+        @Override public int getRowCount() {
+            return danhSach.size();
+        }
+        @Override public int getColumnCount() {
+            return TEN_COT.length;
+        }
+        @Override public String getColumnName(int cot) {
+            return TEN_COT[cot];
+        }
 
         // Trả giá trị từng cột từ hồ sơ đã nạp.
         @Override

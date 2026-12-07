@@ -182,16 +182,24 @@ public class HuongDanDialog extends JDialog {
         private static final long serialVersionUID = 1L;
 
         @Override
-        public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
         @Override
-        public int getScrollableUnitIncrement(Rectangle vung, int huong, int chieu) { return 16; }
+        public int getScrollableUnitIncrement(Rectangle vung, int huong, int chieu) {
+            return 16;
+        }
         @Override
         public int getScrollableBlockIncrement(Rectangle vung, int huong, int chieu) {
             return Math.max(16, vung.height - 16);
         }
         @Override
-        public boolean getScrollableTracksViewportWidth() { return true; }
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
         @Override
-        public boolean getScrollableTracksViewportHeight() { return false; }
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
     }
 }

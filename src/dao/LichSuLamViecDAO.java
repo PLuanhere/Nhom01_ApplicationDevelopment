@@ -28,8 +28,8 @@ public class LichSuLamViecDAO {
             WITH LichSu AS (
                 SELECT c.MaChiTietSC, c.TenHangMuc, c.KetQuaNghiemThu, c.SoLanSuaLai, s.MaPhieuSC,
                        t.MaPhieu, x.MaXe, x.BienSo, x.HangXe, x.Model,
-                       COALESCE(gh.ThoiDiem, s.ThoiDiemHoanTat) AS ThoiDiem,
-                       CASE WHEN gh.ThoiDiem IS NULL AND s.ThoiDiemHoanTat IS NOT NULL THEN 1 ELSE 0 END AS TheoPhieu
+                       COALESCE(gh.ThoiDiem, s.ThoiDiemHoanTat, s.ThoiDiemPhatHanh) AS ThoiDiem,
+                       CASE WHEN gh.ThoiDiem IS NULL AND COALESCE(s.ThoiDiemHoanTat, s.ThoiDiemPhatHanh) IS NOT NULL THEN 1 ELSE 0 END AS TheoPhieu
                 FROM dbo.ChiTietSuaChua c
                 JOIN dbo.PhieuSuaChua s ON s.MaPhieuSC = c.MaPhieuSC
                 JOIN dbo.PhieuTiepNhan t ON t.MaPhieu = s.MaPhieuTiepNhan

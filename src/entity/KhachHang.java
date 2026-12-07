@@ -34,12 +34,24 @@ public class KhachHang {
         this.ghiChu = ghiChu;
     }
 
-    public String getDiaChi() { return diaChi; }
-    public String getEmail() { return email; }
-    public String getGhiChu() { return ghiChu; }
+    public String getDiaChi() {
+        return diaChi;
+    }
+    public String getEmail() {
+        return email;
+    }
+    public String getGhiChu() {
+        return ghiChu;
+    }
 
-    @Override public String toString() { return maKhachHang + " · " + hoTen + " · " + soDienThoai; }
+    @Override public String toString() {
+        return maKhachHang + " · " + hoTen + " · " + soDienThoai;
+    }
 
-    @Override public boolean equals(Object o) { return this == o || o instanceof KhachHang && maKhachHang != null && maKhachHang.equals(((KhachHang) o).maKhachHang); }
-    @Override public int hashCode() { return Objects.hashCode(maKhachHang); }
+    @Override public boolean equals(Object o) {
+        return this == o || o instanceof KhachHang && maKhachHang != null && maKhachHang.equals(((KhachHang) o).maKhachHang);
+    }
+    @Override public int hashCode() {
+        return Objects.hashCode(maKhachHang);
+    }
 }

@@ -12,7 +12,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
+import utils.SinhMaUtil;
 
 // Đọc và ghi báo cáo kiểm tra, luôn giới hạn theo nhân viên được giao phiếu.
 public class KiemTraXeDAO {
@@ -20,7 +20,7 @@ public class KiemTraXeDAO {
     public BaoCaoKiemTra taiBaoCao(PhieuTiepNhan phieu, String maNhanVien) throws SQLException {
         String sql = """
                 SELECT p.SoKm, p.TinhTrangBanDau, p.TrangThaiHoSo, b.MaBaoCao, b.NguoiKiemTra,
-                       nv.HoTen AS HoTenNguoiKiemTra, b.TrangThai,
+                       nv.HoTen AS HoTenNguoiKiemTra, b.TrangThai, b.KetLuanChung,
                        c.MaChiTietKT, c.NhomKhuVuc, c.TenHangMuc, c.LaYeuCauKhach,
                        c.TrangThaiKiemTra, c.GhiChuDeXuat
                 FROM dbo.PhieuTiepNhan p
@@ -40,6 +40,7 @@ public class KiemTraXeDAO {
                 }
                 long soKm = kq.getLong("SoKm");
                 String hienTrang = kq.getString("TinhTrangBanDau");
+                String ketLuanChung = kq.getString("KetLuanChung");
                 String trangThai = kq.getString("TrangThaiHoSo");
                 boolean chiDoc = "HOAN_TAT".equals(kq.getString("TrangThai"))
                         || !("CHO_KIEM_TRA".equals(trangThai) || "DANG_KIEM_TRA".equals(trangThai));
@@ -68,7 +69,8 @@ public class KiemTraXeDAO {
                     danhSach.add(new ChiTietKiemTra(null, null, "Tổng quát", "Kiểm tra tổng quát", false,
                             TrangThai.CHUA_KIEM_TRA, ""));
                 }
-                return new BaoCaoKiemTra(maBaoCao, phieu, nguoiKiemTra, soKm, hienTrang, chiDoc, danhSach);
+                return new BaoCaoKiemTra(maBaoCao, phieu, nguoiKiemTra, soKm, hienTrang,
+                        ketLuanChung, chiDoc, danhSach);
             }
         }
     }
@@ -86,8 +88,9 @@ public class KiemTraXeDAO {
                     luuHangMuc(ketNoi, maBaoCao, muc);
                 }
                 if (hoanTat) {
-                    thucThi(ketNoi, "UPDATE dbo.BaoCaoKiemTra SET TrangThai = 'HOAN_TAT', "
-                            + "ThoiDiemHoanTat = SYSDATETIME() WHERE MaBaoCao = ?", maBaoCao);
+                    String ketLuanChung = tongHopKetLuanChung(baoCao.getHangMuc());
+                    thucThi(ketNoi, "UPDATE dbo.BaoCaoKiemTra SET KetLuanChung = ?, TrangThai = 'HOAN_TAT', "
+                            + "ThoiDiemHoanTat = SYSDATETIME() WHERE MaBaoCao = ?", ketLuanChung, maBaoCao);
                     giaoPhieuTiepTheo(ketNoi, maNhanVien);
                 }
                 ketNoi.commit();
@@ -145,7 +148,7 @@ public class KiemTraXeDAO {
                 }
             }
         }
-        String maBaoCao = sinhMa("BKT");
+        String maBaoCao = SinhMaUtil.sinhMaMoi(ketNoi, "BaoCaoKiemTra", "MaBaoCao", "BKT-", 4);
         thucThi(ketNoi, "INSERT INTO dbo.BaoCaoKiemTra (MaBaoCao, MaPhieuTiepNhan, NguoiKiemTra) VALUES (?, ?, ?)",
                 maBaoCao, maPhieu, maNhanVien);
         return maBaoCao;
@@ -158,7 +161,8 @@ public class KiemTraXeDAO {
                     INSERT INTO dbo.ChiTietKiemTra (MaChiTietKT, MaBaoCao, NhomKhuVuc, TenHangMuc,
                         LaYeuCauKhach, TrangThaiKiemTra, GhiChuDeXuat) VALUES (?, ?, ?, ?, ?, ?, ?)
                     """;
-            thucThi(ketNoi, sql, sinhMa("CTKT"), maBaoCao, muc.getKhuVuc(), muc.getTen(), muc.isYeuCauKhach(),
+            String maChiTietKT = SinhMaUtil.sinhMaMoi(ketNoi, "ChiTietKiemTra", "MaChiTietKT", "CTKT-", 4);
+            thucThi(ketNoi, sql, maChiTietKT, maBaoCao, muc.getKhuVuc(), muc.getTen(), muc.isYeuCauKhach(),
                     muc.getTrangThai().name(), muc.getGhiChu());
         } else {
             String sql = """
@@ -172,15 +176,58 @@ public class KiemTraXeDAO {
         }
     }
 
-    // Giao phiếu chờ lâu nhất cho người vừa hoàn tất và gửi thông báo.
-    private void giaoPhieuTiepTheo(Connection ketNoi, String maNhanVien) throws SQLException {
+    // Tổng hợp ngắn kết luận kiểm tra từ các mục cần sửa/thay (hoặc mục đã kiểm tra).
+    private String tongHopKetLuanChung(List<ChiTietKiemTra> hangMuc) {
+        StringBuilder uuTien = new StringBuilder();
+        StringBuilder tatCa = new StringBuilder();
+        for (ChiTietKiemTra muc : hangMuc) {
+            if (muc == null || muc.getTrangThai() == TrangThai.CHUA_KIEM_TRA) {
+                continue;
+            }
+            String nhan = muc.getTrangThai() == TrangThai.CAN_THAY ? "Cần thay"
+                    : (muc.getTrangThai() == TrangThai.CAN_SUA ? "Cần sửa" : "Bình thường");
+            String moTa = muc.getTen() + " (" + nhan + ")"
+                    + (muc.getGhiChu().isBlank() ? "" : ": " + muc.getGhiChu().trim());
+            if (tatCa.length() > 0) {
+                tatCa.append("; ");
+            }
+            tatCa.append(moTa);
+            if (muc.getTrangThai() == TrangThai.CAN_SUA || muc.getTrangThai() == TrangThai.CAN_THAY) {
+                if (uuTien.length() > 0) {
+                    uuTien.append("; ");
+                }
+                uuTien.append(moTa);
+            }
+        }
+        String ketQua = uuTien.length() > 0 ? uuTien.toString() : tatCa.toString();
+        return ketQua.length() > 1000 ? ketQua.substring(0, 1000) : ketQua;
+    }
+
+    // Giao phiếu chờ lâu nhất cho người vừa hoàn tất nếu người đó đã rảnh và cập nhật lại mốc kiểm tra.
+    void giaoPhieuTiepTheo(Connection ketNoi, String maNhanVien) throws SQLException {
+        String sqlDangBan = """
+                SELECT TOP (1) 1 FROM dbo.PhieuTiepNhan
+                WHERE MaNhanVienKiemTra = ?
+                  AND TrangThaiHoSo IN ('CHO_KIEM_TRA', 'DANG_KIEM_TRA')
+                  AND TrangThaiPhanCongKT IN ('DA_PHAN_CONG', 'DANG_KIEM_TRA')
+                """;
+        try (PreparedStatement lenhCheck = ketNoi.prepareStatement(sqlDangBan)) {
+            lenhCheck.setString(1, maNhanVien);
+            try (ResultSet rsCheck = lenhCheck.executeQuery()) {
+                if (rsCheck.next()) {
+                    return;
+                }
+            }
+        }
         String sql = """
                 WITH PhieuCho AS (
                     SELECT TOP (1) * FROM dbo.PhieuTiepNhan WITH (UPDLOCK, ROWLOCK)
                     WHERE TrangThaiPhanCongKT = 'HANG_CHO' AND TrangThaiHoSo = 'CHO_KIEM_TRA'
                     ORDER BY ThoiGianNhan, MaPhieu
                 )
-                UPDATE PhieuCho SET MaNhanVienKiemTra = ?, TrangThaiPhanCongKT = 'DA_PHAN_CONG'
+                UPDATE PhieuCho
+                SET MaNhanVienKiemTra = ?, TrangThaiPhanCongKT = 'DA_PHAN_CONG',
+                    ThoiDiemDuKienKT = SYSDATETIME()
                 OUTPUT inserted.MaPhieu
                 """;
         String ma = null;
@@ -193,7 +240,7 @@ public class KiemTraXeDAO {
             }
         }
         if (ma != null) {
-            new ThongBaoDAO().taoThongBao(ketNoi, sinhMa("TB"), maNhanVien,
+            new ThongBaoDAO().taoThongBao(ketNoi, maNhanVien,
                     "Phiếu kiểm tra mới " + ma, "Phiếu từ hàng chờ đã được phân công cho bạn.", "KIEM_TRA", ma);
         }
     }
@@ -211,10 +258,5 @@ public class KiemTraXeDAO {
             }
             return lenh.executeUpdate();
         }
-    }
-
-    // Sinh mã vừa độ dài cột SQL Server.
-    private String sinhMa(String tienTo) {
-        return tienTo + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
     }
 }

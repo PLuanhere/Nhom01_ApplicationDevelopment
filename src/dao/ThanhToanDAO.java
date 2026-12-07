@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import session.SessionNguoiDung;
 import utils.SinhMaUtil;
 
 /** Dữ liệu đọc cho màn thanh toán và danh sách giao dịch. */
@@ -132,6 +133,11 @@ public class ThanhToanDAO {
         if (maHoaDonChuan.isEmpty() || maNhanVien.isEmpty()) {
             throw new IllegalArgumentException("Hóa đơn và người thực hiện không được để trống.");
         }
+        if (!SessionNguoiDung.daDangNhap()
+                || !"LE_TAN".equals(SessionNguoiDung.getVaiTro())
+                || !maNhanVien.equals(SessionNguoiDung.getMaNhanVien())) {
+            throw new SecurityException("Chỉ tài khoản Lễ tân đang đăng nhập mới được xác nhận thanh toán.");
+        }
 
         synchronized (ConnectDB.KHOA_GIAO_DICH) {
             Connection conn = ConnectDB.getInstance().getConnection();
@@ -177,6 +183,16 @@ public class ThanhToanDAO {
                         + "WHERE hd.MaPhieuSC = ? AND hd.TrangThai = 'CHO_THANH_TOAN')";
                 try (PreparedStatement ps = conn.prepareStatement(sqlCapNhatPhieu)) {
                     ps.setString(1, thongTin.maPhieuSC());
+                    ps.setString(2, thongTin.maPhieuSC());
+                    ps.executeUpdate();
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE dbo.ThongBao SET DaDoc = 1 "
+                                + "WHERE DaDoc = 0 AND Loai IN ('THANH_TOAN', 'NGOAI_LE') "
+                                + "AND MaLienKet IN (?, ?) "
+                                + "AND NguoiNhan IN (SELECT MaNhanVien FROM dbo.NhanVien WHERE BoPhan = 'LE_TAN')")) {
+                    ps.setString(1, maHoaDonChuan);
                     ps.setString(2, thongTin.maPhieuSC());
                     ps.executeUpdate();
                 }

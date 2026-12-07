@@ -32,8 +32,8 @@ public class TongQuanXuongDAO {
 
             String sqlXe = "SELECT "
                     + "COUNT(*) AS TongXe, "
-                    + "ISNULL(SUM(CASE WHEN COALESCE(psc.HanHoanThanh, ptn.ThoiDiemDuKienKT) IS NOT NULL "
-                    + " AND COALESCE(psc.HanHoanThanh, ptn.ThoiDiemDuKienKT) < SYSDATETIME() THEN 1 ELSE 0 END), 0) AS XeTre, "
+                    + "ISNULL(SUM(CASE WHEN psc.HanHoanThanh IS NOT NULL "
+                    + " AND psc.HanHoanThanh < SYSDATETIME() THEN 1 ELSE 0 END), 0) AS XeTre, "
                     + "ISNULL(SUM(CASE WHEN ptn.TrangThaiHoSo = 'CHO_KIEM_TRA' THEN 1 ELSE 0 END), 0) AS ChoKT, "
                     + "ISNULL(SUM(CASE WHEN ptn.TrangThaiHoSo IN ('DANG_KIEM_TRA', 'CHO_BAO_GIA', 'CHO_DUYET_GIA') THEN 1 ELSE 0 END), 0) AS DangKT, "
                     + "ISNULL(SUM(CASE WHEN ptn.TrangThaiHoSo = 'DANG_SUA_CHUA' THEN 1 ELSE 0 END), 0) AS DangSua, "

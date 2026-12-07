@@ -492,8 +492,9 @@ public class ThucHienHangMucPanel extends JPanel {
     private void hienThanhCong(boolean chuyen) {
         daSua = false;
         khoaNhap(false);
-        String thongBao = chuyen ? "Đã hoàn tất hạng mục và chuyển phiếu sang Chờ nghiệm thu."
-                : "Đã hoàn tất hạng mục. Phiếu vẫn còn hạng mục khác đang xử lý.";
+        String thongBao = chuyen
+                ? "Đã hoàn tất hạng mục và chuyển phiếu sang Chờ nghiệm thu."
+                : "Đã hoàn tất hạng mục. Phiếu vẫn còn hạng mục khác đang xử lý hoặc đang chờ khách duyệt phát sinh.";
         JOptionPane.showMessageDialog(this, thongBao, "Thực hiện hạng mục", JOptionPane.INFORMATION_MESSAGE);
         quayLai.run();
     }
@@ -604,9 +605,15 @@ public class ThucHienHangMucPanel extends JPanel {
     // Gọi cập nhật khi người dùng thêm, xóa hoặc sửa nội dung một ô.
     private void ngheNhap(javax.swing.text.Document duLieu, Runnable thayDoi) {
         duLieu.addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent suKien) { thayDoi.run(); }
-            @Override public void removeUpdate(DocumentEvent suKien) { thayDoi.run(); }
-            @Override public void changedUpdate(DocumentEvent suKien) { thayDoi.run(); }
+            @Override public void insertUpdate(DocumentEvent suKien) {
+                thayDoi.run();
+            }
+            @Override public void removeUpdate(DocumentEvent suKien) {
+                thayDoi.run();
+            }
+            @Override public void changedUpdate(DocumentEvent suKien) {
+                thayDoi.run();
+            }
         });
     }
 }

@@ -90,7 +90,8 @@ public class BaoGia {
     }
 
     public void setPhienBan(int v) {
-        if (v <= 0) throw new IllegalArgumentException("Phiên bản phải lớn hơn 0.");
+        if (v <= 0)
+            throw new IllegalArgumentException("Phiên bản phải lớn hơn 0.");
         phienBan = v;
     }
 
@@ -99,7 +100,8 @@ public class BaoGia {
     }
 
     public void setBaoCaoKiemTra(BaoCaoKiemTra v) {
-        if (v == null) throw new IllegalArgumentException("Báo cáo kiểm tra không được trống.");
+        if (v == null)
+            throw new IllegalArgumentException("Báo cáo kiểm tra không được trống.");
         baoCaoKiemTra = v;
     }
 
@@ -108,7 +110,8 @@ public class BaoGia {
     }
 
     public void setPhieuTiepNhan(PhieuTiepNhan v) {
-        if (v == null || v.getMaPhieu() == null) throw new IllegalArgumentException("Phiếu tiếp nhận không hợp lệ.");
+        if (v == null || v.getMaPhieu() == null)
+            throw new IllegalArgumentException("Phiếu tiếp nhận không hợp lệ.");
         phieuTiepNhan = v;
     }
 
@@ -117,7 +120,8 @@ public class BaoGia {
     }
 
     public void setNguoiLap(NhanVien v) {
-        if (v == null || v.getMaNhanVien() == null) throw new IllegalArgumentException("Người lập không hợp lệ.");
+        if (v == null || v.getMaNhanVien() == null)
+            throw new IllegalArgumentException("Người lập không hợp lệ.");
         nguoiLap = v;
     }
 
@@ -126,7 +130,8 @@ public class BaoGia {
     }
 
     public void setThoiGianDuKienPhut(int v) {
-        if (v < 0) throw new IllegalArgumentException("Thời gian dự kiến không được âm.");
+        if (v < 0)
+            throw new IllegalArgumentException("Thời gian dự kiến không được âm.");
         thoiGianDuKienPhut = v;
     }
 
@@ -135,7 +140,8 @@ public class BaoGia {
     }
 
     public void setNgayLap(LocalDateTime v) {
-        if (v == null) throw new IllegalArgumentException("Ngày lập không được trống.");
+        if (v == null)
+            throw new IllegalArgumentException("Ngày lập không được trống.");
         ngayLap = v;
     }
 
@@ -174,7 +180,8 @@ public class BaoGia {
     }
 
     private String batBuoc(String v, String f) {
-        if (v == null || v.isBlank()) throw new IllegalArgumentException(f + " không được để trống.");
+        if (v == null || v.isBlank())
+            throw new IllegalArgumentException(f + " không được để trống.");
         return v.trim();
     }
 }

@@ -24,12 +24,14 @@ public final class SinhMaUtil {
         }
 
         String sql = "SELECT MAX(TRY_CONVERT(BIGINT, SUBSTRING(" + tenCotMa + ", ?, ?))) "
-                + "FROM dbo." + tenBang + " WITH (UPDLOCK, HOLDLOCK) WHERE " + tenCotMa + " LIKE ?";
+                + "FROM dbo." + tenBang + " WITH (UPDLOCK, HOLDLOCK) "
+                + "WHERE " + tenCotMa + " LIKE ? AND LEN(" + tenCotMa + ") = ?";
         long soTiepTheo = 1;
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, tienTo.length() + 1);
             ps.setInt(2, doDaiSo);
             ps.setString(3, tienTo + "%");
+            ps.setInt(4, tienTo.length() + doDaiSo);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     long soLonNhat = rs.getLong(1);
