@@ -25,7 +25,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 
 // Đọc hàng chờ nghiệm thu và lưu kết quả từng hạng mục bằng JDBC.
 public class NghiemThuXeDAO {
@@ -404,7 +403,7 @@ public class NghiemThuXeDAO {
                 lenh.executeUpdate();
                 if (chuaDat) {
                     tatCaDat = false;
-                    thongBaoDAO.taoThongBao(ketNoi, taoMaThongBao(), chiTiet.getThoThucHien().getMaNhanVien(),
+                    thongBaoDAO.taoThongBao(ketNoi, chiTiet.getThoThucHien().getMaNhanVien(),
                             "Cần sửa lại hạng mục " + chiTiet.getMaChiTietSC(), lyDo,
                             "NGHIEM_THU", chiTiet.getMaChiTietSC());
                 }
@@ -442,14 +441,9 @@ public class NghiemThuXeDAO {
             }
         }
         if (duocLapHoaDon) {
-            thongBaoDAO.taoThongBao(ketNoi, taoMaThongBao(), nguoiTiepNhan, "Xe đã nghiệm thu đạt",
+            thongBaoDAO.taoThongBao(ketNoi, nguoiTiepNhan, "Xe đã nghiệm thu đạt",
                     "Phiếu " + phieu.getPhieuTiepNhan().getMaPhieu() + " đã đạt tất cả hạng mục. Có thể lập hóa đơn.",
                     "THANH_TOAN", phieu.getMaPhieuSC());
         }
-    }
-
-    // Dùng cùng định dạng mã thông báo với màn kiểm tra xe.
-    private String taoMaThongBao() {
-        return "TB-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
     }
 }

@@ -286,7 +286,8 @@ public class PhuTungDAO {
                 }
 
                 // Khong cho doi don vi tu 'lit' sang don vi nguyen neu ton/giu cho hien tai dang la so le.
-                String sqlCheck = "SELECT SoLuongTon, SoLuongGiuCho FROM dbo.PhuTung WHERE MaPhuTung = ?";
+                String sqlCheck = "SELECT SoLuongTon, SoLuongGiuCho, DonViTinh "
+                        + "FROM dbo.PhuTung WITH (UPDLOCK, HOLDLOCK) WHERE MaPhuTung = ?";
                 try (PreparedStatement ps = conn.prepareStatement(sqlCheck)) {
                     ps.setString(1, pt.getMaPhuTung());
                     try (ResultSet rs = ps.executeQuery()) {
@@ -295,6 +296,7 @@ public class PhuTungDAO {
                         }
                         double ton = rs.getDouble("SoLuongTon");
                         double giuCho = rs.getDouble("SoLuongGiuCho");
+                        String donViCu = rs.getString("DonViTinh");
                         if (!"lít".equals(pt.getDonViTinh())
                                 && (Math.abs(ton - Math.rint(ton)) > 1e-6 || Math.abs(giuCho - Math.rint(giuCho)) > 1e-6)) {
                             throw new SQLException("Vật tư đang có tồn kho số lẻ, không thể đổi sang đơn vị nguyên ("
@@ -303,6 +305,11 @@ public class PhuTungDAO {
                         if (!pt.isHoatDong() && giuCho > 0) {
                             throw new SQLException("Vật tư đang có số lượng giữ chỗ cho phiếu sửa chữa, "
                                     + "chưa thể ngừng sử dụng.");
+                        }
+                        boolean doiDonVi = donViCu != null && !donViCu.equals(pt.getDonViTinh());
+                        if ((!pt.isHoatDong() || doiDonVi) && dangChoKhachDuyet(conn, pt.getMaPhuTung())) {
+                            throw new SQLException("Vật tư đang nằm trong báo giá hoặc đề xuất phát sinh chờ khách duyệt, "
+                                    + "chưa thể ngừng sử dụng hoặc đổi đơn vị tính.");
                         }
                     }
                 }
@@ -339,6 +346,27 @@ public class PhuTungDAO {
     private void kiemTraQuyenQuanLy() throws SQLException {
         if (!SessionNguoiDung.daDangNhap() || !"QUAN_LY".equals(SessionNguoiDung.getVaiTro())) {
             throw new SQLException("Chỉ tài khoản Quản lý mới được phép cập nhật danh mục kho vật tư.");
+        }
+    }
+
+    private boolean dangChoKhachDuyet(Connection conn, String maPhuTung) throws SQLException {
+        String sql = "SELECT TOP (1) 1 FROM dbo.ChiTietBaoGia ct "
+                + "INNER JOIN dbo.BaoGia bg ON bg.MaBaoGia = ct.MaBaoGia "
+                + "WHERE ct.MaPhuTung = ? AND bg.TrangThai = 'CHO_KHACH_DUYET' "
+                + "UNION ALL "
+                + "SELECT TOP (1) 1 FROM dbo.DeXuatPhatSinh ps "
+                + "WHERE ps.MaPhuTung = ? AND ps.TrangThai = 'CHO_KHACH_DUYET' "
+                + "UNION ALL "
+                + "SELECT TOP (1) 1 FROM dbo.ChiTietVatTuPhatSinh vt "
+                + "INNER JOIN dbo.DeXuatPhatSinh ps ON ps.MaPhatSinh = vt.MaPhatSinh "
+                + "WHERE vt.MaPhuTung = ? AND ps.TrangThai = 'CHO_KHACH_DUYET'";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maPhuTung);
+            ps.setString(2, maPhuTung);
+            ps.setString(3, maPhuTung);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
         }
     }
 

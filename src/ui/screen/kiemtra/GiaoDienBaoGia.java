@@ -15,26 +15,39 @@ import ui.component.ThemeFlatLaf;
 public final class GiaoDienBaoGia {
     private GiaoDienBaoGia() { }
     public static JPanel hang(Component... cacO) {
-        JPanel pnl = new JPanel(new FlowLayout(FlowLayout.LEFT, 7, 4)); pnl.setOpaque(false);
-        for (Component o : cacO) { pnl.add(o); }
+        JPanel pnl = new JPanel(new FlowLayout(FlowLayout.LEFT, 7, 4));
+        pnl.setOpaque(false);
+        for (Component o : cacO) {
+            pnl.add(o);
+        }
         return pnl;
     }
     public static JPanel the(String ten, Component con) {
         JPanel pnl = new TheBoGocPanel(new BorderLayout(0, 8), 8, ThemeFlatLaf.MAU_NEN_THE, ThemeFlatLaf.MAU_VIEN);
         pnl.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
-        JLabel lbl = new JLabel(ten); lbl.setFont(ThemeFlatLaf.FONT_CHU_DAM);
-        pnl.add(lbl, BorderLayout.NORTH); pnl.add(con, BorderLayout.CENTER); return pnl;
+        JLabel lbl = new JLabel(ten);
+        lbl.setFont(ThemeFlatLaf.FONT_CHU_DAM);
+        pnl.add(lbl, BorderLayout.NORTH);
+        pnl.add(con, BorderLayout.CENTER);
+        return pnl;
     }
     public static JScrollPane cuon(Component con) {
-        JScrollPane scr = new JScrollPane(con); scr.setBorder(null);
-        if (con instanceof JTable tbl) { scr.setColumnHeaderView(tbl.getTableHeader()); }
-        scr.getVerticalScrollBar().setUnitIncrement(16); return scr;
+        JScrollPane scr = new JScrollPane(con);
+        scr.setBorder(null);
+        if (con instanceof JTable tbl) {
+            scr.setColumnHeaderView(tbl.getTableHeader());
+        }
+        scr.getVerticalScrollBar().setUnitIncrement(16);
+        return scr;
     }
-    public static String tien(long so) { return String.format(java.util.Locale.forLanguageTag("vi-VN"), "%,d đ", so); }
-
+    public static String tien(long so) {
+        return String.format(java.util.Locale.forLanguageTag("vi-VN"), "%,d đ", so);
+    }
     /** Chỉ định dạng tổng từ tiền từng dòng đã được entity làm tròn. */
     public static String tongTien(java.util.List<entity.ChiTietBaoGia> cacDong) {
-        long truocThue = 0, vat = 0, tong = 0;
+        long truocThue = 0;
+        long vat = 0;
+        long tong = 0;
         for (entity.ChiTietBaoGia d : cacDong) {
             truocThue = Math.addExact(truocThue, d.getTienTruocThue());
             vat = Math.addExact(vat, d.getTienVAT());
@@ -43,5 +56,7 @@ public final class GiaoDienBaoGia {
         return "Trước thuế: " + tien(truocThue) + " · VAT: " + tien(vat) + " · Tổng: " + tien(tong);
     }
 
-    public static String thueSuat(long so) { return entity.TinhTienVAT.dinhDangThueSuat(so) + "%"; }
+    public static String thueSuat(long so) {
+        return entity.TinhTienVAT.dinhDangThueSuat(so) + "%";
+    }
 }

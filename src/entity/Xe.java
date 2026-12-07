@@ -41,19 +41,37 @@ public class Xe {
         soMay = may;
     }
 
-    public String getHangXe() { return hangXe; }
-    public String getModel() { return model; }
-    public int getNamSX() { return namSX; }
-    public String getMauXe() { return mauXe; }
-    public String getSoKhung() { return soKhung; }
-    public String getSoMay() { return soMay; }
-    @Override public String toString() { return bienSo + " · " + ghepTenXe(); }
+    public String getHangXe() {
+        return hangXe;
+    }
+    public String getModel() {
+        return model;
+    }
+    public int getNamSX() {
+        return namSX;
+    }
+    public String getMauXe() {
+        return mauXe;
+    }
+    public String getSoKhung() {
+        return soKhung;
+    }
+    public String getSoMay() {
+        return soMay;
+    }
+    @Override public String toString() {
+        return bienSo + " · " + ghepTenXe();
+    }
 
     // Ghép hãng và mẫu xe để trình bày trên một dòng.
     public String ghepTenXe() {
         return hangXe + " " + model;
     }
 
-    @Override public boolean equals(Object o) { return this == o || o instanceof Xe && maXe != null && maXe.equals(((Xe) o).maXe); }
-    @Override public int hashCode() { return Objects.hashCode(maXe); }
+    @Override public boolean equals(Object o) {
+        return this == o || o instanceof Xe && maXe != null && maXe.equals(((Xe) o).maXe);
+    }
+    @Override public int hashCode() {
+        return Objects.hashCode(maXe);
+    }
 }

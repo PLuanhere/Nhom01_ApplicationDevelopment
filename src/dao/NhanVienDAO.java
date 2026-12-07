@@ -287,6 +287,8 @@ public class NhanVienDAO {
                 }
 
                 dongBoKyNangNhanVien(conn, maNV, laVaiTroKyThuat(nhanVien.getBoPhan()) ? danhSachKyNang : null);
+                thuHoiPhieuKhiKhongHoatDong(conn, maNV, nhanVien.getBoPhan(),
+                        !"DA_NGHI".equals(nhanVien.getTrangThai()));
                 conn.commit();
             } catch (SQLException ex) {
                 conn.rollback();
@@ -307,11 +309,23 @@ public class NhanVienDAO {
         kiemTraQuyenQuanLy();
         String muoiMoi = MatKhauUtil.taoMuoiSalt();
         String bamMoi = MatKhauUtil.bamMatKhau(MatKhauUtil.MAT_KHAU_MAC_DINH, muoiMoi);
+        String sqlCheck = "SELECT TrangThai FROM dbo.NhanVien WHERE MaNhanVien = ?";
         String sql = "UPDATE dbo.TaiKhoan "
                 + "SET MatKhauBam = ?, MuoiSalt = ?, BuocDoiMatKhau = 1 "
                 + "WHERE MaNhanVien = ?";
         synchronized (ConnectDB.KHOA_GIAO_DICH) {
             Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement psCheck = conn.prepareStatement(sqlCheck)) {
+                psCheck.setString(1, maNhanVien);
+                try (ResultSet rs = psCheck.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new SQLException("Không tìm thấy nhân viên " + maNhanVien + ".");
+                    }
+                    if ("DA_NGHI".equals(rs.getString("TrangThai"))) {
+                        throw new SQLException("Nhân viên đã nghỉ việc, không thể đặt lại mật khẩu.");
+                    }
+                }
+            }
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, bamMoi);
                 ps.setString(2, muoiMoi);
@@ -369,6 +383,10 @@ public class NhanVienDAO {
                     }
                 }
 
+                if (!hoatDong) {
+                    thuHoiPhieuKhiKhongHoatDong(conn, maNhanVien, null, false);
+                }
+
                 conn.commit();
             } catch (SQLException ex) {
                 conn.rollback();
@@ -382,6 +400,68 @@ public class NhanVienDAO {
     private void kiemTraQuyenQuanLy() throws SQLException {
         if (!SessionNguoiDung.daDangNhap() || !"QUAN_LY".equals(SessionNguoiDung.getVaiTro())) {
             throw new SQLException("Chỉ tài khoản Quản lý mới được phép thực hiện thao tác quản trị nhân sự.");
+        }
+    }
+
+    /**
+     * Khi nhân viên nghỉ việc, bị khóa tài khoản hoặc chuyển bộ phận, thu hồi phiếu/hạng mục đang dở dang
+     * sang hàng chờ để Quản lý phân công lại cho nhân viên khác.
+     */
+    private void thuHoiPhieuKhiKhongHoatDong(Connection conn, String maNV, String boPhanMoi,
+            boolean dangHoatDong) throws SQLException {
+        int soPhieuKT = 0;
+        int soHangMucSC = 0;
+
+        if (!dangHoatDong || !"NHAN_VIEN_KIEM_TRA".equals(boPhanMoi)) {
+            String sqlKT = "UPDATE dbo.PhieuTiepNhan "
+                    + "SET MaNhanVienKiemTra = NULL, "
+                    + "TrangThaiPhanCongKT = CASE "
+                    + "    WHEN TrangThaiPhanCongKT IN ('DA_PHAN_CONG', 'DANG_KIEM_TRA') THEN 'CHO_PHAN_CONG' "
+                    + "    ELSE TrangThaiPhanCongKT END "
+                    + "WHERE MaNhanVienKiemTra = ? "
+                    + "AND TrangThaiHoSo NOT IN ('DA_BAN_GIAO', 'DA_HUY')";
+            try (PreparedStatement ps = conn.prepareStatement(sqlKT)) {
+                ps.setString(1, maNV);
+                soPhieuKT = ps.executeUpdate();
+            }
+        }
+
+        if (!dangHoatDong || !"NHAN_VIEN_SUA_CHUA".equals(boPhanMoi)) {
+            String sqlSC = "UPDATE ct "
+                    + "SET ct.MaThoThucHien = NULL, "
+                    + "ct.TrangThaiPhanCong = 'HANG_CHO', "
+                    + "ct.TrangThaiSua = CASE WHEN ct.TrangThaiSua = 'DANG_SUA' THEN 'CHO_SUA' ELSE ct.TrangThaiSua END "
+                    + "FROM dbo.ChiTietSuaChua ct "
+                    + "INNER JOIN dbo.PhieuSuaChua sc ON sc.MaPhieuSC = ct.MaPhieuSC "
+                    + "INNER JOIN dbo.PhieuTiepNhan ptn ON ptn.MaPhieu = sc.MaPhieuTiepNhan "
+                    + "WHERE ct.MaThoThucHien = ? "
+                    + "AND ct.TrangThaiSua <> 'HOAN_THANH' "
+                    + "AND ptn.TrangThaiHoSo NOT IN ('DA_BAN_GIAO', 'DA_HUY')";
+            try (PreparedStatement ps = conn.prepareStatement(sqlSC)) {
+                ps.setString(1, maNV);
+                soHangMucSC = ps.executeUpdate();
+            }
+        }
+
+        int tongThuHoi = soPhieuKT + soHangMucSC;
+        if (tongThuHoi > 0) {
+            List<String> dsQuanLy = new ArrayList<>();
+            String sqlQL = "SELECT tk.MaNhanVien FROM dbo.TaiKhoan tk "
+                    + "INNER JOIN dbo.NhanVien nv ON nv.MaNhanVien = tk.MaNhanVien "
+                    + "WHERE tk.VaiTro = 'QUAN_LY' AND tk.HoatDong = 1 AND nv.TrangThai = 'DANG_LAM'";
+            try (PreparedStatement ps = conn.prepareStatement(sqlQL);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    dsQuanLy.add(rs.getString("MaNhanVien"));
+                }
+            }
+            ThongBaoDAO thongBaoDAO = new ThongBaoDAO();
+            String noiDung = "Nhân viên " + maNV + " ngừng phụ trách: có " + tongThuHoi
+                    + " phiếu/hạng mục đã chuyển vào tab Phiếu đang chờ để phân công lại.";
+            for (String maQL : dsQuanLy) {
+                thongBaoDAO.taoThongBao(conn, maQL, "Có phiếu chờ phân công lại", noiDung,
+                        "NGOAI_LE", "CHO_PHAN_CONG");
+            }
         }
     }
 

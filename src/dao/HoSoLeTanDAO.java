@@ -19,7 +19,9 @@ import java.util.Map;
 
 /** Tra cứu hồ sơ cho lễ tân; chỉ đọc trạng thái do các nghiệp vụ nguồn quyết định. */
 public class HoSoLeTanDAO {
-    public enum SapXepNgayNhan { MOI_NHAT, CU_NHAT }
+    public enum SapXepNgayNhan {
+        MOI_NHAT, CU_NHAT
+    }
 
     public static final String[] TRANG_THAI = { "", "CHO_KIEM_TRA", "DANG_KIEM_TRA", "CHO_BAO_GIA",
             "CHO_DUYET_GIA", "DANG_SUA_CHUA", "CHO_NGHIEM_THU", "CHO_THANH_TOAN", "DA_BAN_GIAO", "DA_HUY" };
@@ -35,10 +37,7 @@ public class HoSoLeTanDAO {
             + "(SELECT COUNT(*) FROM dbo.ChiTietSuaChua ct WHERE ct.MaPhieuSC=sc.MaPhieuSC) AS TongMuc,"
             + "(SELECT COUNT(*) FROM dbo.ChiTietSuaChua ct WHERE ct.MaPhieuSC=sc.MaPhieuSC "
             + "AND ct.TrangThaiSua='HOAN_THANH') AS MucXong,"
-            + "CASE WHEN p.TrangThaiHoSo='DA_BAN_GIAO' OR ("
-            + "EXISTS(SELECT 1 FROM dbo.HoaDon h JOIN dbo.PhieuSuaChua s ON s.MaPhieuSC=h.MaPhieuSC WHERE s.MaPhieuTiepNhan=p.MaPhieu) "
-            + "AND NOT EXISTS(SELECT 1 FROM dbo.HoaDon h JOIN dbo.PhieuSuaChua s ON s.MaPhieuSC=h.MaPhieuSC "
-            + "WHERE s.MaPhieuTiepNhan=p.MaPhieu AND h.TrangThai NOT IN ('DA_THANH_TOAN','MIEN_THU_0D'))) THEN 1 ELSE 0 END AS DuocQuayLai";
+            + "CASE WHEN p.TrangThaiHoSo='DA_BAN_GIAO' THEN 1 ELSE 0 END AS DuocQuayLai";
 
     public List<HoSoLeTan> layTrang(String tuKhoa, String trangThai, String maXe, int trang) throws SQLException {
         return layTrang(tuKhoa, trangThai, maXe, trang, SapXepNgayNhan.MOI_NHAT);
@@ -53,7 +52,9 @@ public class HoSoLeTanDAO {
             ganLoc(ps, tuKhoa, trangThai, maXe);
             ps.setInt(9, Math.max(0, trang - 1) * 10);
             try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) { ds.add(docHoSo(rs)); }
+                while (rs.next()) {
+                    ds.add(docHoSo(rs));
+                }
             }
         }
         return ds;
@@ -98,14 +99,19 @@ public class HoSoLeTanDAO {
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(
                 "SELECT COUNT(*)" + NGUON + dieuKien() + locDacBiet(tt))) {
             ganLoc(ps, tu, tt, xe);
-            try (ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getInt(1); }
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
+            }
         }
     }
 
     public Map<String, Integer> demTheoTrangThai(String tuKhoa, String maXe) throws SQLException {
         KhachHangDAO.kiemTraQuyen();
         Map<String, Integer> dem = new LinkedHashMap<>();
-        for (String tt : TRANG_THAI) { dem.put(tt, 0); }
+        for (String tt : TRANG_THAI) {
+            dem.put(tt, 0);
+        }
         String sql = "SELECT p.TrangThaiHoSo,COUNT(*) AS SoLuong" + NGUON + dieuKien() + " GROUP BY p.TrangThaiHoSo";
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
             ganLoc(ps, tuKhoa, "", maXe);
@@ -126,7 +132,9 @@ public class HoSoLeTanDAO {
              PreparedStatement ps = c.prepareStatement("SELECT " + COT + NGUON + " WHERE p.MaPhieu=?")) {
             ps.setString(1, ma);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) { return docHoSo(rs); }
+                if (rs.next()) {
+                    return docHoSo(rs);
+                }
             }
         }
         throw new IllegalArgumentException("Hồ sơ không còn tồn tại. Hãy tải lại danh sách.");
@@ -141,7 +149,9 @@ public class HoSoLeTanDAO {
                 + "WHEN p.TrangThaiPhanCongKT='HANG_CHO' THEN 2 ELSE 3 END,p.ThoiGianNhan,p.MaPhieu";
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) { ds.add(docHoSo(rs)); }
+            while (rs.next()) {
+                ds.add(docHoSo(rs));
+            }
         }
         return ds;
     }
@@ -153,7 +163,10 @@ public class HoSoLeTanDAO {
                     + "FROM dbo.ChiTietKiemTra ct JOIN dbo.BaoCaoKiemTra b ON b.MaBaoCao=ct.MaBaoCao "
                     + "WHERE b.MaPhieuTiepNhan=? ORDER BY ct.MaChiTietKT";
             case "baogia" -> "SELECT b.MaBaoGia,b.PhienBan,b.TrangThai,b.NgayLap,"
-                    + "CAST(COALESCE(SUM(t.TienTruocThue + v.TienVAT),0) AS BIGINT) AS TongTien "
+                    + "CAST(COALESCE(SUM(CASE "
+                    + "WHEN b.TrangThai='TU_CHOI' THEN 0 "
+                    + "WHEN b.TrangThai IN ('DA_DUYET_TOAN_PHAN','DA_DUYET_MOT_PHAN') AND ct.DaChon=0 THEN 0 "
+                    + "ELSE t.TienTruocThue + v.TienVAT END),0) AS BIGINT) AS TongTien "
                     + "FROM dbo.BaoGia b LEFT JOIN dbo.ChiTietBaoGia ct ON ct.MaBaoGia=b.MaBaoGia "
                     + "CROSS APPLY (SELECT CAST(ROUND(ct.SoLuong * CAST(ct.DonGia AS DECIMAL(19,0)), 0) "
                     + "AS DECIMAL(19,0)) AS TienTruocThue) t "
@@ -183,7 +196,10 @@ public class HoSoLeTanDAO {
         sql = "SELECT COUNT(*) FROM (" + sql.substring(0, sql.lastIndexOf(" ORDER BY")) + ") q";
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, maPhieu);
-            try (ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getInt(1); }
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
+            }
         }
     }
 
@@ -198,7 +214,9 @@ public class HoSoLeTanDAO {
                 int cot = rs.getMetaData().getColumnCount();
                 while (rs.next()) {
                     Object[] dong = new Object[cot];
-                    for (int i = 0; i < cot; i++) { dong[i] = rs.getObject(i + 1); }
+                    for (int i = 0; i < cot; i++) {
+                        dong[i] = rs.getObject(i + 1);
+                    }
                     ds.add(dong);
                 }
             }
@@ -213,12 +231,18 @@ public class HoSoLeTanDAO {
     }
 
     private void ganLoc(PreparedStatement ps, String tu, String tt, String xe) throws SQLException {
-        if (!locDacBiet(tt).isEmpty()) { tt = ""; }
+        if (!locDacBiet(tt).isEmpty()) {
+            tt = "";
+        }
         String khoa = tu == null ? "" : tu.trim();
-        for (int i = 1; i <= 3; i++) { ps.setNString(i, "%" + khoa + "%"); }
+        for (int i = 1; i <= 3; i++) {
+            ps.setNString(i, "%" + khoa + "%");
+        }
         ps.setString(4, "%" + khoa.replace("-", "").replace(".", "") + "%");
-        ps.setString(5, tt == null ? "" : tt); ps.setString(6, tt == null ? "" : tt);
-        ps.setString(7, xe == null ? "" : xe); ps.setString(8, xe == null ? "" : xe);
+        ps.setString(5, tt == null ? "" : tt);
+        ps.setString(6, tt == null ? "" : tt);
+        ps.setString(7, xe == null ? "" : xe);
+        ps.setString(8, xe == null ? "" : xe);
     }
 
     private HoSoLeTan docHoSo(ResultSet rs) throws SQLException {

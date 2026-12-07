@@ -65,9 +65,15 @@ public class NghiemThuXePanel extends JPanel {
         henTimKiem = new Timer(250, suKien -> taiTrang(1));
         henTimKiem.setRepeats(false);
         txtTim.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent suKien) { doiTuKhoa(); }
-            @Override public void removeUpdate(DocumentEvent suKien) { doiTuKhoa(); }
-            @Override public void changedUpdate(DocumentEvent suKien) { doiTuKhoa(); }
+            @Override public void insertUpdate(DocumentEvent suKien) {
+                doiTuKhoa();
+            }
+            @Override public void removeUpdate(DocumentEvent suKien) {
+                doiTuKhoa();
+            }
+            @Override public void changedUpdate(DocumentEvent suKien) {
+                doiTuKhoa();
+            }
         });
         phanTrang.datSuKienChuyenTrang(this::taiTrang);
     }

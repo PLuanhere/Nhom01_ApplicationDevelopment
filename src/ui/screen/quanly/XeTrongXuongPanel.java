@@ -528,6 +528,9 @@ public class XeTrongXuongPanel extends JPanel {
         Frame owner = (Frame) SwingUtilities.getWindowAncestor(this);
         ChiTietXeXuongDialog dialog = new ChiTietXeXuongDialog(owner, xeTrongXuongDAO, hs);
         dialog.setVisible(true);
+        if (dialog.isDaThayDoi()) {
+            taiDuLieu();
+        }
     }
 
     private static JButton taoNutNhoPhu(String nhan) {

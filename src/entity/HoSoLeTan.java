@@ -21,19 +21,33 @@ public class HoSoLeTan {
         this.duocQuayLai = duocQuayLai;
     }
 
-    public PhieuTiepNhan getPhieu() { return phieu; }
-    public String getTrangThai() { return trangThai; }
-    public LocalDateTime getHanHoanThanh() { return hanHoanThanh; }
-    public int getTongHangMuc() { return tongHangMuc; }
-    public int getHangMucXong() { return hangMucXong; }
-    public boolean isDuocQuayLai() { return duocQuayLai; }
+    public PhieuTiepNhan getPhieu() {
+        return phieu;
+    }
+    public String getTrangThai() {
+        return trangThai;
+    }
+    public LocalDateTime getHanHoanThanh() {
+        return hanHoanThanh;
+    }
+    public int getTongHangMuc() {
+        return tongHangMuc;
+    }
+    public int getHangMucXong() {
+        return hangMucXong;
+    }
+    public boolean isDuocQuayLai() {
+        return duocQuayLai;
+    }
     public boolean isTreHen() {
         return hanHoanThanh != null && hanHoanThanh.isBefore(LocalDateTime.now())
                 && !"DA_BAN_GIAO".equals(trangThai) && !"DA_HUY".equals(trangThai);
     }
 
     public static String tenTrangThai(String ma) {
-        if (ma == null) { return "Chưa có"; }
+        if (ma == null) {
+            return "Chưa có";
+        }
         return switch (ma) {
             case "CHO_KIEM_TRA" -> "Chờ kiểm tra";
             case "DANG_KIEM_TRA" -> "Đang kiểm tra";
@@ -63,6 +77,18 @@ public class HoSoLeTan {
             case "THANH_CONG" -> "Thành công";
             case "CHO_XAC_NHAN" -> "Chờ xác nhận";
             case "THAT_BAI" -> "Thất bại";
+            case "DANG_XU_LY" -> "Đang xử lý";
+            case "CHO_LAP_HD" -> "Chờ lập hóa đơn";
+            case "TRE_HEN" -> "Trễ hẹn giao";
+            case "CHO_BAN_GIAO" -> "Chờ bàn giao xe";
+            case "HOM_NAY" -> "Tiếp nhận hôm nay";
+            case "CHINH" -> "Hóa đơn chính";
+            case "BO_SUNG" -> "Hóa đơn bổ sung";
+            case "MIEN_THU" -> "Hóa đơn miễn thu";
+            case "BINH_THUONG" -> "Bình thường";
+            case "CAN_SUA" -> "Cần sửa";
+            case "CAN_THAY" -> "Cần thay";
+            case "CHUA_KIEM_TRA" -> "Chưa kiểm tra";
             default -> ma;
         };
     }

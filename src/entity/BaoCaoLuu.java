@@ -28,11 +28,17 @@ public class BaoCaoLuu {
                      long tongDoanhThu, long doanhThuTienMat, int soHoaDon,
                      int soXeHoanThanh, String duLieuChiTiet, NhanVien nguoiLap,
                      LocalDateTime thoiDiemLap) {
-        setMaBaoCao(maBaoCao); setTieuDe(tieuDe); setTuNgay(tuNgay); setDenNgay(denNgay);
-        setTongDoanhThu(tongDoanhThu); setDoanhThuTienMat(doanhThuTienMat);
+        setMaBaoCao(maBaoCao);
+        setTieuDe(tieuDe);
+        setTuNgay(tuNgay);
+        setDenNgay(denNgay);
+        setTongDoanhThu(tongDoanhThu);
+        setDoanhThuTienMat(doanhThuTienMat);
         setSoHoaDon(soHoaDon);
-        setSoXeHoanThanh(soXeHoanThanh); setDuLieuChiTiet(duLieuChiTiet);
-        setNguoiLap(nguoiLap); setThoiDiemLap(thoiDiemLap);
+        setSoXeHoanThanh(soXeHoanThanh);
+        setDuLieuChiTiet(duLieuChiTiet);
+        setNguoiLap(nguoiLap);
+        setThoiDiemLap(thoiDiemLap);
     }
 
     public String getMaBaoCao() {
@@ -56,7 +62,9 @@ public class BaoCaoLuu {
     }
 
     public void setTuNgay(LocalDate tuNgay) {
-        if (tuNgay == null) throw new IllegalArgumentException("Từ ngày không được trống."); this.tuNgay = tuNgay;
+        if (tuNgay == null)
+            throw new IllegalArgumentException("Từ ngày không được trống.");
+        this.tuNgay = tuNgay;
     }
 
     public LocalDate getDenNgay() {
@@ -64,7 +72,9 @@ public class BaoCaoLuu {
     }
 
     public void setDenNgay(LocalDate denNgay) {
-        if (denNgay == null || tuNgay != null && denNgay.isBefore(tuNgay)) throw new IllegalArgumentException("Khoảng ngày báo cáo không hợp lệ."); this.denNgay = denNgay;
+        if (denNgay == null || tuNgay != null && denNgay.isBefore(tuNgay))
+            throw new IllegalArgumentException("Khoảng ngày báo cáo không hợp lệ.");
+        this.denNgay = denNgay;
     }
 
     public long getTongDoanhThu() {
@@ -88,7 +98,9 @@ public class BaoCaoLuu {
     }
 
     public void setSoHoaDon(int soHoaDon) {
-        if (soHoaDon < 0) throw new IllegalArgumentException("Số hóa đơn không được âm."); this.soHoaDon = soHoaDon;
+        if (soHoaDon < 0)
+            throw new IllegalArgumentException("Số hóa đơn không được âm.");
+        this.soHoaDon = soHoaDon;
     }
 
     public int getSoXeHoanThanh() {
@@ -96,7 +108,9 @@ public class BaoCaoLuu {
     }
 
     public void setSoXeHoanThanh(int soXeHoanThanh) {
-        if (soXeHoanThanh < 0) throw new IllegalArgumentException("Số xe hoàn thành không được âm."); this.soXeHoanThanh = soXeHoanThanh;
+        if (soXeHoanThanh < 0)
+            throw new IllegalArgumentException("Số xe hoàn thành không được âm.");
+        this.soXeHoanThanh = soXeHoanThanh;
     }
 
     public String getDuLieuChiTiet() {
@@ -112,7 +126,9 @@ public class BaoCaoLuu {
     }
 
     public void setNguoiLap(NhanVien nguoiLap) {
-        if (nguoiLap == null) throw new IllegalArgumentException("Người lập không được trống."); this.nguoiLap = nguoiLap;
+        if (nguoiLap == null)
+            throw new IllegalArgumentException("Người lập không được trống.");
+        this.nguoiLap = nguoiLap;
     }
 
     public LocalDateTime getThoiDiemLap() {
@@ -120,7 +136,9 @@ public class BaoCaoLuu {
     }
 
     public void setThoiDiemLap(LocalDateTime thoiDiemLap) {
-        if (thoiDiemLap == null) throw new IllegalArgumentException("Thời điểm lập không được trống."); this.thoiDiemLap = thoiDiemLap;
+        if (thoiDiemLap == null)
+            throw new IllegalArgumentException("Thời điểm lập không được trống.");
+        this.thoiDiemLap = thoiDiemLap;
     }
 
     @Override
@@ -140,6 +158,14 @@ public class BaoCaoLuu {
         return Objects.hashCode(maBaoCao);
     }
 
-    private String batBuoc(String value, String field) { if (value == null || value.isBlank()) throw new IllegalArgumentException(field + " không được để trống."); return value.trim(); }
-    private long tienKhongAm(long value) { if (value < 0) throw new IllegalArgumentException("Doanh thu không được âm."); return value; }
+    private String batBuoc(String value, String field) {
+        if (value == null || value.isBlank())
+            throw new IllegalArgumentException(field + " không được để trống.");
+        return value.trim();
+    }
+    private long tienKhongAm(long value) {
+        if (value < 0)
+            throw new IllegalArgumentException("Doanh thu không được âm.");
+        return value;
+    }
 }

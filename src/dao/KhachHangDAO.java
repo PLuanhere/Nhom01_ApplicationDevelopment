@@ -17,13 +17,20 @@ public class KhachHangDAO {
     public List<KhachHang> timKiem(String tuKhoa) throws SQLException {
         kiemTraQuyen();
         String sql = "SELECT TOP (30) MaKH,HoTen,SoDienThoai,DiaChi,Email,GhiChu FROM dbo.KhachHang "
-                + "WHERE HoatDong=1 AND (MaKH LIKE ? OR HoTen LIKE ? OR SoDienThoai LIKE ?) ORDER BY HoTen,MaKH";
+                + "WHERE HoatDong=1 AND (MaKH LIKE ? OR HoTen LIKE ? OR SoDienThoai LIKE ? "
+                + "OR EXISTS (SELECT 1 FROM dbo.Xe x WHERE x.MaKH=KhachHang.MaKH AND x.HoatDong=1 "
+                + "AND REPLACE(REPLACE(x.BienSo,'-',''),'.','') LIKE ?)) ORDER BY HoTen,MaKH";
         List<KhachHang> ds = new ArrayList<>();
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            for (int i = 1; i <= 3; i++) { ps.setNString(i, "%" + tuKhoa.trim() + "%"); }
+            for (int i = 1; i <= 3; i++) {
+                ps.setNString(i, "%" + tuKhoa.trim() + "%");
+            }
+            ps.setString(4, "%" + tuKhoa.trim().replace("-", "").replace(".", "").replace(" ", "") + "%");
             try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) { ds.add(docKhach(rs)); }
+                while (rs.next()) {
+                    ds.add(docKhach(rs));
+                }
             }
         }
         return ds;
@@ -34,7 +41,9 @@ public class KhachHangDAO {
     }
 
     public KhachHang sua(KhachHang cu, String ten, String so, String diaChi, String email, String ghiChu) throws SQLException {
-        if (cu == null) { throw new IllegalArgumentException("Chọn khách cần sửa."); }
+        if (cu == null) {
+            throw new IllegalArgumentException("Chọn khách cần sửa.");
+        }
         return luu(cu.getMaKhachHang(), ten, so, diaChi, email, ghiChu);
     }
 
@@ -65,7 +74,9 @@ public class KhachHangDAO {
                     ps.setString(1, so);
                     ps.setString(2, maCu == null ? "" : maCu);
                     try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) { throw new IllegalArgumentException("Số điện thoại đã có hồ sơ khách hàng."); }
+                        if (rs.next()) {
+                            throw new IllegalArgumentException("Số điện thoại đã có hồ sơ khách hàng.");
+                        }
                     }
                 }
                 String ma = maCu == null ? SinhMaUtil.sinhMaMoi(c, "KhachHang", "MaKH", "KH", 3) : maCu;
@@ -73,17 +84,27 @@ public class KhachHangDAO {
                         ? "INSERT dbo.KhachHang(MaKH,HoTen,SoDienThoai,DiaChi,Email,GhiChu) VALUES(?,?,?,?,?,?)"
                         : "UPDATE dbo.KhachHang SET MaKH=?,HoTen=?,SoDienThoai=?,DiaChi=?,Email=?,GhiChu=? WHERE MaKH=? AND HoatDong=1";
                 try (PreparedStatement ps = c.prepareStatement(sql)) {
-                    ps.setString(1, ma); ps.setNString(2, ten); ps.setString(3, so);
-                    ps.setNString(4, diaChi.trim()); ps.setString(5, email); ps.setNString(6, ghiChu.trim());
-                    if (maCu != null) { ps.setString(7, maCu); }
-                    if (ps.executeUpdate() != 1) { throw new IllegalStateException("Khách không còn hoạt động."); }
+                    ps.setString(1, ma);
+                    ps.setNString(2, ten);
+                    ps.setString(3, so);
+                    ps.setNString(4, diaChi.trim());
+                    ps.setString(5, email);
+                    ps.setNString(6, ghiChu.trim());
+                    if (maCu != null) {
+                        ps.setString(7, maCu);
+                    }
+                    if (ps.executeUpdate() != 1) {
+                        throw new IllegalStateException("Khách không còn hoạt động.");
+                    }
                 }
                 c.commit();
                 return new KhachHang(ma, ten, so, diaChi.trim(), email, ghiChu.trim());
             } catch (SQLException | RuntimeException ex) {
                 c.rollback();
                 throw ex;
-            } finally { c.setAutoCommit(tuDong); }
+            } finally {
+                c.setAutoCommit(tuDong);
+            }
         }
     }
 
@@ -98,9 +119,14 @@ public class KhachHangDAO {
                 + "OR EXISTS(SELECT 1 FROM dbo.Xe x WHERE x.MaKH=KhachHang.MaKH AND x.HoatDong=1 "
                 + "AND REPLACE(REPLACE(x.BienSo,'-',''),'.','') LIKE ?))";
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
-            for (int i = 1; i <= 3; i++) { ps.setNString(i, "%" + tuKhoa.trim() + "%"); }
+            for (int i = 1; i <= 3; i++) {
+                ps.setNString(i, "%" + tuKhoa.trim() + "%");
+            }
             ps.setString(4, "%" + tuKhoa.trim().replace("-", "").replace(".", "") + "%");
-            try (ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getInt(1); }
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
+            }
         }
     }
 
@@ -112,10 +138,16 @@ public class KhachHangDAO {
                 + "OR EXISTS(SELECT 1 FROM dbo.Xe x WHERE x.MaKH=KhachHang.MaKH AND x.HoatDong=1 "
                 + "AND REPLACE(REPLACE(x.BienSo,'-',''),'.','') LIKE ?)) ORDER BY HoTen,MaKH OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY";
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
-            for (int i = 1; i <= 3; i++) { ps.setNString(i, "%" + tuKhoa.trim() + "%"); }
+            for (int i = 1; i <= 3; i++) {
+                ps.setNString(i, "%" + tuKhoa.trim() + "%");
+            }
             ps.setString(4, "%" + tuKhoa.trim().replace("-", "").replace(".", "") + "%");
             ps.setInt(5, Math.max(0, trang - 1) * 10);
-            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) { ds.add(docKhach(rs)); } }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ds.add(docKhach(rs));
+                }
+            }
         }
         return ds;
     }
@@ -124,6 +156,22 @@ public class KhachHangDAO {
         if (!SessionNguoiDung.daDangNhap() || !"LE_TAN".equals(SessionNguoiDung.getVaiTro())
                 || !SessionNguoiDung.getTaiKhoanHienTai().isHoatDong()) {
             throw new SecurityException("Chỉ lễ tân được thực hiện tiếp nhận xe.");
+        }
+        String maNV = SessionNguoiDung.getMaNhanVien();
+        String sql = "SELECT 1 FROM dbo.TaiKhoan tk "
+                + "JOIN dbo.NhanVien nv ON nv.MaNhanVien = tk.MaNhanVien "
+                + "WHERE tk.MaNhanVien = ? AND tk.VaiTro = 'LE_TAN' "
+                + "AND tk.HoatDong = 1 AND nv.TrangThai = 'DANG_LAM'";
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, maNV);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    throw new SecurityException("Tài khoản Lễ tân hiện đã bị khóa hoặc ngừng làm việc.");
+                }
+            }
+        } catch (SQLException ex) {
+            throw new SecurityException("Không thể xác minh trạng thái tài khoản: " + ex.getMessage());
         }
     }
 }

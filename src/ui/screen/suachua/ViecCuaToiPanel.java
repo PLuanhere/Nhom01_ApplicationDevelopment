@@ -117,9 +117,15 @@ public class ViecCuaToiPanel extends JPanel {
         txtTimKiem.setBackground(Color.WHITE);
         txtTimKiem.setFont(ThemeFlatLaf.FONT_CHU_NHO);
         txtTimKiem.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent suKien) { timKiem(txtTimKiem.getText()); }
-            @Override public void removeUpdate(DocumentEvent suKien) { timKiem(txtTimKiem.getText()); }
-            @Override public void changedUpdate(DocumentEvent suKien) { timKiem(txtTimKiem.getText()); }
+            @Override public void insertUpdate(DocumentEvent suKien) {
+                timKiem(txtTimKiem.getText());
+            }
+            @Override public void removeUpdate(DocumentEvent suKien) {
+                timKiem(txtTimKiem.getText());
+            }
+            @Override public void changedUpdate(DocumentEvent suKien) {
+                timKiem(txtTimKiem.getText());
+            }
         });
     }
 

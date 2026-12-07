@@ -29,27 +29,84 @@ public class ChiTietBaoGia {
         if (luong <= 0 || (!"lít".equals(donVi) && luong % 100 != 0) || donGia < 0) {
             throw new IllegalArgumentException("Số lượng phải dương, tối đa 2 số lẻ (chỉ lít được lẻ); giá không âm.");
         }
-        maChiTiet = ma; this.baoGia = baoGia; this.dichVu = dichVu; this.phuTung = phuTung;
-        tenHangMuc = ten; donViTinh = donVi; this.soLuong = luong / 100.0; this.donGia = donGia; this.daChon = daChon;
+        maChiTiet = ma;
+        this.baoGia = baoGia;
+        this.dichVu = dichVu;
+        this.phuTung = phuTung;
+        tenHangMuc = ten;
+        donViTinh = donVi;
+        this.soLuong = luong / 100.0;
+        this.donGia = donGia;
+        this.daChon = daChon;
         this.thueSuatVAT = TinhTienVAT.kiemTraThueSuat(thueSuatVAT);
         TinhTienVAT.tongTien(soLuong, donGia, this.thueSuatVAT);
     }
 
-    public String getMaChiTiet() { return maChiTiet; }
-    public void setMaChiTiet(String ma) { maChiTiet = ma; }
-    public BaoGia getBaoGia() { return baoGia; }
-    public void setBaoGia(BaoGia gia) { baoGia = gia; }
-    public DichVu getDichVu() { return dichVu; }
-    public PhuTung getPhuTung() { return phuTung; }
-    public String getLoai() { return phuTung == null ? "DICH_VU" : "PHU_TUNG"; }
-    public String getTenHangMuc() { return tenHangMuc; }
-    public String getDonViTinh() { return donViTinh; }
-    public double getSoLuong() { return soLuong; }
-    public long getDonGia() { return donGia; }
-    public long getThueSuatVAT() { return thueSuatVAT; }
-    public long getTienTruocThue() { return TinhTienVAT.tienTruocThue(soLuong, donGia); }
-    public long getTienVAT() { return TinhTienVAT.tienVAT(soLuong, donGia, thueSuatVAT); }
-    public long getThanhTien() { return TinhTienVAT.tongTien(soLuong, donGia, thueSuatVAT); }
-    public boolean isDaChon() { return daChon; }
-    public void setDaChon(boolean chon) { daChon = chon; }
+    public String getMaChiTiet() {
+        return maChiTiet;
+    }
+
+    public void setMaChiTiet(String ma) {
+        maChiTiet = ma;
+    }
+
+    public BaoGia getBaoGia() {
+        return baoGia;
+    }
+
+    public void setBaoGia(BaoGia gia) {
+        baoGia = gia;
+    }
+
+    public DichVu getDichVu() {
+        return dichVu;
+    }
+
+    public PhuTung getPhuTung() {
+        return phuTung;
+    }
+
+    public String getLoai() {
+        return phuTung == null ? "DICH_VU" : "PHU_TUNG";
+    }
+
+    public String getTenHangMuc() {
+        return tenHangMuc;
+    }
+
+    public String getDonViTinh() {
+        return donViTinh;
+    }
+
+    public double getSoLuong() {
+        return soLuong;
+    }
+
+    public long getDonGia() {
+        return donGia;
+    }
+
+    public long getThueSuatVAT() {
+        return thueSuatVAT;
+    }
+
+    public long getTienTruocThue() {
+        return TinhTienVAT.tienTruocThue(soLuong, donGia);
+    }
+
+    public long getTienVAT() {
+        return TinhTienVAT.tienVAT(soLuong, donGia, thueSuatVAT);
+    }
+
+    public long getThanhTien() {
+        return TinhTienVAT.tongTien(soLuong, donGia, thueSuatVAT);
+    }
+
+    public boolean isDaChon() {
+        return daChon;
+    }
+
+    public void setDaChon(boolean chon) {
+        daChon = chon;
+    }
 }

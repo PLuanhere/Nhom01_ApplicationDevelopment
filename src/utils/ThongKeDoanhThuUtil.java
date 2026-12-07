@@ -33,7 +33,8 @@ public final class ThongKeDoanhThuUtil {
             cacKy.put(ky, 0L);
         }
         for (DoanhThuNgay dong : theoNgay) {
-            if (dong.ngay().isBefore(tu) || dong.ngay().isAfter(den)) continue;
+            if (dong.ngay().isBefore(tu) || dong.ngay().isAfter(den))
+                continue;
             LocalDate ky = theoThang ? dong.ngay().withDayOfMonth(1) : dong.ngay();
             cacKy.merge(ky, dong.tienMat(), Math::addExact);
         }
@@ -76,7 +77,8 @@ public final class ThongKeDoanhThuUtil {
         int soKyPhatSinh = 0;
         for (DoanhThuNgay dong : daTongHop) {
             lonNhat = Math.max(lonNhat, dong.tienMat());
-            if (dong.tienMat() > 0) soKyPhatSinh++;
+            if (dong.tienMat() > 0)
+                soKyPhatSinh++;
         }
         if (soKyPhatSinh == 1) {
             return ketLuan + " Chỉ có một " + (theoThang ? "tháng" : "ngày")
@@ -86,7 +88,8 @@ public final class ThongKeDoanhThuUtil {
             List<String> cacKy = new ArrayList<>();
             DateTimeFormatter dinhDang = DateTimeFormatter.ofPattern(theoThang ? "MM/uuuu" : "dd/MM/uuuu");
             for (DoanhThuNgay dong : daTongHop) {
-                if (dong.tienMat() == lonNhat) cacKy.add(dong.ngay().format(dinhDang));
+                if (dong.tienMat() == lonNhat)
+                    cacKy.add(dong.ngay().format(dinhDang));
             }
             ketLuan += " " + (theoThang ? "Tháng " : "Ngày ") + String.join(", ", cacKy)
                     + (cacKy.size() > 1 ? " cùng có" : " có") + " doanh thu cao nhất: "

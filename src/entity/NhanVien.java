@@ -38,43 +38,81 @@ public class NhanVien {
         setTrangThai(trangThai);
     }
 
-    public String getMaNhanVien() { return maNhanVien; }
-    public void setMaNhanVien(String maNhanVien) { this.maNhanVien = batBuoc(maNhanVien, "Mã nhân viên"); }
-    public String getHoTen() { return hoTen; }
-    public void setHoTen(String hoTen) { this.hoTen = batBuoc(hoTen, "Họ tên"); }
-    public LocalDate getNgaySinh() { return ngaySinh; }
+    public String getMaNhanVien() {
+        return maNhanVien;
+    }
+    public void setMaNhanVien(String maNhanVien) {
+        this.maNhanVien = batBuoc(maNhanVien, "Mã nhân viên");
+    }
+    public String getHoTen() {
+        return hoTen;
+    }
+    public void setHoTen(String hoTen) {
+        this.hoTen = batBuoc(hoTen, "Họ tên");
+    }
+    public LocalDate getNgaySinh() {
+        return ngaySinh;
+    }
     public void setNgaySinh(LocalDate ngaySinh) {
         if (ngaySinh == null || Period.between(ngaySinh, LocalDate.now()).getYears() < 18) {
             throw new IllegalArgumentException("Nhân viên phải đủ 18 tuổi.");
         }
         this.ngaySinh = ngaySinh;
     }
-    public String getSoDienThoai() { return soDienThoai; }
-    public void setSoDienThoai(String soDienThoai) { this.soDienThoai = batBuoc(soDienThoai, "Số điện thoại"); }
-    public String getGioiTinh() { return gioiTinh; }
-    public void setGioiTinh(String gioiTinh) { this.gioiTinh = batBuoc(gioiTinh, "Giới tính"); }
-    public String getDiaChi() { return diaChi; }
-    public void setDiaChi(String diaChi) { this.diaChi = diaChi == null ? "" : diaChi.trim(); }
-    public int getSoNamKinhNghiem() { return soNamKinhNghiem; }
+    public String getSoDienThoai() {
+        return soDienThoai;
+    }
+    public void setSoDienThoai(String soDienThoai) {
+        this.soDienThoai = batBuoc(soDienThoai, "Số điện thoại");
+    }
+    public String getGioiTinh() {
+        return gioiTinh;
+    }
+    public void setGioiTinh(String gioiTinh) {
+        this.gioiTinh = batBuoc(gioiTinh, "Giới tính");
+    }
+    public String getDiaChi() {
+        return diaChi;
+    }
+    public void setDiaChi(String diaChi) {
+        this.diaChi = diaChi == null ? "" : diaChi.trim();
+    }
+    public int getSoNamKinhNghiem() {
+        return soNamKinhNghiem;
+    }
     public void setSoNamKinhNghiem(int soNamKinhNghiem) {
-        if (soNamKinhNghiem < 0) throw new IllegalArgumentException("Số năm kinh nghiệm không được âm.");
+        if (soNamKinhNghiem < 0)
+            throw new IllegalArgumentException("Số năm kinh nghiệm không được âm.");
         this.soNamKinhNghiem = soNamKinhNghiem;
     }
-    public String getBoPhan() { return boPhan; }
-    public void setBoPhan(String boPhan) { this.boPhan = batBuoc(boPhan, "Bộ phận"); }
-    public String getTrangThai() { return trangThai; }
-    public void setTrangThai(String trangThai) { this.trangThai = batBuoc(trangThai, "Trạng thái"); }
+    public String getBoPhan() {
+        return boPhan;
+    }
+    public void setBoPhan(String boPhan) {
+        this.boPhan = batBuoc(boPhan, "Bộ phận");
+    }
+    public String getTrangThai() {
+        return trangThai;
+    }
+    public void setTrangThai(String trangThai) {
+        this.trangThai = batBuoc(trangThai, "Trạng thái");
+    }
 
     @Override public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof NhanVien)) return false;
+        if (this == o)
+            return true;
+        if (!(o instanceof NhanVien))
+            return false;
         NhanVien other = (NhanVien) o;
         return maNhanVien != null && maNhanVien.equals(other.maNhanVien);
     }
-    @Override public int hashCode() { return Objects.hashCode(maNhanVien); }
+    @Override public int hashCode() {
+        return Objects.hashCode(maNhanVien);
+    }
 
     private String batBuoc(String value, String field) {
-        if (value == null || value.isBlank()) throw new IllegalArgumentException(field + " không được để trống.");
+        if (value == null || value.isBlank())
+            throw new IllegalArgumentException(field + " không được để trống.");
         return value.trim();
     }
 }

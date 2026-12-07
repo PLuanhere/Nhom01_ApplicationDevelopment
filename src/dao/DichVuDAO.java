@@ -102,6 +102,7 @@ public class DichVuDAO {
     /** Thêm dịch vụ mới và tự sinh mã dịch vụ. */
     public String themDichVu(DichVu dichVu) throws SQLException {
         kiemTraQuyenQuanLy();
+        kiemTraKyNangBatBuoc(dichVu);
         synchronized (ConnectDB.KHOA_GIAO_DICH) {
             Connection conn = ConnectDB.getInstance().getConnection();
             try {
@@ -149,6 +150,7 @@ public class DichVuDAO {
     /** Cập nhật thông tin, đơn giá và hiệu lực dịch vụ. */
     public void capNhatDichVu(DichVu dichVu) throws SQLException {
         kiemTraQuyenQuanLy();
+        kiemTraKyNangBatBuoc(dichVu);
         synchronized (ConnectDB.KHOA_GIAO_DICH) {
             Connection conn = ConnectDB.getInstance().getConnection();
             try {
@@ -156,6 +158,10 @@ public class DichVuDAO {
 
                 if (tonTaiTenDichVu(conn, dichVu.getTenDichVu(), dichVu.getMaDichVu())) {
                     throw new SQLException("Tên dịch vụ \"" + dichVu.getTenDichVu() + "\" đã tồn tại.");
+                }
+                if (!dichVu.isHoatDong() && dangChoKhachDuyet(conn, dichVu.getMaDichVu())) {
+                    throw new SQLException("Dịch vụ đang có trong báo giá hoặc đề xuất phát sinh chờ khách duyệt, "
+                            + "chưa thể ngừng áp dụng.");
                 }
 
                 String sql = "UPDATE dbo.DichVu "
@@ -195,6 +201,30 @@ public class DichVuDAO {
     private void kiemTraQuyenQuanLy() throws SQLException {
         if (!SessionNguoiDung.daDangNhap() || !"QUAN_LY".equals(SessionNguoiDung.getVaiTro())) {
             throw new SQLException("Chỉ tài khoản Quản lý mới được phép cập nhật danh mục dịch vụ.");
+        }
+    }
+
+    private void kiemTraKyNangBatBuoc(DichVu dichVu) throws SQLException {
+        if (dichVu == null || dichVu.getKyNang() == null
+                || dichVu.getKyNang().getMaKyNang() == null
+                || dichVu.getKyNang().getMaKyNang().isBlank()) {
+            throw new SQLException("Dịch vụ bắt buộc phải gắn với một kỹ năng yêu cầu để tự động phân công thợ.");
+        }
+    }
+
+    private boolean dangChoKhachDuyet(Connection conn, String maDichVu) throws SQLException {
+        String sql = "SELECT TOP (1) 1 FROM dbo.ChiTietBaoGia ct "
+                + "INNER JOIN dbo.BaoGia bg ON bg.MaBaoGia = ct.MaBaoGia "
+                + "WHERE ct.MaDichVu = ? AND bg.TrangThai = 'CHO_KHACH_DUYET' "
+                + "UNION ALL "
+                + "SELECT TOP (1) 1 FROM dbo.DeXuatPhatSinh ps "
+                + "WHERE ps.MaDichVu = ? AND ps.TrangThai = 'CHO_KHACH_DUYET'";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maDichVu);
+            ps.setString(2, maDichVu);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
         }
     }
 

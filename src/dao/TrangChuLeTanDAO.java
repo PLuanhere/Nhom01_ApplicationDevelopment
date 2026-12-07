@@ -29,7 +29,10 @@ public class TrangChuLeTanDAO {
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
             Timestamp dau = Timestamp.valueOf(LocalDate.now().atStartOfDay());
             Timestamp cuoi = Timestamp.valueOf(LocalDate.now().plusDays(1).atStartOfDay());
-            ps.setTimestamp(1, dau); ps.setTimestamp(2, cuoi); ps.setTimestamp(3, dau); ps.setTimestamp(4, cuoi);
+            ps.setTimestamp(1, dau);
+            ps.setTimestamp(2, cuoi);
+            ps.setTimestamp(3, dau);
+            ps.setTimestamp(4, cuoi);
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 for (String ten : new String[] { "MoiHomNay", "HangCho", "ChoThuGiao", "QuayLai", "GiaoHomNay", "DangXuLy" }) {

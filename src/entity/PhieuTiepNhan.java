@@ -38,11 +38,21 @@ public class PhieuTiepNhan {
         trangThaiPhanCong = phanCong;
     }
 
-    public NhanVien getNhanVienKiemTra() { return nhanVienKiemTra; }
-    public String getTrangThaiPhanCong() { return trangThaiPhanCong; }
-    public long getSoKm() { return soKm; }
-    public String getTinhTrangBanDau() { return tinhTrangBanDau; }
-    public String getTaiSanGuiKem() { return taiSanGuiKem; }
+    public NhanVien getNhanVienKiemTra() {
+        return nhanVienKiemTra;
+    }
+    public String getTrangThaiPhanCong() {
+        return trangThaiPhanCong;
+    }
+    public long getSoKm() {
+        return soKm;
+    }
+    public String getTinhTrangBanDau() {
+        return tinhTrangBanDau;
+    }
+    public String getTaiSanGuiKem() {
+        return taiSanGuiKem;
+    }
 
     public PhieuTiepNhan(String maPhieu, KhachHang khachHang, Xe xe, String yeuCauKhachHang,
                           LocalDateTime thoiGianNhan, LocalDateTime gioHen, PhieuTiepNhan phieuGoc,
@@ -98,6 +108,10 @@ public class PhieuTiepNhan {
         return Math.max(1, Duration.between(gioHen, hienTai).toMinutes());
     }
 
-    @Override public boolean equals(Object o) { return this == o || o instanceof PhieuTiepNhan && maPhieu != null && maPhieu.equals(((PhieuTiepNhan) o).maPhieu); }
-    @Override public int hashCode() { return Objects.hashCode(maPhieu); }
+    @Override public boolean equals(Object o) {
+        return this == o || o instanceof PhieuTiepNhan && maPhieu != null && maPhieu.equals(((PhieuTiepNhan) o).maPhieu);
+    }
+    @Override public int hashCode() {
+        return Objects.hashCode(maPhieu);
+    }
 }

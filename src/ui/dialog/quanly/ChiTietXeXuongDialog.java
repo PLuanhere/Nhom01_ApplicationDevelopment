@@ -1,5 +1,6 @@
 package ui.dialog.quanly;
 
+import dao.PheDuyetNgoaiLeDAO;
 import dao.XeTrongXuongDAO;
 import entity.ChiTietSuaChua;
 import entity.HoSoXeTrongXuong;
@@ -26,6 +27,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -49,12 +51,16 @@ public class ChiTietXeXuongDialog extends JDialog {
     private static final long serialVersionUID = 1L;
 
     private final transient XeTrongXuongDAO xeTrongXuongDAO;
+    private final transient PheDuyetNgoaiLeDAO phanCongDAO = new PheDuyetNgoaiLeDAO();
     private final transient HoSoXeTrongXuong hoSo;
     private final transient java.util.List<ChiTietSuaChua> danhSachHangMuc = new java.util.ArrayList<>();
     private final DefaultTableModel modelHangMuc;
     private final JTable tblHangMuc;
     private final JLabel lblThongBaoHangMuc;
+    private final JButton btnHuyHoSo;
+    private final JButton btnDoiPhuTrach;
     private final JButton btnDong;
+    private boolean daThayDoi;
 
     /** Khởi tạo dialog chi tiết xe đang xử lý trong xưởng. */
     public ChiTietXeXuongDialog(Frame owner, XeTrongXuongDAO xeTrongXuongDAO, HoSoXeTrongXuong hoSo) {
@@ -101,7 +107,7 @@ public class ChiTietXeXuongDialog extends JDialog {
         tblHangMuc = new JTable(modelHangMuc);
         ThemeFlatLaf.chuanHoaBang(tblHangMuc);
         tblHangMuc.setRowHeight(42);
-        tblHangMuc.setRowSelectionAllowed(false);
+        tblHangMuc.setRowSelectionAllowed(true);
 
         cauHinhCot(0, 82, 88, 100);
         cauHinhCot(1, 180, 240, 0);
@@ -129,10 +135,32 @@ public class ChiTietXeXuongDialog extends JDialog {
         pnlThan.add(pnlKhuBang, BorderLayout.CENTER);
         pnlGoc.add(pnlThan, BorderLayout.CENTER);
 
-        JPanel pnlChan = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));
+        JPanel pnlChan = new JPanel(new BorderLayout());
         pnlChan.setBackground(ThemeFlatLaf.MAU_NEN_APP);
         pnlChan.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeFlatLaf.MAU_VIEN));
 
+        JPanel pnlChanTrai = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 12));
+        pnlChanTrai.setOpaque(false);
+        btnHuyHoSo = ThemeFlatLaf.taoNutCanhBao("Hủy hồ sơ");
+        btnHuyHoSo.setVisible(hoSo.getPhieuSuaChua() == null);
+        btnHuyHoSo.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                xuLyHuyHoSo();
+            }
+        });
+        btnDoiPhuTrach = ThemeFlatLaf.taoNutPhu("Đổi NV phụ trách");
+        btnDoiPhuTrach.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                xuLyDoiNhanVienPhuTrach();
+            }
+        });
+        pnlChanTrai.add(btnHuyHoSo);
+        pnlChanTrai.add(btnDoiPhuTrach);
+
+        JPanel pnlChanPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));
+        pnlChanPhai.setOpaque(false);
         btnDong = ThemeFlatLaf.taoNutChinh("Đóng");
         btnDong.addActionListener(new ActionListener() {
             @Override
@@ -140,7 +168,10 @@ public class ChiTietXeXuongDialog extends JDialog {
                 dispose();
             }
         });
-        pnlChan.add(btnDong);
+        pnlChanPhai.add(btnDong);
+
+        pnlChan.add(pnlChanTrai, BorderLayout.WEST);
+        pnlChan.add(pnlChanPhai, BorderLayout.EAST);
         pnlGoc.add(pnlChan, BorderLayout.SOUTH);
 
         setContentPane(pnlGoc);
@@ -150,6 +181,189 @@ public class ChiTietXeXuongDialog extends JDialog {
         setSize(960, 560);
         setMinimumSize(new Dimension(900, 480));
         setLocationRelativeTo(owner);
+    }
+
+    public boolean isDaThayDoi() {
+        return daThayDoi;
+    }
+
+    private void xuLyHuyHoSo() {
+        String maPhieu = hoSo.getPhieuTiepNhan().getMaPhieu();
+        int chon = JOptionPane.showConfirmDialog(
+                this,
+                "Xác nhận hủy hồ sơ " + maPhieu + " (" + hoSo.getPhieuTiepNhan().getXe().getBienSo() + ")?\n"
+                        + "Hồ sơ chưa phát hành lệnh sửa sẽ chuyển sang Đã hủy và mở khóa xe để tiếp nhận lại sau.",
+                "Xác nhận hủy hồ sơ",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+        if (chon != JOptionPane.YES_OPTION) {
+            return;
+        }
+        btnHuyHoSo.setEnabled(false);
+        btnDoiPhuTrach.setEnabled(false);
+        Thread luong = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    xeTrongXuongDAO.huyHoSoTruocSuaChua(maPhieu);
+                    SwingUtilities.invokeLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            daThayDoi = true;
+                            JOptionPane.showMessageDialog(ChiTietXeXuongDialog.this,
+                                    "Đã hủy hồ sơ " + maPhieu + " thành công.",
+                                    "Hủy hồ sơ", JOptionPane.INFORMATION_MESSAGE);
+                            dispose();
+                        }
+                    });
+                } catch (final SQLException ex) {
+                    SwingUtilities.invokeLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            btnHuyHoSo.setEnabled(true);
+                            btnDoiPhuTrach.setEnabled(true);
+                            JOptionPane.showMessageDialog(ChiTietXeXuongDialog.this,
+                                    "Không thể hủy hồ sơ: " + ex.getMessage(),
+                                    "Lỗi hủy hồ sơ", JOptionPane.ERROR_MESSAGE);
+                        }
+                    });
+                }
+            }
+        }, "garage-huy-hoso-xuong");
+        luong.setDaemon(true);
+        luong.start();
+    }
+
+    private void xuLyDoiNhanVienPhuTrach() {
+        if (hoSo.getPhieuSuaChua() == null) {
+            moChonNhanVienVaPhanCong(PheDuyetNgoaiLeDAO.PhieuChoPhanCong.LOAI_KIEM_TRA,
+                    hoSo.getPhieuTiepNhan().getMaPhieu(), null,
+                    "Đổi Nhân viên kiểm tra phụ trách hồ sơ " + hoSo.getPhieuTiepNhan().getMaPhieu());
+            return;
+        }
+        ChiTietSuaChua mucChon = null;
+        int dongChon = tblHangMuc.getSelectedRow();
+        if (dongChon >= 0) {
+            int idx = tblHangMuc.convertRowIndexToModel(dongChon);
+            if (idx >= 0 && idx < danhSachHangMuc.size()) {
+                mucChon = danhSachHangMuc.get(idx);
+            }
+        }
+        if (mucChon == null) {
+            for (ChiTietSuaChua ct : danhSachHangMuc) {
+                if (!"HOAN_THANH".equals(ct.getTrangThaiSua())) {
+                    mucChon = ct;
+                    break;
+                }
+            }
+        }
+        if (mucChon == null || "HOAN_THANH".equals(mucChon.getTrangThaiSua())) {
+            JOptionPane.showMessageDialog(this,
+                    "Vui lòng chọn một hạng mục chưa hoàn thành trong bảng để đổi thợ phụ trách.",
+                    "Chưa chọn hạng mục", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String maKyNang = mucChon.getKyNangYeuCau() == null ? null : mucChon.getKyNangYeuCau().getMaKyNang();
+        moChonNhanVienVaPhanCong(PheDuyetNgoaiLeDAO.PhieuChoPhanCong.LOAI_SUA_CHUA,
+                mucChon.getMaChiTietSC(), maKyNang,
+                "Đổi thợ cho hạng mục " + mucChon.getMaChiTietSC() + " — " + mucChon.getTenHangMuc());
+    }
+
+    private void moChonNhanVienVaPhanCong(final String loaiViec, final String maDoiTuong,
+                                          final String maKyNang, final String tieuDe) {
+        btnDoiPhuTrach.setEnabled(false);
+        Thread luongTai = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final List<NhanVien> dsNV = phanCongDAO.layDanhSachNhanVienPhuHop(loaiViec, maKyNang);
+                    SwingUtilities.invokeLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            btnDoiPhuTrach.setEnabled(true);
+                            if (dsNV.isEmpty()) {
+                                JOptionPane.showMessageDialog(ChiTietXeXuongDialog.this,
+                                        "Không tìm thấy nhân viên đang làm việc phù hợp (đúng bộ phận/kỹ năng).",
+                                        "Đổi nhân viên phụ trách", JOptionPane.WARNING_MESSAGE);
+                                return;
+                            }
+                            String[] luaChon = new String[dsNV.size()];
+                            for (int i = 0; i < dsNV.size(); i++) {
+                                NhanVien nv = dsNV.get(i);
+                                luaChon[i] = nv.getMaNhanVien() + " — " + nv.getHoTen();
+                            }
+                            JComboBox<String> cmbNhanVien = new JComboBox<>(luaChon);
+                            JPanel pnlChon = new JPanel(new BorderLayout(0, 8));
+                            pnlChon.add(new JLabel(tieuDe + ":"), BorderLayout.NORTH);
+                            pnlChon.add(cmbNhanVien, BorderLayout.CENTER);
+                            int kq = JOptionPane.showConfirmDialog(ChiTietXeXuongDialog.this, pnlChon,
+                                    "Đổi nhân viên phụ trách", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+                            if (kq != JOptionPane.OK_OPTION) {
+                                return;
+                            }
+                            int chiSo = cmbNhanVien.getSelectedIndex();
+                            if (chiSo < 0 || chiSo >= dsNV.size()) {
+                                return;
+                            }
+                            thucHienDoiNhanVien(loaiViec, maDoiTuong, dsNV.get(chiSo));
+                        }
+                    });
+                } catch (final SQLException ex) {
+                    SwingUtilities.invokeLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            btnDoiPhuTrach.setEnabled(true);
+                            JOptionPane.showMessageDialog(ChiTietXeXuongDialog.this,
+                                    "Không tải được danh sách nhân viên: " + ex.getMessage(),
+                                    "Lỗi dữ liệu", JOptionPane.ERROR_MESSAGE);
+                        }
+                    });
+                }
+            }
+        }, "garage-load-doi-nv");
+        luongTai.setDaemon(true);
+        luongTai.start();
+    }
+
+    private void thucHienDoiNhanVien(final String loaiViec, final String maDoiTuong, final NhanVien nvMoi) {
+        btnDoiPhuTrach.setEnabled(false);
+        Thread luongLuu = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    phanCongDAO.phanCongLaiNhanVien(loaiViec, maDoiTuong, nvMoi.getMaNhanVien());
+                    SwingUtilities.invokeLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            btnDoiPhuTrach.setEnabled(true);
+                            daThayDoi = true;
+                            JOptionPane.showMessageDialog(ChiTietXeXuongDialog.this,
+                                    "Đã phân công " + maDoiTuong + " cho "
+                                            + nvMoi.getHoTen() + " (" + nvMoi.getMaNhanVien() + ").",
+                                    "Đổi nhân viên thành công", JOptionPane.INFORMATION_MESSAGE);
+                            if (hoSo.getPhieuSuaChua() != null) {
+                                taiDanhSachHangMuc();
+                            } else {
+                                dispose();
+                            }
+                        }
+                    });
+                } catch (final SQLException ex) {
+                    SwingUtilities.invokeLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            btnDoiPhuTrach.setEnabled(true);
+                            JOptionPane.showMessageDialog(ChiTietXeXuongDialog.this,
+                                    "Không thể đổi nhân viên phụ trách: " + ex.getMessage(),
+                                    "Lỗi điều phối", JOptionPane.ERROR_MESSAGE);
+                        }
+                    });
+                }
+            }
+        }, "garage-save-doi-nv");
+        luongLuu.setDaemon(true);
+        luongLuu.start();
     }
 
     private void cauHinhCot(int chiSo, int minW, int prefW, int maxW) {

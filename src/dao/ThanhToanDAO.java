@@ -133,7 +133,8 @@ public class ThanhToanDAO {
         if (maHoaDonChuan.isEmpty() || maNhanVien.isEmpty()) {
             throw new IllegalArgumentException("Hóa đơn và người thực hiện không được để trống.");
         }
-        if (!SessionNguoiDung.daDangNhap() || !"LE_TAN".equals(SessionNguoiDung.getVaiTro())
+        if (!SessionNguoiDung.daDangNhap()
+                || !"LE_TAN".equals(SessionNguoiDung.getVaiTro())
                 || !maNhanVien.equals(SessionNguoiDung.getMaNhanVien())) {
             throw new IllegalArgumentException("Chỉ Lễ tân đang đăng nhập được phép thanh toán hóa đơn.");
         }
@@ -182,6 +183,16 @@ public class ThanhToanDAO {
                         + "WHERE hd.MaPhieuSC = ? AND hd.TrangThai = 'CHO_THANH_TOAN')";
                 try (PreparedStatement ps = conn.prepareStatement(sqlCapNhatPhieu)) {
                     ps.setString(1, thongTin.maPhieuSC());
+                    ps.setString(2, thongTin.maPhieuSC());
+                    ps.executeUpdate();
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE dbo.ThongBao SET DaDoc = 1 "
+                                + "WHERE DaDoc = 0 AND Loai IN ('THANH_TOAN', 'NGOAI_LE') "
+                                + "AND MaLienKet IN (?, ?) "
+                                + "AND NguoiNhan IN (SELECT MaNhanVien FROM dbo.NhanVien WHERE BoPhan = 'LE_TAN')")) {
+                    ps.setString(1, maHoaDonChuan);
                     ps.setString(2, thongTin.maPhieuSC());
                     ps.executeUpdate();
                 }

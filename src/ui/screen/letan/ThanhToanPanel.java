@@ -305,9 +305,15 @@ public class ThanhToanPanel extends JPanel {
 
     private void ganSuKien() {
         txtTienKhachDua.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { capNhatTienThua(); }
-            @Override public void removeUpdate(DocumentEvent e) { capNhatTienThua(); }
-            @Override public void changedUpdate(DocumentEvent e) { capNhatTienThua(); }
+            @Override public void insertUpdate(DocumentEvent e) {
+                capNhatTienThua();
+            }
+            @Override public void removeUpdate(DocumentEvent e) {
+                capNhatTienThua();
+            }
+            @Override public void changedUpdate(DocumentEvent e) {
+                capNhatTienThua();
+            }
         });
         btnDungSoTien.addActionListener(e -> {
             if (!dangXuLy && hoaDon != null) {

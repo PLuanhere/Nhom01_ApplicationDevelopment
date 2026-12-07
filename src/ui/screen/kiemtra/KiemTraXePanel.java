@@ -549,13 +549,21 @@ public class KiemTraXePanel extends JPanel {
             setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
             setOpaque(false);
         }
-        public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
-        public int getScrollableUnitIncrement(Rectangle vung, int huong, int chieu) { return 16; }
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+        public int getScrollableUnitIncrement(Rectangle vung, int huong, int chieu) {
+            return 16;
+        }
         public int getScrollableBlockIncrement(Rectangle vung, int huong, int chieu) {
             return Math.max(16, vung.height - 16);
         }
-        public boolean getScrollableTracksViewportWidth() { return true; }
-        public boolean getScrollableTracksViewportHeight() { return false; }
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
     }
 
     // Tạo hàng BorderLayout trong suốt.
@@ -738,20 +746,21 @@ public class KiemTraXePanel extends JPanel {
             return khung;
         }
 
-        // Hộp chọn dùng cùng màu cho toàn bộ ô, với độ rộng theo nhãn.
+        // Hộp chọn hỗ trợ đủ 4 trạng thái kiểm tra theo chuẩn CSDL.
         private void moLuaChonTrangThai() {
             JPopupMenu menu = new JPopupMenu();
-            JMenuItem daKiemTra = new JMenuItem("Đã kiểm tra");
-            daKiemTra.setFont(ThemeFlatLaf.FONT_CHU_NHO);
-            daKiemTra.addActionListener(e -> chonTrangThai(layTrangThai() == TrangThai.CHUA_KIEM_TRA
-                    ? TrangThai.BINH_THUONG : layTrangThai()));
-            menu.add(daKiemTra);
-
-            JMenuItem chuaKiemTra = new JMenuItem("Chưa kiểm tra được");
-            chuaKiemTra.setFont(ThemeFlatLaf.FONT_CHU_NHO);
-            chuaKiemTra.addActionListener(e -> chonTrangThai(TrangThai.CHUA_KIEM_TRA));
-            menu.add(chuaKiemTra);
+            themMucTrangThai(menu, "Bình thường", TrangThai.BINH_THUONG);
+            themMucTrangThai(menu, "Cần sửa", TrangThai.CAN_SUA);
+            themMucTrangThai(menu, "Cần thay", TrangThai.CAN_THAY);
+            themMucTrangThai(menu, "Chưa kiểm tra được", TrangThai.CHUA_KIEM_TRA);
             menu.show(nutTrangThai, 0, nutTrangThai.getHeight());
+        }
+
+        private void themMucTrangThai(JPopupMenu menu, String nhan, TrangThai giaTri) {
+            JMenuItem muc = new JMenuItem(nhan);
+            muc.setFont(ThemeFlatLaf.FONT_CHU_NHO);
+            muc.addActionListener(e -> chonTrangThai(giaTri));
+            menu.add(muc);
         }
 
         // Cập nhật hàng sau khi chọn trạng thái kiểm tra.
@@ -765,9 +774,15 @@ public class KiemTraXePanel extends JPanel {
         // Đánh dấu đã sửa khi nhập tên hoặc kết quả.
         private void theoDoiVanBan(javax.swing.text.JTextComponent o) {
             o.getDocument().addDocumentListener(new DocumentListener() {
-                public void insertUpdate(DocumentEvent e) { daThayDoi(); }
-                public void removeUpdate(DocumentEvent e) { daThayDoi(); }
-                public void changedUpdate(DocumentEvent e) { daThayDoi(); }
+                public void insertUpdate(DocumentEvent e) {
+                    daThayDoi();
+                }
+                public void removeUpdate(DocumentEvent e) {
+                    daThayDoi();
+                }
+                public void changedUpdate(DocumentEvent e) {
+                    daThayDoi();
+                }
 
                 // Làm mới tiến độ các mục khách yêu cầu khi nội dung đổi.
                 private void daThayDoi() {
@@ -777,19 +792,43 @@ public class KiemTraXePanel extends JPanel {
             });
         }
 
-        // Tô vàng mục chưa kiểm tra, tô xanh ô trạng thái đã kiểm tra.
+        // Tô màu rõ ngữ nghĩa cho đủ 4 trạng thái kiểm tra.
         private void capNhatMau() {
-            boolean chuaKiemTra = layTrangThai() == TrangThai.CHUA_KIEM_TRA;
+            TrangThai tt = layTrangThai();
+            boolean chuaKiemTra = tt == TrangThai.CHUA_KIEM_TRA;
             panel.setBackground(chuaKiemTra ? ThemeFlatLaf.MAU_CAM_NEN : Color.WHITE);
-            Color mauChu = chuaKiemTra ? Color.WHITE : ThemeFlatLaf.MAU_CHINH;
-            nutTrangThai.setText(chuaKiemTra ? "Chưa kiểm tra được" : "Đã kiểm tra");
-            nutTrangThai.setBackground(chuaKiemTra ? ThemeFlatLaf.MAU_CAM_DAM : ThemeFlatLaf.MAU_CHINH_NHE);
+            String nhan;
+            Color mauNenNut;
+            Color mauChu;
+            String hexNen;
+            if (tt == TrangThai.CHUA_KIEM_TRA) {
+                nhan = "Chưa kiểm tra được";
+                mauNenNut = ThemeFlatLaf.MAU_CAM_DAM;
+                mauChu = Color.WHITE;
+                hexNen = "#D97706";
+            } else if (tt == TrangThai.CAN_THAY) {
+                nhan = "Cần thay";
+                mauNenNut = ThemeFlatLaf.MAU_DO_NEN;
+                mauChu = ThemeFlatLaf.MAU_DO_CHU;
+                hexNen = "#FEE2E2";
+            } else if (tt == TrangThai.CAN_SUA) {
+                nhan = "Cần sửa";
+                mauNenNut = ThemeFlatLaf.MAU_CAM_NEN;
+                mauChu = ThemeFlatLaf.MAU_CAM_CHU;
+                hexNen = "#FEF3C7";
+            } else {
+                nhan = "Bình thường";
+                mauNenNut = ThemeFlatLaf.MAU_CHINH_NHE;
+                mauChu = ThemeFlatLaf.MAU_CHINH;
+                hexNen = "#E2F3EB";
+            }
+            nutTrangThai.setText(nhan);
+            nutTrangThai.setBackground(mauNenNut);
             nutTrangThai.setForeground(mauChu);
             nutTrangThai.setIcon(BieuTuongUtil.iconMuiTenXuong(9, mauChu));
-            nutTrangThai.setToolTipText(nutTrangThai.getText());
-            String nen = chuaKiemTra ? "#D97706" : "#E2F3EB";
+            nutTrangThai.setToolTipText(nhan);
             nutTrangThai.putClientProperty(FlatClientProperties.STYLE, "arc: 8; focusWidth: 0; borderWidth: 0;"
-                    + " margin: 3,8,3,8; hoverBackground: " + nen + "; pressedBackground: " + nen);
+                    + " margin: 3,8,3,8; hoverBackground: " + hexNen + "; pressedBackground: " + hexNen);
             ketQua.repaint();
             ketQua.setToolTipText(chuaKiemTra ? "Lý do chưa kiểm tra" : "Kết quả kiểm tra");
         }

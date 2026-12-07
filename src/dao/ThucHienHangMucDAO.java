@@ -21,7 +21,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import session.SessionNguoiDung;
 import utils.SinhMaUtil;
 
@@ -177,7 +176,7 @@ public class ThucHienHangMucDAO {
                 khoaPhieu(ketNoi, maPhieu, maChiTiet, maTho);
                 HangMucDangSua duLieu = docHangMuc(ketNoi, maChiTiet, maTho, trangThai);
                 boolean hangMucCuoi = docHangMucConLai(ketNoi, maPhieu, maChiTiet).isEmpty();
-                boolean chuyenCaPhieu = hangMucCuoi && (!suaLai || !coPhatSinhChoDuyet(ketNoi, maPhieu));
+                boolean chuyenCaPhieu = hangMucCuoi && !coPhatSinhChoDuyet(ketNoi, maPhieu);
                 kiemTraNguoiNghiemThu(hangMucCuoi || suaLai, duLieu.nguoiKiemTra());
                 if (!suaLai) {
                     luuVatTu(ketNoi, maChiTiet, maPhieu, maTho, soLuongDung);
@@ -386,7 +385,7 @@ public class ThucHienHangMucDAO {
     private void hoanKho(Connection ketNoi, VatTuDaCap vatTu, double soLuong, String maTho) throws SQLException {
         String maVatTu = vatTu.phuTung().getMaPhuTung();
         String lyDo = "Hoàn vật tư dư khi báo hoàn tất hạng mục";
-        String maHoan = sinhMa("HVT");
+        String maHoan = SinhMaUtil.sinhMaMoi(ketNoi, "PhieuHoanVatTu", "MaPhieuHoan", "HVT-", 4);
         String sql = """
                 UPDATE dbo.PhuTung SET SoLuongTon = SoLuongTon + ?
                 OUTPUT deleted.SoLuongTon, inserted.SoLuongTon WHERE MaPhuTung = ?
@@ -408,19 +407,21 @@ public class ThucHienHangMucDAO {
                 INSERT INTO dbo.PhieuHoanVatTu (MaPhieuHoan, MaCapVatTu, MaPhuTung, SoLuongHoan, LyDo, NguoiHoan)
                 VALUES (?, ?, ?, ?, ?, ?)
                 """, maHoan, vatTu.maCap(), maVatTu, soLuong, lyDo, maTho);
+        String maBienDong = SinhMaUtil.sinhMaMoi(ketNoi, "BienDongKho", "MaBienDong", "BDK-", 4);
         ghi(ketNoi, """
                 INSERT INTO dbo.BienDongKho
                     (MaBienDong, MaPhuTung, LoaiBienDong, SoLuongThayDoi, TonTruoc, TonSau, MaChungTu, NguoiThucHien, LyDo)
                 VALUES (?, ?, 'HOAN_KHO', ?, ?, ?, ?, ?, ?)
-                """, sinhMa("BDK"), maVatTu, soLuong, tonTruoc, tonSau, maHoan, maTho, lyDo);
+                """, maBienDong, maVatTu, soLuong, tonTruoc, tonSau, maHoan, maTho, lyDo);
     }
 
     // Lưu ghi nhận theo mã hạng mục trong lịch sử thông báo của thợ, tránh đổi cấu trúc SQL.
     private void luuKetQua(Connection ketNoi, String maChiTiet, String maTho, String ketQua) throws SQLException {
+        String maThongBao = SinhMaUtil.sinhMaMoi(ketNoi, "ThongBao", "MaThongBao", "TB-", 4);
         ghi(ketNoi, """
                 INSERT INTO dbo.ThongBao (MaThongBao, NguoiNhan, TieuDe, NoiDung, Loai, MaLienKet, DaDoc)
                 VALUES (?, ?, N'Kết quả thực hiện hạng mục', ?, 'SUA_CHUA', ?, 1)
-                """, sinhMa("TB"), maTho, ketQua, maChiTiet);
+                """, maThongBao, maTho, ketQua, maChiTiet);
     }
 
     // Bỏ chấm đỏ sửa lại khi hạng mục đã được thợ báo hoàn tất.
@@ -455,7 +456,7 @@ public class ThucHienHangMucDAO {
                 UPDATE dbo.PhieuTiepNhan SET TrangThaiHoSo = 'CHO_NGHIEM_THU' WHERE MaPhieu = ?
                 """, maPhieu);
         String noiDung = "Phiếu " + maPhieu + " đã hoàn tất các hạng mục. Kết quả mục cuối: " + ketQua;
-        thongBaoDAO.taoThongBao(ketNoi, sinhMa("TB"), duLieu.nguoiKiemTra().getMaNhanVien(), "Xe chờ nghiệm thu",
+        thongBaoDAO.taoThongBao(ketNoi, duLieu.nguoiKiemTra().getMaNhanVien(), "Xe chờ nghiệm thu",
                 noiDung.substring(0, Math.min(noiDung.length(), 1000)), "NGHIEM_THU", phieu.getMaPhieuSC());
     }
 
@@ -465,7 +466,7 @@ public class ThucHienHangMucDAO {
         PhieuSuaChua phieu = muc.getPhieuSuaChua();
         String noiDung = "Phiếu " + phieu.getPhieuTiepNhan().getMaPhieu()
                 + " có hạng mục “" + muc.getTenHangMuc() + "” chờ nghiệm thu lại. Kết quả: " + ketQua;
-        thongBaoDAO.taoThongBao(ketNoi, sinhMa("TB"), duLieu.nguoiKiemTra().getMaNhanVien(),
+        thongBaoDAO.taoThongBao(ketNoi, duLieu.nguoiKiemTra().getMaNhanVien(),
                 "Hạng mục chờ nghiệm thu lại", noiDung.substring(0, Math.min(noiDung.length(), 1000)),
                 "NGHIEM_THU", phieu.getMaPhieuSC());
     }
@@ -502,7 +503,14 @@ public class ThucHienHangMucDAO {
                 }
             }
             if (maViec != null) {
-                thongBaoDAO.taoThongBao(ketNoi, sinhMa("TB"), maTho, "Có hạng mục mới được giao",
+                try (PreparedStatement lenhDoc = ketNoi.prepareStatement(
+                        "UPDATE dbo.ThongBao SET DaDoc = 1 WHERE NguoiNhan = ? AND MaLienKet = ? "
+                                + "AND Loai = 'HANG_CHO' AND DaDoc = 0")) {
+                    lenhDoc.setString(1, maTho);
+                    lenhDoc.setString(2, maViec);
+                    lenhDoc.executeUpdate();
+                }
+                thongBaoDAO.taoThongBao(ketNoi, maTho, "Có hạng mục mới được giao",
                         "Hạng mục " + maViec + " đã được đưa ra khỏi hàng chờ.", "SUA_CHUA", maViec);
             }
         }
@@ -532,10 +540,5 @@ public class ThucHienHangMucDAO {
     private LocalDateTime docThoiDiem(ResultSet dong, String cot) throws SQLException {
         Timestamp thoiDiem = dong.getTimestamp(cot);
         return thoiDiem == null ? null : thoiDiem.toLocalDateTime();
-    }
-
-    // Dùng tiền tố chứng từ hiện tại và giữ mã trong giới hạn 30 ký tự.
-    private String sinhMa(String tienTo) {
-        return tienTo + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
     }
 }

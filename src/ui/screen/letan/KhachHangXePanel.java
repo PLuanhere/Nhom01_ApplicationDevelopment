@@ -44,54 +44,94 @@ public class KhachHangXePanel extends JPanel {
     private boolean dangTai;
 
     public KhachHangXePanel(Consumer<Xe> moLichSu, Consumer<Xe> tiepNhan) {
-        setLayout(new BorderLayout(12, 12)); setBackground(ThemeFlatLaf.MAU_NEN_APP);
+        setLayout(new BorderLayout(12, 12));
+        setBackground(ThemeFlatLaf.MAU_NEN_APP);
         setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
-        JButton btnThem = ThemeFlatLaf.taoNutChinh("+ Thêm khách"); btnThem.addActionListener(e -> suaKhach(false));
-        JButton btnMoi = ThemeFlatLaf.taoNutPhu("Làm mới"); btnMoi.addActionListener(e -> lamMoi());
+        JButton btnThem = ThemeFlatLaf.taoNutChinh("+ Thêm khách");
+        btnThem.addActionListener(e -> suaKhach(false));
+        JButton btnMoi = ThemeFlatLaf.taoNutPhu("Làm mới");
+        btnMoi.addActionListener(e -> lamMoi());
         add(GiaoDienLeTan.dau("Khách hàng & xe", btnMoi, btnThem), BorderLayout.NORTH);
-        JPanel pnlNoiDung = new JPanel(new GridLayout(1, 2, 12, 0)); pnlNoiDung.setOpaque(false);
+        JPanel pnlNoiDung = new JPanel(new GridLayout(1, 2, 12, 0));
+        pnlNoiDung.setOpaque(false);
         // Hai bảng hẹp đã có dòng tổng riêng; giữ thanh dùng chung chỉ với bộ chuyển trang.
         for (PhanTrangPanel pnl : new PhanTrangPanel[] { pnlTrangKhach, pnlTrangXe }) {
             for (java.awt.Component c : pnl.getComponents()) {
-                if (c instanceof JLabel) { c.setVisible(false); }
+                if (c instanceof JLabel) {
+                    c.setVisible(false);
+                }
             }
         }
         JButton btnTimKhach = ThemeFlatLaf.taoNutPhu("Tìm khách");
         dongBoChieuCaoTimKiem(txtTimKhach, btnTimKhach);
-        btnTimKhach.addActionListener(e -> { trangKhach = 1; taiKhach(); });
-        txtTimKhach.addActionListener(e -> { trangKhach = 1; taiKhach(); });
-        JButton btnSuaKhach = ThemeFlatLaf.taoNutPhu("Sửa khách"); btnSuaKhach.addActionListener(e -> suaKhach(true));
-        JPanel pnlKhach = new JPanel(new BorderLayout(0, 8)); pnlKhach.setOpaque(false);
+        btnTimKhach.addActionListener(e -> {
+            trangKhach = 1; taiKhach();
+        });
+        txtTimKhach.addActionListener(e -> {
+            trangKhach = 1; taiKhach();
+        });
+        JButton btnSuaKhach = ThemeFlatLaf.taoNutPhu("Sửa khách");
+        btnSuaKhach.addActionListener(e -> suaKhach(true));
+        JPanel pnlKhach = new JPanel(new BorderLayout(0, 8));
+        pnlKhach.setOpaque(false);
         pnlKhach.add(GiaoDienLeTan.hang(txtTimKhach, btnTimKhach, btnSuaKhach), BorderLayout.NORTH);
         pnlKhach.add(GiaoDienLeTan.cuon(tblKhach), BorderLayout.CENTER);
-        JPanel pnlCuoiKhach = new JPanel(new BorderLayout(0, 8)); pnlCuoiKhach.setOpaque(false);
-        pnlCuoiKhach.add(lblKhach, BorderLayout.NORTH); pnlCuoiKhach.add(pnlTrangKhach, BorderLayout.SOUTH);
+        JPanel pnlCuoiKhach = new JPanel(new BorderLayout(0, 8));
+        pnlCuoiKhach.setOpaque(false);
+        pnlCuoiKhach.add(lblKhach, BorderLayout.NORTH);
+        pnlCuoiKhach.add(pnlTrangKhach, BorderLayout.SOUTH);
         pnlKhach.add(pnlCuoiKhach, BorderLayout.SOUTH);
         pnlNoiDung.add(GiaoDienLeTan.the("1. Chọn khách hàng", pnlKhach));
         JButton btnTimXe = ThemeFlatLaf.taoNutPhu("Tìm xe");
         dongBoChieuCaoTimKiem(txtTimXe, btnTimXe);
-        btnTimXe.addActionListener(e -> { trangXe = 1; taiXe(); });
-        txtTimXe.addActionListener(e -> { trangXe = 1; taiXe(); });
-        JButton btnThemXe = ThemeFlatLaf.taoNutPhu("+ Thêm xe"); btnThemXe.addActionListener(e -> suaXe(false));
-        JButton btnSuaXe = ThemeFlatLaf.taoNutPhu("Sửa xe"); btnSuaXe.addActionListener(e -> suaXe(true));
+        btnTimXe.addActionListener(e -> {
+            trangXe = 1; taiXe();
+        });
+        txtTimXe.addActionListener(e -> {
+            trangXe = 1; taiXe();
+        });
+        JButton btnThemXe = ThemeFlatLaf.taoNutPhu("+ Thêm xe");
+        btnThemXe.addActionListener(e -> suaXe(false));
+        JButton btnSuaXe = ThemeFlatLaf.taoNutPhu("Sửa xe");
+        btnSuaXe.addActionListener(e -> suaXe(true));
         JButton btnLichSu = ThemeFlatLaf.taoNutChinh("Lịch sử / xe quay lại");
-        btnLichSu.addActionListener(e -> { Xe chon = xeChon(); if (chon != null) { moLichSu.accept(chon); } });
+        btnLichSu.addActionListener(e -> {
+            Xe chon = xeChon(); if (chon != null) {
+                moLichSu.accept(chon);
+            }
+        });
         JButton btnNhan = ThemeFlatLaf.taoNutPhu("Tiếp nhận mới");
-        btnNhan.addActionListener(e -> { Xe chon = xeChon(); if (chon != null) { tiepNhan.accept(chon); } });
-        JPanel pnlXe = new JPanel(new BorderLayout(0, 8)); pnlXe.setOpaque(false);
-        JPanel pnlDauXe = new JPanel(new GridLayout(0, 1, 0, 5)); pnlDauXe.setOpaque(false);
-        pnlDauXe.add(GiaoDienLeTan.hang(txtTimXe, btnTimXe)); pnlDauXe.add(GiaoDienLeTan.hang(btnThemXe, btnSuaXe, btnNhan));
-        pnlXe.add(pnlDauXe, BorderLayout.NORTH); pnlXe.add(GiaoDienLeTan.cuon(tblXe), BorderLayout.CENTER);
-        JPanel pnlCuoiXe = new JPanel(new BorderLayout(0, 6)); pnlCuoiXe.setOpaque(false);
+        btnNhan.addActionListener(e -> {
+            Xe chon = xeChon(); if (chon != null) {
+                tiepNhan.accept(chon);
+            }
+        });
+        JPanel pnlXe = new JPanel(new BorderLayout(0, 8));
+        pnlXe.setOpaque(false);
+        JPanel pnlDauXe = new JPanel(new GridLayout(0, 1, 0, 5));
+        pnlDauXe.setOpaque(false);
+        pnlDauXe.add(GiaoDienLeTan.hang(txtTimXe, btnTimXe));
+        pnlDauXe.add(GiaoDienLeTan.hang(btnThemXe, btnSuaXe, btnNhan));
+        pnlXe.add(pnlDauXe, BorderLayout.NORTH);
+        pnlXe.add(GiaoDienLeTan.cuon(tblXe), BorderLayout.CENTER);
+        JPanel pnlCuoiXe = new JPanel(new BorderLayout(0, 6));
+        pnlCuoiXe.setOpaque(false);
         pnlCuoiXe.add(GiaoDienLeTan.hang(lblXe, btnLichSu), BorderLayout.NORTH);
-        pnlCuoiXe.add(pnlTrangXe, BorderLayout.SOUTH); pnlXe.add(pnlCuoiXe, BorderLayout.SOUTH);
+        pnlCuoiXe.add(pnlTrangXe, BorderLayout.SOUTH);
+        pnlXe.add(pnlCuoiXe, BorderLayout.SOUTH);
         pnlNoiDung.add(GiaoDienLeTan.the("2. Xe của khách đã chọn", pnlXe));
         add(pnlNoiDung, BorderLayout.CENTER);
         add(new JLabel("Tra cứu bằng một phần thông tin. Lịch sử giữ nguyên chứng từ; xe quay lại mở phiếu mới từ hồ sơ gốc."), BorderLayout.SOUTH);
-        pnlTrangKhach.datSuKienChuyenTrang(p -> { trangKhach = p; taiKhach(); });
-        pnlTrangXe.datSuKienChuyenTrang(p -> { trangXe = p; taiXe(); });
+        pnlTrangKhach.datSuKienChuyenTrang(p -> {
+            trangKhach = p; taiKhach();
+        });
+        pnlTrangXe.datSuKienChuyenTrang(p -> {
+            trangXe = p; taiXe();
+        });
         tblKhach.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting() && !dangTai) { trangXe = 1; taiXe(); }
+            if (!e.getValueIsAdjusting() && !dangTai) {
+                trangXe = 1; taiXe();
+            }
         });
         tblXe.getSelectionModel().addListSelectionListener(e -> {
             boolean coXe = tblXe.getSelectedRow() >= 0;
@@ -101,8 +141,13 @@ public class KhachHangXePanel extends JPanel {
             boolean coKhach = tblKhach.getSelectedRow() >= 0;
             btnSuaKhach.setEnabled(coKhach); btnThemXe.setEnabled(coKhach); txtTimXe.setEnabled(coKhach); btnTimXe.setEnabled(coKhach);
         });
-        btnSuaKhach.setEnabled(false); btnThemXe.setEnabled(false); btnTimXe.setEnabled(false); txtTimXe.setEnabled(false);
-        btnSuaXe.setEnabled(false); btnLichSu.setEnabled(false); btnNhan.setEnabled(false);
+        btnSuaKhach.setEnabled(false);
+        btnThemXe.setEnabled(false);
+        btnTimXe.setEnabled(false);
+        txtTimXe.setEnabled(false);
+        btnSuaXe.setEnabled(false);
+        btnLichSu.setEnabled(false);
+        btnNhan.setEnabled(false);
     }
 
     private static void dongBoChieuCaoTimKiem(JTextField txt, JButton nut) {
@@ -112,35 +157,58 @@ public class KhachHangXePanel extends JPanel {
         txt.setMinimumSize(new Dimension(txt.getMinimumSize().width, cao));
     }
 
-    public void lamMoi() { taiKhach(); }
+    public void lamMoi() {
+        taiKhach();
+    }
 
     private void taiKhach() {
         dangTai = true;
         try {
-            KhachHangDAO dao = new KhachHangDAO(); int tong = dao.dem(txtTimKhach.getText());
+            KhachHangDAO dao = new KhachHangDAO();
+            int tong = dao.dem(txtTimKhach.getText());
             trangKhach = Math.max(1, Math.min(trangKhach, (tong + 9) / 10));
-            khach = dao.layTrang(txtTimKhach.getText(), trangKhach); mauKhach.setRowCount(0);
-            for (KhachHang k : khach) { mauKhach.addRow(new Object[] { k.getMaKhachHang(), k.getHoTen(), k.getSoDienThoai(), k.getEmail() }); }
+            khach = dao.layTrang(txtTimKhach.getText(), trangKhach);
+            mauKhach.setRowCount(0);
+            for (KhachHang k : khach) {
+                mauKhach.addRow(new Object[] { k.getMaKhachHang(), k.getHoTen(), k.getSoDienThoai(), k.getEmail() });
+            }
             pnlTrangKhach.capNhatDuLieu(trangKhach, tong);
             lblKhach.setText(tong == 0 ? "Không tìm thấy khách phù hợp." : tong + " khách · 10 dòng/trang · Chọn khách để xem xe.");
         } catch (SQLException | RuntimeException ex) {
-            mauKhach.setRowCount(0); khach = new ArrayList<>(); pnlTrangKhach.capNhatDuLieu(1, 0);
-            lblKhach.setText("Không tải được khách. Bấm Làm mới."); lblKhach.setToolTipText(ex.getMessage());
-        } finally { dangTai = false; taiXe(); }
+            mauKhach.setRowCount(0);
+            khach = new ArrayList<>();
+            pnlTrangKhach.capNhatDuLieu(1, 0);
+            lblKhach.setText("Không tải được khách. Bấm Làm mới.");
+            lblKhach.setToolTipText(ex.getMessage());
+        } finally {
+            dangTai = false;
+            taiXe();
+        }
     }
 
     private void taiXe() {
-        mauXe.setRowCount(0); xe = new ArrayList<>();
+        mauXe.setRowCount(0);
+        xe = new ArrayList<>();
         KhachHang k = khachChon();
-        if (k == null) { pnlTrangXe.capNhatDuLieu(1, 0); lblXe.setText("Chọn khách hàng trước."); return; }
+        if (k == null) {
+            pnlTrangXe.capNhatDuLieu(1, 0);
+            lblXe.setText("Chọn khách hàng trước.");
+            return;
+        }
         try {
-            XeDAO dao = new XeDAO(); int tong = dao.dem(k, txtTimXe.getText());
+            XeDAO dao = new XeDAO();
+            int tong = dao.dem(k, txtTimXe.getText());
             trangXe = Math.max(1, Math.min(trangXe, (tong + 9) / 10));
             xe = dao.layTrang(k, txtTimXe.getText(), trangXe);
-            for (Xe x : xe) { mauXe.addRow(new Object[] { x.getBienSo(), x.ghepTenXe(), x.getNamSX(), x.getMauXe() }); }
+            for (Xe x : xe) {
+                mauXe.addRow(new Object[] { x.getBienSo(), x.ghepTenXe(), x.getNamSX(), x.getMauXe() });
+            }
             pnlTrangXe.capNhatDuLieu(trangXe, tong);
             lblXe.setText(tong == 0 ? "Không có xe phù hợp." : tong + " xe · 10 dòng/trang.");
-        } catch (SQLException | RuntimeException ex) { lblXe.setText("Không tải được xe."); lblXe.setToolTipText(ex.getMessage()); }
+        } catch (SQLException | RuntimeException ex) {
+            lblXe.setText("Không tải được xe.");
+            lblXe.setToolTipText(ex.getMessage());
+        }
     }
 
     private KhachHang khachChon() {
@@ -155,18 +223,33 @@ public class KhachHangXePanel extends JPanel {
 
     private void suaKhach(boolean sua) {
         KhachHang cu = sua ? khachChon() : null;
-        if (sua && cu == null) { return; }
-        ThemKhachHangDialog win = new ThemKhachHangDialog(SwingUtilities.getWindowAncestor(this), cu); win.setVisible(true);
+        if (sua && cu == null) {
+            return;
+        }
+        ThemKhachHangDialog win = new ThemKhachHangDialog(SwingUtilities.getWindowAncestor(this), cu);
+        win.setVisible(true);
         if (win.getKetQua() != null) {
-            txtTimKhach.setText(win.getKetQua().getMaKhachHang()); trangKhach = 1; taiKhach();
-            if (!khach.isEmpty()) { tblKhach.setRowSelectionInterval(0, 0); }
+            txtTimKhach.setText(win.getKetQua().getMaKhachHang());
+            trangKhach = 1;
+            taiKhach();
+            if (!khach.isEmpty()) {
+                tblKhach.setRowSelectionInterval(0, 0);
+            }
         }
     }
 
     private void suaXe(boolean sua) {
-        KhachHang k = khachChon(); Xe cu = sua ? xeChon() : null;
-        if (k == null || (sua && cu == null)) { return; }
-        ThemXeDialog win = new ThemXeDialog(SwingUtilities.getWindowAncestor(this), k, cu); win.setVisible(true);
-        if (win.getKetQua() != null) { txtTimXe.setText(win.getKetQua().getBienSo()); trangXe = 1; taiXe(); }
+        KhachHang k = khachChon();
+        Xe cu = sua ? xeChon() : null;
+        if (k == null || (sua && cu == null)) {
+            return;
+        }
+        ThemXeDialog win = new ThemXeDialog(SwingUtilities.getWindowAncestor(this), k, cu);
+        win.setVisible(true);
+        if (win.getKetQua() != null) {
+            txtTimXe.setText(win.getKetQua().getBienSo());
+            trangXe = 1;
+            taiXe();
+        }
     }
 }
