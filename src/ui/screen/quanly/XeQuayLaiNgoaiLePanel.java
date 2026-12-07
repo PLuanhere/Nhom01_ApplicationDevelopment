@@ -180,7 +180,7 @@ public class XeQuayLaiNgoaiLePanel extends JPanel {
         btnQuayLai = ThemeFlatLaf.taoNutPhu("← Quay lại danh sách");
         lblTieuDeChiTiet = new JLabel("Xử lý ngoại lệ xe quay lại");
         lblBadgeTrangThaiCT = new NhanBoGocLabel("Chờ Quản lý duyệt", 8,
-                ThemeFlatLaf.MAU_CAM_NEN, ThemeFlatLaf.MAU_CAM_CHU, ThemeFlatLaf.MAU_CAM_VIEN, 5, 12);
+                null, ThemeFlatLaf.MAU_CAM_CHU, null, 5, 12);
         lblTieuDePhanAnh = new JLabel("Phản ánh của khách hàng");
         txaPhanAnhKhach = taoOChiDocNhieuDong();
         lblTieuDeKetLuan = new JLabel("Kết luận của NV Kiểm tra");
@@ -552,10 +552,10 @@ public class XeQuayLaiNgoaiLePanel extends JPanel {
         pnlNoiDungTrai.setBackground(Color.WHITE);
 
         pnlNoiDungTrai.add(taoKhoiThongTin(lblTieuDePhanAnh, txaPhanAnhKhach,
-                ThemeFlatLaf.MAU_NEN_THE_MOI, ThemeFlatLaf.MAU_VIEN));
+                Color.WHITE, ThemeFlatLaf.MAU_VIEN));
         pnlNoiDungTrai.add(Box.createVerticalStrut(10));
         pnlNoiDungTrai.add(taoKhoiThongTin(lblTieuDeKetLuan, txaKetLuanKiemTra,
-                ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN, ThemeFlatLaf.MAU_XANH_HUONG_DAN_VIEN));
+                Color.WHITE, ThemeFlatLaf.MAU_VIEN));
         pnlNoiDungTrai.add(Box.createVerticalStrut(14));
 
         JLabel lblChonQD = new JLabel("Chọn quyết định của Quản lý *");
@@ -727,7 +727,7 @@ public class XeQuayLaiNgoaiLePanel extends JPanel {
 
     private TheBoGocPanel taoBannerQuyTacBaoHanh() {
         TheBoGocPanel pnl = new TheBoGocPanel(new BorderLayout(8, 0), 8,
-                ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN, ThemeFlatLaf.MAU_XANH_HUONG_DAN_VIEN) {
+                Color.WHITE, ThemeFlatLaf.MAU_VIEN) {
             private static final long serialVersionUID = 1L;
 
             @Override
@@ -1127,13 +1127,13 @@ public class XeQuayLaiNgoaiLePanel extends JPanel {
 
         if (hs.isChoDuyet()) {
             lblBadgeTrangThaiCT.setText("Cần Quản lý phê duyệt");
-            lblBadgeTrangThaiCT.capNhatMau(ThemeFlatLaf.MAU_CAM_NEN, ThemeFlatLaf.MAU_CAM_CHU, ThemeFlatLaf.MAU_CAM_VIEN);
+            lblBadgeTrangThaiCT.capNhatMau(null, ThemeFlatLaf.MAU_CAM_CHU, null);
         } else if ("DA_DUYET".equals(hs.getTrangThaiDuyet())) {
             lblBadgeTrangThaiCT.setText("Đã phê duyệt bảo hành 0 đ");
-            lblBadgeTrangThaiCT.capNhatMau(ThemeFlatLaf.MAU_CHINH_NHE, ThemeFlatLaf.MAU_CHINH, ThemeFlatLaf.MAU_CHINH_VIEN);
+            lblBadgeTrangThaiCT.capNhatMau(null, ThemeFlatLaf.MAU_CHINH, null);
         } else {
             lblBadgeTrangThaiCT.setText("Đã xử lý (Không miễn thu)");
-            lblBadgeTrangThaiCT.capNhatMau(ThemeFlatLaf.MAU_NEN_CHI_DOC, ThemeFlatLaf.MAU_CHU_PHU, ThemeFlatLaf.MAU_VIEN);
+            lblBadgeTrangThaiCT.capNhatMau(null, ThemeFlatLaf.MAU_CHU_PHU, null);
         }
 
         String ngayNhan = ptn.getThoiGianNhan() == null ? "" : " · " + DinhDangUtil.dinhDangNgay(ptn.getThoiGianNhan().toLocalDate());
@@ -1366,34 +1366,22 @@ public class XeQuayLaiNgoaiLePanel extends JPanel {
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                        boolean hasFocus, int row, int column) {
             String tt = value == null ? "" : value.toString();
-            Color nen;
             Color chu;
-            Color vien;
             if ("Đã phê duyệt".equals(tt)) {
-                nen = ThemeFlatLaf.MAU_CHINH_NHE;
                 chu = ThemeFlatLaf.MAU_CHINH;
-                vien = ThemeFlatLaf.MAU_CHINH_VIEN;
             } else if ("Từ chối miễn thu".equals(tt)) {
-                nen = ThemeFlatLaf.MAU_NEN_CHI_DOC;
                 chu = ThemeFlatLaf.MAU_CHU_PHU;
-                vien = ThemeFlatLaf.MAU_VIEN;
             } else {
-                nen = ThemeFlatLaf.MAU_CAM_NEN;
                 chu = ThemeFlatLaf.MAU_CAM_CHU;
-                vien = ThemeFlatLaf.MAU_CAM_VIEN;
             }
-            JPanel pnl = new JPanel(new BorderLayout());
-            pnl.setBackground(Color.WHITE);
-            pnl.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
-            pnl.setToolTipText(tt);
-            JPanel pnlGiua = new JPanel(new GridBagLayout());
-            pnlGiua.setOpaque(false);
-            NhanBoGocLabel pill = new NhanBoGocLabel(tt, 6, nen, chu, vien, 4, 8);
-            pill.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
-            pill.setToolTipText(tt);
-            pnlGiua.add(pill);
-            pnl.add(pnlGiua, BorderLayout.WEST);
-            return pnl;
+            JLabel lbl = new JLabel(tt);
+            lbl.setOpaque(true);
+            lbl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
+            lbl.setForeground(chu);
+            lbl.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+            lbl.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
+            lbl.setToolTipText(tt);
+            return lbl;
         }
     }
 

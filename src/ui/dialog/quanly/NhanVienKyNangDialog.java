@@ -413,7 +413,7 @@ public class NhanVienKyNangDialog extends JDialog {
 
     private TheBoGocPanel taoBannerTaiKhoan() {
         TheBoGocPanel pnlBanner = new TheBoGocPanel(new BorderLayout(10, 0), 8,
-                ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN, ThemeFlatLaf.MAU_XANH_HUONG_DAN_VIEN);
+                Color.WHITE, ThemeFlatLaf.MAU_VIEN);
         pnlBanner.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
         pnlBanner.setAlignmentX(LEFT_ALIGNMENT);
 

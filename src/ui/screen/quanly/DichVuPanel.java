@@ -42,7 +42,6 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 import session.SessionNguoiDung;
-import ui.component.NhanBoGocLabel;
 import ui.component.PhanTrangPanel;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
@@ -507,17 +506,15 @@ public class DichVuPanel extends JPanel {
                                                        boolean hasFocus, int row, int column) {
             String nhan = value == null ? "" : value.toString();
             boolean dangApDung = "Đang áp dụng".equals(nhan);
-            Color nen = dangApDung ? ThemeFlatLaf.MAU_CHINH_NHE : ThemeFlatLaf.MAU_NEN_CHI_DOC;
             Color chu = dangApDung ? ThemeFlatLaf.MAU_CHINH : ThemeFlatLaf.MAU_CHU_PHU;
-            Color vien = dangApDung ? ThemeFlatLaf.MAU_CHINH_VIEN : ThemeFlatLaf.MAU_VIEN;
-
-            JPanel pnl = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 11));
-            pnl.setBackground(Color.WHITE);
-            pnl.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
-            NhanBoGocLabel pill = new NhanBoGocLabel(nhan, 6, nen, chu, vien, 4, 10);
-            pill.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
-            pnl.add(pill);
-            return pnl;
+            JLabel lbl = new JLabel(nhan);
+            lbl.setOpaque(true);
+            lbl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
+            lbl.setForeground(chu);
+            lbl.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+            lbl.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
+            lbl.setToolTipText(nhan);
+            return lbl;
         }
     }
 

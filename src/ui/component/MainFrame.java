@@ -327,7 +327,7 @@ public class MainFrame extends JFrame {
         return true;
     }
 
-    // Mở màn con 03.2 và giữ mục Việc của tôi được chọn trên sidebar.
+    // Mở màn con 03.2 và giữ mục Tổng quan sửa chữa được chọn trên sidebar.
     private void moThucHienHangMuc(String maChiTiet) {
         cardLayout.show(pnlNoiDung, "SC_THUC_HIEN");
         sidebarPanel.chonMenu("SC_VIEC");
@@ -765,8 +765,8 @@ public class MainFrame extends JFrame {
                     "Mở nghiệm thu", "Hậu",
                     "Khi 100% hạng mục Đạt, hồ sơ sẽ tự động chuyển về Lễ tân để lập hóa đơn.", false);
         } else if ("NHAN_VIEN_SUA_CHUA".equals(vaiTro)) {
-            themMuc(ds, "SC_VIEC", "Việc của tôi", "03.1–03.3",
-                    "Danh sách hạng mục được phân công · " + taiKhoan.getHoTen(),
+            themMuc(ds, "SC_VIEC", "Tổng quan", "03.1–03.3",
+                    "Tổng quan sửa chữa · " + taiKhoan.getHoTen(),
                     "Chỉ hiển thị các hạng mục khách đã duyệt. Ưu tiên xử lý mục Sửa lại (đỏ) và Việc mới (chấm đỏ).",
                     "Cập nhật tiến độ", "Hậu",
                     "Bấm Bắt đầu sửa để ghi vật tư thực dùng/hoàn kho số lẻ (VD 3,5 lít) hoặc báo hư hỏng phát sinh.", false);
@@ -780,7 +780,7 @@ public class MainFrame extends JFrame {
                     "Tổng quan vận hành xưởng",
                     "Theo dõi tức thì xe đang xử lý, xe trễ hẹn (màu đỏ), vật tư sắp hết (màu cam) và doanh thu thực thu.",
                     "", "Luân",
-                    "Bấm vào các thẻ cảnh báo màu đỏ/cam để xử lý ngay xe trễ hẹn và nhập kho vật tư thiếu.", true);
+                    "Bấm vào các thẻ có chữ cảnh báo đỏ/cam để xử lý xe trễ hẹn và vật tư thiếu.", true);
             themMuc(ds, "QL_XE_XUONG", "Xe trong xưởng", "04.2",
                     "Theo dõi xe trong xưởng & trễ hẹn",
                     "Giám sát toàn bộ xe đang tiếp nhận, kiểm tra, sửa chữa và cảnh báo quá giờ hẹn giao.",
