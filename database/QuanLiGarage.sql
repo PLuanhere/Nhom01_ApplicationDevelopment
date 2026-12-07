@@ -7,6 +7,10 @@
 -- Chuan thiet ke moi (Figma Trang 6 - 4 vai tro: LE_TAN, NHAN_VIEN_KIEM_TRA,
 -- NHAN_VIEN_SUA_CHUA, QUAN_LY).
 -- Khong dung Stored Procedure / Trigger phuc tap; logic & Transaction o Java DAO.
+-- DonGia/GiaBan la gia CHUA VAT. ThueSuatVAT BIGINT = phan tram * 1000 (8.25% = 8250).
+-- VAT 0..100000, chia het cho 10: giao dien van chi cho toi da hai chu so le phan tram.
+-- DEFAULT VAT 0 ho tro legacy, khong tu phan loai thue. Quan ly/ke toan phai xac nhan muc ap dung.
+-- CANH BAO: script nay XOA DB de tao moi. DB dang dung: chay migration, khong chay script nay.
 -- ============================================================================
 
 USE master;
@@ -168,11 +172,13 @@ CREATE TABLE dbo.DichVu (
     MaKyNang          VARCHAR(20)    NULL,
     DonViTinh         NVARCHAR(30)   NOT NULL DEFAULT N'Lần',
     DonGia            BIGINT         NOT NULL,
+    ThueSuatVAT        BIGINT         NOT NULL CONSTRAINT DF_DichVu_VAT DEFAULT 0,
     ThoiGianDuKienPhut INT           NOT NULL DEFAULT 30,
     MoTa              NVARCHAR(1000) NOT NULL DEFAULT N'',
     HoatDong          BIT            NOT NULL DEFAULT 1,
     CONSTRAINT FK_DichVu_KyNang   FOREIGN KEY (MaKyNang) REFERENCES dbo.KyNang(MaKyNang),
     CONSTRAINT CK_DichVu_DonGia   CHECK (DonGia >= 0),
+    CONSTRAINT CK_DichVu_VAT      CHECK (ThueSuatVAT BETWEEN 0 AND 100000 AND ThueSuatVAT % 10 = 0),
     CONSTRAINT CK_DichVu_ThoiGian CHECK (ThoiGianDuKienPhut > 0)
 );
 GO
@@ -185,6 +191,7 @@ CREATE TABLE dbo.PhuTung (
     DonViTinh     NVARCHAR(20)   NOT NULL,
     GiaNhap       BIGINT         NOT NULL DEFAULT 0,
     GiaBan        BIGINT         NOT NULL DEFAULT 0,
+    ThueSuatVAT    BIGINT         NOT NULL CONSTRAINT DF_PhuTung_VAT DEFAULT 0,
     SoLuongTon    DECIMAL(10,2)  NOT NULL DEFAULT 0,
     SoLuongGiuCho DECIMAL(10,2)  NOT NULL DEFAULT 0,
     MucToiThieu   DECIMAL(10,2)  NOT NULL DEFAULT 0,
@@ -192,6 +199,7 @@ CREATE TABLE dbo.PhuTung (
     HoatDong      BIT            NOT NULL DEFAULT 1,
     CONSTRAINT CK_PhuTung_DonVi     CHECK (DonViTinh IN (N'cái', N'bộ', N'lít', N'chai')),
     CONSTRAINT CK_PhuTung_Gia       CHECK (GiaNhap >= 0 AND GiaBan >= 0),
+    CONSTRAINT CK_PhuTung_VAT       CHECK (ThueSuatVAT BETWEEN 0 AND 100000 AND ThueSuatVAT % 10 = 0),
     CONSTRAINT CK_PhuTung_Ton       CHECK (SoLuongTon >= 0 AND SoLuongGiuCho >= 0 AND SoLuongGiuCho <= SoLuongTon AND MucToiThieu >= 0),
     CONSTRAINT CK_PhuTung_SoNguyen  CHECK (DonViTinh = N'lít' OR (SoLuongTon % 1 = 0 AND SoLuongGiuCho % 1 = 0 AND MucToiThieu % 1 = 0))
 );
@@ -305,12 +313,14 @@ CREATE TABLE dbo.ChiTietBaoGia (
     SoLuong        DECIMAL(10,2) NOT NULL,
     DonGia         BIGINT        NOT NULL,
     DaChon         BIT           NOT NULL DEFAULT 1,
+    ThueSuatVAT     BIGINT        NOT NULL CONSTRAINT DF_CTBG_VAT DEFAULT 0,
     GhiChu         NVARCHAR(500) NOT NULL DEFAULT N'',
     CONSTRAINT FK_CTBG_BaoGia   FOREIGN KEY (MaBaoGia)       REFERENCES dbo.BaoGia(MaBaoGia),
     CONSTRAINT FK_CTBG_DichVu   FOREIGN KEY (MaDichVu)       REFERENCES dbo.DichVu(MaDichVu),
     CONSTRAINT FK_CTBG_PhuTung  FOREIGN KEY (MaPhuTung)      REFERENCES dbo.PhuTung(MaPhuTung),
     CONSTRAINT FK_CTBG_KyNang   FOREIGN KEY (MaKyNangYeuCau) REFERENCES dbo.KyNang(MaKyNang),
     CONSTRAINT CK_CTBG_Loai     CHECK (LoaiHangMuc IN ('DICH_VU', 'PHU_TUNG')),
+    CONSTRAINT CK_CTBG_VAT      CHECK (ThueSuatVAT BETWEEN 0 AND 100000 AND ThueSuatVAT % 10 = 0),
     CONSTRAINT CK_CTBG_HopLe    CHECK (SoLuong > 0 AND DonGia >= 0)
 );
 GO
@@ -475,8 +485,10 @@ CREATE TABLE dbo.ChiTietHoaDon (
     DonViTinh   NVARCHAR(30)  NOT NULL,
     SoLuong     DECIMAL(10,2) NOT NULL,
     DonGia      BIGINT        NOT NULL,
+    ThueSuatVAT  BIGINT        NOT NULL CONSTRAINT DF_CTHD_VAT DEFAULT 0,
     CONSTRAINT FK_CTHD_HoaDon FOREIGN KEY (MaHoaDon) REFERENCES dbo.HoaDon(MaHoaDon),
     CONSTRAINT CK_CTHD_Loai   CHECK (LoaiDong IN ('CONG_SUA_CHUA', 'PHU_TUNG', 'PHAT_SINH')),
+    CONSTRAINT CK_CTHD_VAT    CHECK (ThueSuatVAT BETWEEN 0 AND 100000 AND ThueSuatVAT % 10 = 0),
     CONSTRAINT CK_CTHD_HopLe  CHECK (SoLuong > 0 AND DonGia >= 0)
 );
 GO
@@ -581,6 +593,7 @@ SELECT
     DonViTinh,
     GiaNhap,
     GiaBan,
+    ThueSuatVAT,
     SoLuongTon,
     SoLuongGiuCho,
     CAST(SoLuongTon - SoLuongGiuCho AS DECIMAL(10,2)) AS TonKhaDung,
@@ -591,6 +604,11 @@ SELECT
 FROM dbo.PhuTung;
 GO
 
+-- HALF_UP tung dong (du lieu khong am), VAT tinh tren base da tron.
+-- SoLuong(10,2) * DonGia(19,0) -> DECIMAL(30,2), chinh xac truoc ROUND.
+-- Base(19,0) * VAT(6,0) / divisor(6,0) -> DECIMAL(33,7): khong bi giam scale,
+-- khong nhan BIGINT gay overflow trung gian. SUM decimal(38,0), chi cast BIGINT o dau ra.
+-- Neu tien dong/tong vuot long thi truy van bao loi, khong cat/cap/tra NULL am tham.
 CREATE VIEW dbo.vw_TongTienHoaDon AS
 SELECT
     hd.MaHoaDon,
@@ -602,9 +620,15 @@ SELECT
     hd.TrangThai,
     hd.NguoiLap,
     hd.ThoiDiemLap,
-    ISNULL(SUM(CAST(ROUND(ct.SoLuong * ct.DonGia, 0) AS BIGINT)), 0) AS TongTien
+    CAST(ISNULL(SUM(b.TienTruocThue), 0) AS BIGINT) AS TongTienTruocThue,
+    CAST(ISNULL(SUM(v.TienVAT), 0) AS BIGINT) AS TongTienVAT,
+    CAST(ISNULL(SUM(b.TienTruocThue + v.TienVAT), 0) AS BIGINT) AS TongTien
 FROM dbo.HoaDon hd
 LEFT JOIN dbo.ChiTietHoaDon ct ON ct.MaHoaDon = hd.MaHoaDon
+CROSS APPLY (SELECT CAST(ROUND(ct.SoLuong * CAST(ct.DonGia AS DECIMAL(19,0)), 0)
+    AS DECIMAL(19,0)) AS TienTruocThue) b
+CROSS APPLY (SELECT CAST(ROUND(b.TienTruocThue * CAST(ct.ThueSuatVAT AS DECIMAL(6,0))
+    / CAST(100000 AS DECIMAL(6,0)), 0) AS DECIMAL(19,0)) AS TienVAT) v
 GROUP BY
     hd.MaHoaDon, hd.MaPhieuSC, hd.MaHoaDonGoc, hd.MaKH, hd.MaXe,
     hd.LoaiHoaDon, hd.TrangThai, hd.NguoiLap, hd.ThoiDiemLap;
@@ -1021,4 +1045,14 @@ WHERE ps.LoaiPhatSinh = 'TRONG_SUA_CHUA'
       SELECT 1 FROM dbo.ChiTietVatTuPhatSinh vt
       WHERE vt.MaPhatSinh = ps.MaPhatSinh AND vt.MaPhuTung = ps.MaPhuTung
   );
+GO
+
+-- VAT danh muc DEMO (khong phai phan loai thue theo phap luat).
+-- Fixed point BIGINT: 8% = 8000, 10% = 10000; khong ghi so phan tram truc tiep.
+-- Danh muc thay doi khong dinh gia lai BaoGia/ChiTietHoaDon da tao o tren.
+-- Quan ly/ke toan can xac nhan tung muc truoc khi su dung ngoai moi truong kiem thu.
+UPDATE dbo.DichVu SET ThueSuatVAT = 8000 WHERE MaDichVu IN ('DV001', 'DV002', 'DV003');
+UPDATE dbo.DichVu SET ThueSuatVAT = 10000 WHERE MaDichVu NOT IN ('DV001', 'DV002', 'DV003');
+UPDATE dbo.PhuTung SET ThueSuatVAT = 8000 WHERE MaPhuTung IN ('PT001', 'PT002', 'PT003');
+UPDATE dbo.PhuTung SET ThueSuatVAT = 10000 WHERE MaPhuTung NOT IN ('PT001', 'PT002', 'PT003');
 GO

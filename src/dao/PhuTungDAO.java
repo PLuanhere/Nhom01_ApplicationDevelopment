@@ -107,7 +107,7 @@ public class PhuTungDAO {
             thamSoTrang.add(soDongMoiTrang);
 
             String sqlTrang = "SELECT MaPhuTung, TenPhuTung, LoaiSanPham, HangSanXuat, DonViTinh, "
-                    + "GiaNhap, GiaBan, SoLuongTon, SoLuongGiuCho, MucToiThieu, DuongDanAnh, HoatDong "
+                    + "GiaNhap, GiaBan, SoLuongTon, SoLuongGiuCho, MucToiThieu, DuongDanAnh, HoatDong, ThueSuatVAT "
                     + "FROM dbo.vw_TonKhoKhaDung "
                     + where
                     + " ORDER BY CASE WHEN HoatDong = 1 THEN 0 ELSE 1 END, SapHetHang DESC, MaPhuTung ASC "
@@ -179,7 +179,7 @@ public class PhuTungDAO {
         String where = taoMenhDeWhere(tuKhoa, loaiSanPham, chiSapHetHang, hieuLuc, thamSo);
 
         String sql = "SELECT MaPhuTung, TenPhuTung, LoaiSanPham, HangSanXuat, DonViTinh, "
-                + "GiaNhap, GiaBan, SoLuongTon, SoLuongGiuCho, MucToiThieu, DuongDanAnh, HoatDong "
+                + "GiaNhap, GiaBan, SoLuongTon, SoLuongGiuCho, MucToiThieu, DuongDanAnh, HoatDong, ThueSuatVAT "
                 + "FROM dbo.vw_TonKhoKhaDung "
                 + where
                 + " ORDER BY CASE WHEN HoatDong = 1 THEN 0 ELSE 1 END, SapHetHang DESC, MaPhuTung ASC "
@@ -206,7 +206,7 @@ public class PhuTungDAO {
     public List<PhuTung> layTatCaDangHoatDong() throws SQLException {
         List<PhuTung> danhSach = new ArrayList<>();
         String sql = "SELECT MaPhuTung, TenPhuTung, LoaiSanPham, HangSanXuat, DonViTinh, "
-                + "GiaNhap, GiaBan, SoLuongTon, SoLuongGiuCho, MucToiThieu, DuongDanAnh, HoatDong "
+                + "GiaNhap, GiaBan, SoLuongTon, SoLuongGiuCho, MucToiThieu, DuongDanAnh, HoatDong, ThueSuatVAT "
                 + "FROM dbo.vw_TonKhoKhaDung "
                 + "WHERE HoatDong = 1 "
                 + "ORDER BY SapHetHang DESC, MaPhuTung ASC";
@@ -243,8 +243,8 @@ public class PhuTungDAO {
 
                 String sql = "INSERT INTO dbo.PhuTung "
                         + "(MaPhuTung, TenPhuTung, LoaiSanPham, HangSanXuat, DonViTinh, GiaNhap, GiaBan, "
-                        + "SoLuongTon, SoLuongGiuCho, MucToiThieu, DuongDanAnh, HoatDong) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 1)";
+                        + "SoLuongTon, SoLuongGiuCho, MucToiThieu, DuongDanAnh, HoatDong, ThueSuatVAT) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 1, ?)";
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
                     ps.setString(1, maMoi);
                     ps.setString(2, pt.getTenPhuTung());
@@ -255,6 +255,7 @@ public class PhuTungDAO {
                     ps.setLong(7, pt.getGiaBan());
                     ps.setDouble(8, pt.getMucToiThieu());
                     ps.setString(9, duongDanAnh);
+                    ps.setLong(10, pt.getThueSuatVAT());
                     ps.executeUpdate();
                 }
 
@@ -315,7 +316,7 @@ public class PhuTungDAO {
 
                 String sql = "UPDATE dbo.PhuTung "
                         + "SET TenPhuTung = ?, LoaiSanPham = ?, HangSanXuat = ?, DonViTinh = ?, "
-                        + "GiaNhap = ?, GiaBan = ?, MucToiThieu = ?, DuongDanAnh = ?, HoatDong = ? "
+                        + "GiaNhap = ?, GiaBan = ?, MucToiThieu = ?, DuongDanAnh = ?, HoatDong = ?, ThueSuatVAT = ? "
                         + "WHERE MaPhuTung = ?";
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
                     ps.setString(1, pt.getTenPhuTung());
@@ -327,7 +328,8 @@ public class PhuTungDAO {
                     ps.setDouble(7, pt.getMucToiThieu());
                     ps.setString(8, duongDanAnh);
                     ps.setBoolean(9, pt.isHoatDong());
-                    ps.setString(10, pt.getMaPhuTung());
+                    ps.setLong(10, pt.getThueSuatVAT());
+                    ps.setString(11, pt.getMaPhuTung());
                     ps.executeUpdate();
                 }
 
@@ -441,7 +443,7 @@ public class PhuTungDAO {
     }
 
     private PhuTung docPhuTung(ResultSet rs) throws SQLException {
-        return new PhuTung(
+        PhuTung phuTung = new PhuTung(
                 rs.getString("MaPhuTung"),
                 rs.getString("TenPhuTung"),
                 rs.getString("LoaiSanPham"),
@@ -455,6 +457,8 @@ public class PhuTungDAO {
                 rs.getString("DuongDanAnh"),
                 rs.getBoolean("HoatDong")
         );
+        phuTung.setThueSuatVAT(DocThueSuatVAT.doc(rs, "ThueSuatVAT"));
+        return phuTung;
     }
 
     private boolean tonTaiTenPhuTung(Connection conn, String ten, String boQuaMa) throws SQLException {

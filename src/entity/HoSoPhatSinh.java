@@ -23,7 +23,7 @@ public record HoSoPhatSinh(String maPhatSinh, PhieuSuaChua phieu, String moTa, S
 
     public long tongTien() {
         if ("DA_DONG_Y".equals(trangThai) && !daLienKet) {
-            return Math.round(soLuong * giaCu);
+            return TinhTienVAT.tienTruocThue(soLuong, giaCu);
         }
         long tong = giaCong;
         for (VatTuPhatSinh dong : danhSachVatTu) {

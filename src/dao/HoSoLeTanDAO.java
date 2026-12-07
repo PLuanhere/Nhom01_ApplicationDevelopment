@@ -163,11 +163,15 @@ public class HoSoLeTanDAO {
                     + "FROM dbo.ChiTietKiemTra ct JOIN dbo.BaoCaoKiemTra b ON b.MaBaoCao=ct.MaBaoCao "
                     + "WHERE b.MaPhieuTiepNhan=? ORDER BY ct.MaChiTietKT";
             case "baogia" -> "SELECT b.MaBaoGia,b.PhienBan,b.TrangThai,b.NgayLap,"
-                    + "COALESCE(SUM(CASE "
+                    + "CAST(COALESCE(SUM(CASE "
                     + "WHEN b.TrangThai='TU_CHOI' THEN 0 "
                     + "WHEN b.TrangThai IN ('DA_DUYET_TOAN_PHAN','DA_DUYET_MOT_PHAN') AND ct.DaChon=0 THEN 0 "
-                    + "ELSE ROUND(ct.SoLuong*ct.DonGia,0) END),0) AS TongTien "
+                    + "ELSE t.TienTruocThue + v.TienVAT END),0) AS BIGINT) AS TongTien "
                     + "FROM dbo.BaoGia b LEFT JOIN dbo.ChiTietBaoGia ct ON ct.MaBaoGia=b.MaBaoGia "
+                    + "CROSS APPLY (SELECT CAST(ROUND(ct.SoLuong * CAST(ct.DonGia AS DECIMAL(19,0)), 0) "
+                    + "AS DECIMAL(19,0)) AS TienTruocThue) t "
+                    + "CROSS APPLY (SELECT CAST(ROUND(t.TienTruocThue * CAST(ct.ThueSuatVAT AS DECIMAL(6,0)) "
+                    + "/ CAST(100000 AS DECIMAL(6,0)), 0) AS DECIMAL(19,0)) AS TienVAT) v "
                     + "WHERE b.MaPhieuTiepNhan=? GROUP BY b.MaBaoGia,b.PhienBan,b.TrangThai,b.NgayLap "
                     + "ORDER BY b.NgayLap DESC,b.PhienBan DESC";
             case "suachua" -> "SELECT ct.TenHangMuc,COALESCE(n.HoTen,N'Chưa phân công') AS TenTho,ct.TrangThaiPhanCong,"

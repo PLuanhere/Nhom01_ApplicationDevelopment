@@ -656,8 +656,8 @@ public class HoaDonPanel extends JPanel {
                 }
                 String xemTruoc = taoNoiDungHoaDon(hoSo, chiTiet)
                         + "\n\nHóa đơn sau khi lập không thể thêm, sửa hoặc xóa.\nBạn có chắc chắn muốn lập hóa đơn?";
-                SwingUtilities.invokeLater(() -> xacNhanLapHoaDon(hoSo, btnLapHoaDon, xemTruoc));
-            } catch (SQLException ex) {
+                SwingUtilities.invokeLater(() -> xacNhanLapHoaDon(hoSo, btnLapHoaDon, xemTruoc, chiTiet));
+            } catch (SQLException | IllegalArgumentException | ArithmeticException ex) {
                 SwingUtilities.invokeLater(() -> {
                     JOptionPane.showMessageDialog(this, "Không tải được chi phí thực tế: " + ex.getMessage(),
                             "Hóa đơn", JOptionPane.ERROR_MESSAGE);
@@ -669,7 +669,8 @@ public class HoaDonPanel extends JPanel {
         luong.start();
     }
 
-    private void xacNhanLapHoaDon(HoSoLapHoaDon hoSo, JButton btnLapHoaDon, String xemTruoc) {
+    private void xacNhanLapHoaDon(HoSoLapHoaDon hoSo, JButton btnLapHoaDon, String xemTruoc,
+            List<DuLieuChiTietHoaDon> snapshotDaXacNhan) {
         int chon = JOptionPane.showConfirmDialog(this, xemTruoc, "Xác nhận lập hóa đơn bất biến",
                 JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (chon != JOptionPane.YES_OPTION) {
@@ -679,7 +680,8 @@ public class HoaDonPanel extends JPanel {
         btnLapHoaDon.setText("Đang lập...");
         Thread luong = new Thread(() -> {
             try {
-                String maHoaDon = hoaDonDAO.lapHoaDonChinh(hoSo.maPhieuSC(), SessionNguoiDung.getMaNhanVien());
+                String maHoaDon = hoaDonDAO.lapHoaDonChinh(hoSo.maPhieuSC(),
+                        SessionNguoiDung.getMaNhanVien(), snapshotDaXacNhan);
                 SwingUtilities.invokeLater(() -> {
                     suKienDuLieuThayDoi.run();
                     lamMoiChoLap(phanTrangChoLap.getTrangHienTai());
@@ -693,7 +695,7 @@ public class HoaDonPanel extends JPanel {
                             "Đã lập hóa đơn " + maHoaDon + ". Hóa đơn đang chờ thanh toán.",
                             "Lập hóa đơn thành công", JOptionPane.INFORMATION_MESSAGE);
                 });
-            } catch (SQLException | IllegalArgumentException ex) {
+            } catch (SQLException | IllegalArgumentException | ArithmeticException ex) {
                 SwingUtilities.invokeLater(() -> {
                     JOptionPane.showMessageDialog(this, "Không thể lập hóa đơn: " + ex.getMessage(),
                             "Lỗi lập hóa đơn", JOptionPane.ERROR_MESSAGE);
@@ -789,17 +791,28 @@ public class HoaDonPanel extends JPanel {
                 + "\nKhách hàng: " + hoSo.tenKhachHang()
                 + "\nXe: " + hoSo.bienSo() + " · " + hoSo.tenXe();
         long tongTien = 0;
+        long truocThue = 0;
+        long tienVAT = 0;
         StringBuilder noiDung = new StringBuilder(thongTin).append("\n\n");
         for (DuLieuChiTietHoaDon dong : chiTiet) {
-            long thanhTien = Math.round(dong.soLuong() * dong.donGia());
-            tongTien += thanhTien;
+            long thanhTien = dong.getThanhTien();
+            tongTien = Math.addExact(tongTien, thanhTien);
+            truocThue = Math.addExact(truocThue, dong.getTienTruocThue());
+            tienVAT = Math.addExact(tienVAT, dong.getTienVAT());
             noiDung.append("• ").append(dong.tenHangMuc()).append(" — ")
                     .append(DinhDangUtil.dinhDangSoLuong(dong.soLuong())).append(' ')
                     .append(dong.donViTinh()).append(" × ")
-                    .append(DinhDangUtil.dinhDangTien(dong.donGia())).append(" = ")
+                    .append(DinhDangUtil.dinhDangTien(dong.donGia())).append(" (chưa thuế), VAT ")
+                    .append(entity.TinhTienVAT.dinhDangThueSuat(dong.thueSuatVAT())).append("%: ")
+                    .append(DinhDangUtil.dinhDangTien(dong.getTienVAT())).append(" = ")
                     .append(DinhDangUtil.dinhDangTien(thanhTien)).append('\n');
         }
-        return noiDung.append("\nTỔNG TIỀN: ").append(DinhDangUtil.dinhDangTien(tongTien)).toString();
+        return noiDung.append("\nTRƯỚC THUẾ: ").append(DinhDangUtil.dinhDangTien(truocThue))
+                .append("\nTIỀN VAT: ").append(DinhDangUtil.dinhDangTien(tienVAT))
+                .append("\nTỔNG TIỀN: ").append(DinhDangUtil.dinhDangTien(tongTien))
+                .append("\n\nVAT hóa đơn lấy mức danh mục hiện tại; có thể khác báo giá; kiểm tra trước xác nhận")
+                .append("\nNgười lập phải rà soát mức áp dụng VAT; hệ thống không tự xác định điều kiện pháp lý.")
+                .toString();
     }
 
     private void khoiPhucNut(JButton btn, String noiDung) {

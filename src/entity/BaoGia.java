@@ -47,6 +47,42 @@ public class BaoGia {
         return tong;
     }
 
+    public long getTongTienTruocThue() {
+        long tong = 0;
+        for (ChiTietBaoGia dong : chiTiet) {
+            tong = Math.addExact(tong, dong.getTienTruocThue());
+        }
+        return tong;
+    }
+
+    public long getTongTienVAT() {
+        long tong = 0;
+        for (ChiTietBaoGia dong : chiTiet) {
+            tong = Math.addExact(tong, dong.getTienVAT());
+        }
+        return tong;
+    }
+
+    public long getTongTienTruocThueDaChon() {
+        long tong = 0;
+        for (ChiTietBaoGia dong : chiTiet) {
+            if (dong.isDaChon()) {
+                tong = Math.addExact(tong, dong.getTienTruocThue());
+            }
+        }
+        return tong;
+    }
+
+    public long getTongTienVATDaChon() {
+        long tong = 0;
+        for (ChiTietBaoGia dong : chiTiet) {
+            if (dong.isDaChon()) {
+                tong = Math.addExact(tong, dong.getTienVAT());
+            }
+        }
+        return tong;
+    }
+
     public BaoGia() {
     }
 

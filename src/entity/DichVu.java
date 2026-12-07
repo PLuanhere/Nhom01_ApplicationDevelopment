@@ -13,6 +13,8 @@ public class DichVu {
     private int thoiGianDuKienPhut;
     private String moTa;
     private boolean hoatDong;
+    /** Phần trăm x 1000: 8.25% = 8250. */
+    private long thueSuatVAT = 0L;
 
     public DichVu() { }
     public DichVu(String maDichVu, String tenDichVu, String nhomDichVu, KyNang kyNang,
@@ -95,5 +97,19 @@ public class DichVu {
         if (v == null || v.isBlank())
             throw new IllegalArgumentException(f + " không được để trống.");
         return v.trim();
+    }
+    public DichVu(String maDichVu, String tenDichVu, String nhomDichVu, KyNang kyNang,
+                  String donViTinh, long donGia, int thoiGianDuKienPhut, String moTa, boolean hoatDong,
+                  long thueSuatVAT) {
+        this(maDichVu, tenDichVu, nhomDichVu, kyNang, donViTinh, donGia, thoiGianDuKienPhut, moTa, hoatDong);
+        setThueSuatVAT(thueSuatVAT);
+    }
+
+    public long getThueSuatVAT() {
+        return thueSuatVAT;
+    }
+
+    public void setThueSuatVAT(long v) {
+        thueSuatVAT = TinhTienVAT.kiemTraThueSuat(v);
     }
 }

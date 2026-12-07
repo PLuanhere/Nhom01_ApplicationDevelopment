@@ -29,7 +29,7 @@ public class PhatSinhDAO {
             SELECT ps.MaPhatSinh,ps.MaPhieuSC,ps.MoTaHuHong,ps.DeXuatXuLy,ps.MaDichVu,ps.MaPhuTung,
                 ps.SoLuong,ps.GiaCongDuKien,ps.DonGiaVatTuDuKien,ps.ThoiGianThemPhut,ps.TrangThai,
                 ps.ThoiDiemBao,ps.DonGiaDuKien,sc.MaPhieuTiepNhan,dv.TenDichVu,dv.MaKyNang,dv.DonViTinh AS DonViDV,
-                pt.TenPhuTung, pt.DonViTinh AS DonViVT,
+                pt.TenPhuTung, pt.DonViTinh AS DonViVT,dv.ThueSuatVAT AS VATDichVu,pt.ThueSuatVAT AS VATVatTu,
                 CASE WHEN EXISTS(SELECT 1 FROM dbo.ChiTietSuaChua ct WHERE ct.MaPhatSinh=ps.MaPhatSinh) THEN 1 ELSE 0 END AS DaLienKet,
                 (SELECT TOP(1) tb.NoiDung FROM dbo.ThongBao tb WHERE tb.MaLienKet=ps.MaPhatSinh
                     AND tb.Loai='PHAT_SINH' AND tb.TieuDe=N'Phản hồi khách về phát sinh' ORDER BY tb.ThoiDiemTao DESC,tb.MaThongBao DESC) AS PhanHoi
@@ -112,19 +112,21 @@ public class PhatSinhDAO {
         DichVu dv = null;
         if (r.getString("MaDichVu") != null) {
             KyNang kn = new KyNang();
-        kn.setMaKyNang(r.getString("MaKyNang"));
+            kn.setMaKyNang(r.getString("MaKyNang"));
             dv = new DichVu();
-        dv.setMaDichVu(r.getString("MaDichVu"));
-        dv.setTenDichVu(r.getNString("TenDichVu"));
+            dv.setMaDichVu(r.getString("MaDichVu"));
+            dv.setTenDichVu(r.getNString("TenDichVu"));
             dv.setKyNang(kn);
-        dv.setDonViTinh(r.getNString("DonViDV"));
+            dv.setDonViTinh(r.getNString("DonViDV"));
+            dv.setThueSuatVAT(DocThueSuatVAT.doc(r, "VATDichVu"));
         }
         PhuTung vt = null;
         if (r.getString("MaPhuTung") != null) {
             vt = new PhuTung();
-        vt.setMaPhuTung(r.getString("MaPhuTung"));
+            vt.setMaPhuTung(r.getString("MaPhuTung"));
             vt.setTenPhuTung(r.getNString("TenPhuTung"));
-        vt.setDonViTinh(r.getNString("DonViVT"));
+            vt.setDonViTinh(r.getNString("DonViVT"));
+            vt.setThueSuatVAT(DocThueSuatVAT.doc(r, "VATVatTu"));
         }
         return new HoSoPhatSinh(r.getString("MaPhatSinh"), sc, r.getNString("MoTaHuHong"), r.getNString("DeXuatXuLy"),
                 dv, vt, r.getDouble("SoLuong"), r.getLong("GiaCongDuKien"), r.getLong("DonGiaVatTuDuKien"),
@@ -135,7 +137,7 @@ public class PhatSinhDAO {
     private HoSoPhatSinh ganVatTu(Connection c, HoSoPhatSinh ps) throws SQLException {
         List<VatTuPhatSinh> vatTu = new ArrayList<>();
         try (PreparedStatement p = c.prepareStatement("""
-                SELECT ct.MaPhuTung,pt.TenPhuTung,pt.DonViTinh,ct.SoLuong,ct.DonGia
+                SELECT ct.MaPhuTung,pt.TenPhuTung,pt.DonViTinh,ct.SoLuong,ct.DonGia,pt.ThueSuatVAT
                 FROM dbo.ChiTietVatTuPhatSinh ct JOIN dbo.PhuTung pt ON pt.MaPhuTung=ct.MaPhuTung
                 WHERE ct.MaPhatSinh=? ORDER BY ct.MaPhuTung
                 """)) {
@@ -143,9 +145,10 @@ public class PhatSinhDAO {
             try (ResultSet r = p.executeQuery()) {
                 while (r.next()) {
                     PhuTung pt = new PhuTung();
-            pt.setMaPhuTung(r.getString("MaPhuTung"));
+                    pt.setMaPhuTung(r.getString("MaPhuTung"));
                     pt.setTenPhuTung(r.getNString("TenPhuTung"));
-            pt.setDonViTinh(r.getNString("DonViTinh"));
+                    pt.setDonViTinh(r.getNString("DonViTinh"));
+                    pt.setThueSuatVAT(DocThueSuatVAT.doc(r, "ThueSuatVAT"));
                     vatTu.add(new VatTuPhatSinh(pt, r.getDouble("SoLuong"), r.getLong("DonGia")));
                 }
             }
@@ -235,7 +238,8 @@ public class PhatSinhDAO {
                         throw new IllegalStateException("Tồn khả dụng của " + dong.phuTung().getTenPhuTung() + " vừa thay đổi; tải lại trước khi chốt.");
                     }
                 }
-                ChiTietBaoGia dong = new ChiTietBaoGia(null, null, ps.dichVu(), null, ps.dichVu().getTenDichVu(), ps.dichVu().getDonViTinh(), 1, ps.giaCong(), true);
+                ChiTietBaoGia dong = new ChiTietBaoGia(null, null, ps.dichVu(), null, ps.dichVu().getTenDichVu(), ps.dichVu().getDonViTinh(),
+                        1, ps.giaCong(), true, ps.dichVu().getThueSuatVAT());
                 LocalDateTime han = new BaoGiaDAO().phanCong(c, ps.phieu().getMaPhieuSC(), dong, ps.soPhut(), LocalDateTime.now(), phanCong, ps.maPhatSinh());
                 ghi(c, "UPDATE dbo.PhieuSuaChua "
                         + "SET TrangThai=CASE WHEN EXISTS (SELECT 1 FROM dbo.ChiTietSuaChua "
@@ -309,28 +313,34 @@ public class PhatSinhDAO {
     }
 
     private void kiemTraDanhMuc(Connection c, DichVu dv, List<VatTuPhatSinh> vatTu) throws SQLException {
-        try (PreparedStatement p = c.prepareStatement("SELECT MaKyNang FROM dbo.DichVu WHERE MaDichVu=? AND HoatDong=1")) {
+        try (PreparedStatement p = c.prepareStatement("SELECT MaKyNang,ThueSuatVAT FROM dbo.DichVu WITH(UPDLOCK,HOLDLOCK) WHERE MaDichVu=? AND HoatDong=1")) {
             p.setString(1, dv.getMaDichVu());
             try (ResultSet r = p.executeQuery()) {
                 if (!r.next() || !Objects.equals(r.getString(1), dv.getKyNang().getMaKyNang())) {
-                throw new IllegalStateException("Dịch vụ/kỹ năng đã thay đổi; tải lại danh mục.");
-            }
+                    throw new IllegalStateException("Dịch vụ/kỹ năng đã thay đổi; tải lại danh mục.");
+                }
+                if (dv.getThueSuatVAT() != DocThueSuatVAT.doc(r, 2)) {
+                    throw new IllegalStateException("VAT dịch vụ vừa thay đổi; mở lại để đối chiếu.");
+                }
             }
         }
         for (VatTuPhatSinh dong : vatTu) {
             PhuTung vt = dong.phuTung();
-            try (PreparedStatement p = c.prepareStatement("SELECT DonViTinh,SoLuongTon-SoLuongGiuCho FROM dbo.PhuTung WITH(UPDLOCK,HOLDLOCK) WHERE MaPhuTung=? AND HoatDong=1")) {
+            try (PreparedStatement p = c.prepareStatement("SELECT DonViTinh,SoLuongTon-SoLuongGiuCho,ThueSuatVAT FROM dbo.PhuTung WITH(UPDLOCK,HOLDLOCK) WHERE MaPhuTung=? AND HoatDong=1")) {
                 p.setString(1, vt.getMaPhuTung());
                 try (ResultSet r = p.executeQuery()) {
                     if (!r.next()) {
-                    throw new IllegalStateException("Vật tư không còn hoạt động.");
-                }
+                        throw new IllegalStateException("Vật tư không còn hoạt động.");
+                    }
                     if (!Objects.equals(vt.getDonViTinh(), r.getNString(1))) {
-                    throw new IllegalStateException("Đơn vị vật tư đã đổi; chọn lại vật tư.");
-                }
+                        throw new IllegalStateException("Đơn vị vật tư đã đổi; chọn lại vật tư.");
+                    }
+                    if (vt.getThueSuatVAT() != DocThueSuatVAT.doc(r, 3)) {
+                        throw new IllegalStateException("VAT vật tư vừa thay đổi; mở lại để đối chiếu.");
+                    }
                     if (dong.soLuong() > r.getDouble(2)) {
-                    throw new IllegalStateException(vt.getTenPhuTung() + " không đủ. Tồn khả dụng: " + r.getDouble(2) + " " + vt.getDonViTinh() + ".");
-                }
+                        throw new IllegalStateException(vt.getTenPhuTung() + " không đủ. Tồn khả dụng: " + r.getDouble(2) + " " + vt.getDonViTinh() + ".");
+                    }
                 }
             }
         }
@@ -392,7 +402,18 @@ public class PhatSinhDAO {
                 && Objects.equals(a.phieu().getMaPhieuSC(), b.phieu().getMaPhieuSC())
                 && a.soLuong() == b.soLuong() && a.giaCong() == b.giaCong() && a.giaVatTu() == b.giaVatTu()
                 && a.soPhut() == b.soPhut() && Objects.equals(a.deXuat(), b.deXuat())
-                && a.danhSachVatTu().equals(b.danhSachVatTu());
+                && a.danhSachVatTu().equals(b.danhSachVatTu()) && cungVAT(a, b);
+    }
+
+    /** VAT phát sinh là giá danh mục đang xem, không phải snapshot lưu trên đề xuất. */
+    private boolean cungVAT(HoSoPhatSinh a, HoSoPhatSinh b) {
+        if (a.dichVu() != null && a.dichVu().getThueSuatVAT() != b.dichVu().getThueSuatVAT()) { return false; }
+        if (a.vatTu() != null && a.vatTu().getThueSuatVAT() != b.vatTu().getThueSuatVAT()) { return false; }
+        for (int i = 0; i < a.danhSachVatTu().size(); i++) {
+            if (a.danhSachVatTu().get(i).phuTung().getThueSuatVAT()
+                    != b.danhSachVatTu().get(i).phuTung().getThueSuatVAT()) { return false; }
+        }
+        return true;
     }
 
     private void quyen() {

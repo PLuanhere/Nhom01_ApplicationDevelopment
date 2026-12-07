@@ -58,7 +58,7 @@ public class DichVuDAO {
 
         String sql = "SELECT dv.MaDichVu, dv.TenDichVu, dv.NhomDichVu, dv.MaKyNang, "
                 + "kn.TenKyNang, kn.MoTa AS MoTaKyNang, dv.DonViTinh, dv.DonGia, "
-                + "dv.ThoiGianDuKienPhut, dv.MoTa, dv.HoatDong "
+                + "dv.ThoiGianDuKienPhut, dv.MoTa, dv.HoatDong, dv.ThueSuatVAT "
                 + "FROM dbo.DichVu dv "
                 + "LEFT JOIN dbo.KyNang kn ON kn.MaKyNang = dv.MaKyNang "
                 + where
@@ -80,7 +80,7 @@ public class DichVuDAO {
                     if (maKN != null && !maKN.isBlank()) {
                         kyNang = new KyNang(maKN, rs.getString("TenKyNang"), rs.getString("MoTaKyNang"));
                     }
-                    danhSach.add(new DichVu(
+                    DichVu dichVu = new DichVu(
                             rs.getString("MaDichVu"),
                             rs.getString("TenDichVu"),
                             rs.getString("NhomDichVu"),
@@ -90,7 +90,9 @@ public class DichVuDAO {
                             rs.getInt("ThoiGianDuKienPhut"),
                             rs.getString("MoTa"),
                             rs.getBoolean("HoatDong")
-                    ));
+                    );
+                    dichVu.setThueSuatVAT(DocThueSuatVAT.doc(rs, "ThueSuatVAT"));
+                    danhSach.add(dichVu);
                 }
             }
         }
@@ -114,8 +116,8 @@ public class DichVuDAO {
                 dichVu.setMaDichVu(maMoi);
 
                 String sql = "INSERT INTO dbo.DichVu "
-                        + "(MaDichVu, TenDichVu, NhomDichVu, MaKyNang, DonViTinh, DonGia, ThoiGianDuKienPhut, MoTa, HoatDong) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                        + "(MaDichVu, TenDichVu, NhomDichVu, MaKyNang, DonViTinh, DonGia, ThoiGianDuKienPhut, MoTa, HoatDong, ThueSuatVAT) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
                     ps.setString(1, maMoi);
                     ps.setString(2, dichVu.getTenDichVu());
@@ -130,6 +132,7 @@ public class DichVuDAO {
                     ps.setInt(7, dichVu.getThoiGianDuKienPhut());
                     ps.setString(8, dichVu.getMoTa());
                     ps.setBoolean(9, dichVu.isHoatDong());
+                    ps.setLong(10, dichVu.getThueSuatVAT());
                     ps.executeUpdate();
                 }
 
@@ -163,7 +166,7 @@ public class DichVuDAO {
 
                 String sql = "UPDATE dbo.DichVu "
                         + "SET TenDichVu = ?, NhomDichVu = ?, MaKyNang = ?, DonViTinh = ?, "
-                        + "DonGia = ?, ThoiGianDuKienPhut = ?, MoTa = ?, HoatDong = ? "
+                        + "DonGia = ?, ThoiGianDuKienPhut = ?, MoTa = ?, HoatDong = ?, ThueSuatVAT = ? "
                         + "WHERE MaDichVu = ?";
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
                     ps.setString(1, dichVu.getTenDichVu());
@@ -178,7 +181,8 @@ public class DichVuDAO {
                     ps.setInt(6, dichVu.getThoiGianDuKienPhut());
                     ps.setString(7, dichVu.getMoTa());
                     ps.setBoolean(8, dichVu.isHoatDong());
-                    ps.setString(9, dichVu.getMaDichVu());
+                    ps.setLong(9, dichVu.getThueSuatVAT());
+                    ps.setString(10, dichVu.getMaDichVu());
                     if (ps.executeUpdate() == 0) {
                         throw new SQLException("Không tìm thấy dịch vụ " + dichVu.getMaDichVu() + " để cập nhật.");
                     }

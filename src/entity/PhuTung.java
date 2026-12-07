@@ -16,6 +16,8 @@ public class PhuTung {
     private double mucToiThieu;
     private String duongDanAnh;
     private boolean hoatDong;
+    /** Phần trăm x 1000: 8.25% = 8250. */
+    private long thueSuatVAT = 0L;
 
     public PhuTung() { }
     public PhuTung(String maPhuTung, String tenPhuTung, String loaiSanPham, String hangSanXuat,
@@ -95,7 +97,8 @@ public class PhuTung {
         mucToiThieu = soLuongKhongAm(v);
     }
     public double getTonKhaDung() {
-        return Math.max(0, soLuongTon - soLuongGiuCho);
+        long conLai = TinhTienVAT.soLuongPhanTram(soLuongTon) - TinhTienVAT.soLuongPhanTram(soLuongGiuCho);
+        return Math.max(0, conLai) / 100.0;
     }
     public String getDuongDanAnh() {
         return duongDanAnh;
@@ -108,6 +111,12 @@ public class PhuTung {
     }
     public void setHoatDong(boolean v) {
         hoatDong = v;
+    }
+    public long getThueSuatVAT() {
+        return thueSuatVAT;
+    }
+    public void setThueSuatVAT(long v) {
+        thueSuatVAT = TinhTienVAT.kiemTraThueSuat(v);
     }
     @Override public boolean equals(Object o) {
         return this == o || o instanceof PhuTung && maPhuTung != null && maPhuTung.equals(((PhuTung) o).maPhuTung);
@@ -126,8 +135,14 @@ public class PhuTung {
         return v;
     }
     private double soLuongKhongAm(double v) {
-        if (!Double.isFinite(v) || v < 0)
-            throw new IllegalArgumentException("Số lượng không hợp lệ.");
-        return v;
+        return TinhTienVAT.soLuongPhanTram(v) / 100.0;
+    }
+    public PhuTung(String maPhuTung, String tenPhuTung, String loaiSanPham, String hangSanXuat,
+                   String donViTinh, long giaNhap, long giaBan, double soLuongTon,
+                   double soLuongGiuCho, double mucToiThieu, String duongDanAnh, boolean hoatDong,
+                   long thueSuatVAT) {
+        this(maPhuTung, tenPhuTung, loaiSanPham, hangSanXuat, donViTinh, giaNhap, giaBan,
+                soLuongTon, soLuongGiuCho, mucToiThieu, duongDanAnh, hoatDong);
+        setThueSuatVAT(thueSuatVAT);
     }
 }

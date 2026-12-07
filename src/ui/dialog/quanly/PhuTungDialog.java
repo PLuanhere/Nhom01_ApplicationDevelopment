@@ -42,6 +42,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import session.SessionNguoiDung;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
 import utils.BieuTuongUtil;
@@ -68,6 +69,7 @@ public class PhuTungDialog extends JDialog {
     private final JTextField txtMucToiThieu;
     private final JTextField txtGiaNhap;
     private final JTextField txtGiaBan;
+    private final JTextField txtThueSuatVAT;
     private final JTextField txtTonChiDoc;
     private final JComboBox<String> cmbHieuLuc;
 
@@ -152,6 +154,10 @@ public class PhuTungDialog extends JDialog {
         txtMucToiThieu = ThemeFlatLaf.taoOThongTin("Ví dụ: 5 (lít cho phép lẻ)", 16);
         txtGiaNhap = ThemeFlatLaf.taoOThongTin("VNĐ (VD: 150.000)", 16);
         txtGiaBan = ThemeFlatLaf.taoOThongTin("VNĐ (VD: 220.000)", 16);
+        txtGiaBan.setToolTipText("Giá bán niêm yết chưa VAT (VNĐ).");
+        txtThueSuatVAT = ThemeFlatLaf.taoOThongTin("Nhập thuế suất, kể cả 0 nếu không tính VAT", 16);
+        txtThueSuatVAT.setHorizontalAlignment(JTextField.RIGHT);
+        txtThueSuatVAT.setToolTipText("Bắt buộc nhập từ 0 đến 100; tối đa 2 số thập phân, dùng dấu . hoặc ,.");
         ganDinhDangTienKhiRoiO(txtGiaNhap);
         ganDinhDangTienKhiRoiO(txtGiaBan);
 
@@ -179,6 +185,7 @@ public class PhuTungDialog extends JDialog {
 
         btnHuy = ThemeFlatLaf.taoNutPhu("Hủy");
         btnLuu = ThemeFlatLaf.taoNutChinh(phuTungChinhSua == null ? "Lưu vật tư mới" : "Lưu thay đổi");
+        btnLuu.setEnabled(SessionNguoiDung.daDangNhap() && "QUAN_LY".equals(SessionNguoiDung.getVaiTro()));
 
         btnHuy.addActionListener(new ActionListener() {
             @Override
@@ -257,6 +264,7 @@ public class PhuTungDialog extends JDialog {
         txtMucToiThieu.getDocument().addDocumentListener(dl);
         txtGiaNhap.getDocument().addDocumentListener(dl);
         txtGiaBan.getDocument().addDocumentListener(dl);
+        txtThueSuatVAT.getDocument().addDocumentListener(dl);
 
         ActionListener al = new ActionListener() {
             @Override
@@ -273,11 +281,12 @@ public class PhuTungDialog extends JDialog {
         txt.addFocusListener(new FocusAdapter() {
             @Override
             public void focusLost(FocusEvent e) {
-                String raw = txt.getText().trim().replace(".", "").replace(",", "").replace(" ", "");
-                if (!raw.matches("\\d{1,15}")) {
+                long gia;
+                try {
+                    gia = DinhDangUtil.docTien(txt.getText());
+                } catch (NumberFormatException ex) {
                     return;
                 }
-                long gia = Long.parseLong(raw);
                 boolean trangThaiCu = dangKhoiTao;
                 dangKhoiTao = true;
                 try {
@@ -354,11 +363,12 @@ public class PhuTungDialog extends JDialog {
         themTruong(pnlLuoi, 0, 2, 1, "Đơn vị tính *", cmbDonViTinh);
         themTruong(pnlLuoi, 1, 2, 1, "Mức tối thiểu cảnh báo *", txtMucToiThieu);
         themTruong(pnlLuoi, 0, 3, 1, "Giá nhập tham chiếu (VNĐ) *", txtGiaNhap);
-        themTruong(pnlLuoi, 1, 3, 1, "Giá bán niêm yết (VNĐ) *", txtGiaBan);
+        themTruong(pnlLuoi, 1, 3, 1, "Giá bán chưa VAT (VNĐ) *", txtGiaBan);
+        themTruong(pnlLuoi, 0, 4, 2, "VAT (%) *", txtThueSuatVAT);
 
         if (phuTungChinhSua != null) {
-            themTruong(pnlLuoi, 0, 4, 1, "Tồn hiện tại (Chỉ đọc · đổi qua Nhập kho)", txtTonChiDoc);
-            themTruong(pnlLuoi, 1, 4, 1, "Hiệu lực sử dụng", cmbHieuLuc);
+            themTruong(pnlLuoi, 0, 5, 1, "Tồn hiện tại (Chỉ đọc · đổi qua Nhập kho)", txtTonChiDoc);
+            themTruong(pnlLuoi, 1, 5, 1, "Hiệu lực sử dụng", cmbHieuLuc);
         }
 
         return pnlLuoi;
@@ -419,6 +429,7 @@ public class PhuTungDialog extends JDialog {
         txtMucToiThieu.setText(DinhDangUtil.dinhDangSoLuong(phuTungChinhSua.getMucToiThieu()));
         txtGiaNhap.setText(dinhDangTienKhongDonVi(phuTungChinhSua.getGiaNhap()));
         txtGiaBan.setText(dinhDangTienKhongDonVi(phuTungChinhSua.getGiaBan()));
+        txtThueSuatVAT.setText(entity.TinhTienVAT.dinhDangThueSuat(phuTungChinhSua.getThueSuatVAT()));
         txtTonChiDoc.setText("Khả dụng: " + DinhDangUtil.dinhDangSoLuong(phuTungChinhSua.getTonKhaDung())
                 + " " + phuTungChinhSua.getDonViTinh()
                 + " (Thực tế " + DinhDangUtil.dinhDangSoLuong(phuTungChinhSua.getSoLuongTon())
@@ -467,6 +478,13 @@ public class PhuTungDialog extends JDialog {
     }
 
     private void xuLyLuu() {
+        if (!SessionNguoiDung.daDangNhap() || !"QUAN_LY".equals(SessionNguoiDung.getVaiTro())) {
+            baoLoiVaFocus("Chỉ tài khoản Quản lý mới được cập nhật vật tư và VAT.", txtThueSuatVAT);
+            return;
+        }
+        if (!btnLuu.isEnabled()) {
+            return;
+        }
         String ten = txtTenPhuTung.getText().trim().replaceAll("\\s+", " ");
         if (ten.length() < 2 || ten.length() > 200) {
             baoLoiVaFocus("Tên vật tư phải từ 2 đến 200 ký tự.", txtTenPhuTung);
@@ -507,6 +525,13 @@ public class PhuTungDialog extends JDialog {
         if (giaBan < 0) {
             return;
         }
+        long thueSuatVAT;
+        try {
+            thueSuatVAT = docThueSuatVAT(txtThueSuatVAT.getText());
+        } catch (IllegalArgumentException ex) {
+            baoLoiVaFocus(ex.getMessage(), txtThueSuatVAT);
+            return;
+        }
         if (giaBan < giaNhap) {
             int chon = JOptionPane.showConfirmDialog(
                     this,
@@ -545,6 +570,7 @@ public class PhuTungDialog extends JDialog {
         pt.setDonViTinh(donVi);
         pt.setGiaNhap(giaNhap);
         pt.setGiaBan(giaBan);
+        pt.setThueSuatVAT(thueSuatVAT);
         pt.setMucToiThieu(mucToiThieu);
         pt.setHoatDong(hoatDong);
 
@@ -622,7 +648,8 @@ public class PhuTungDialog extends JDialog {
                     SwingUtilities.invokeLater(new Runnable() {
                         @Override
                         public void run() {
-                            btnLuu.setEnabled(true);
+                            btnLuu.setEnabled(SessionNguoiDung.daDangNhap()
+                                    && "QUAN_LY".equals(SessionNguoiDung.getVaiTro()));
                             btnHuy.setEnabled(true);
                             btnChonAnh.setEnabled(true);
                             btnAnhMacDinh.setEnabled(true);
@@ -648,9 +675,9 @@ public class PhuTungDialog extends JDialog {
     }
 
     private long docTien(JTextField txt, String tenTruong) {
-        String raw = txt.getText().trim().replace(".", "").replace(",", "").replace(" ", "");
+        String raw = txt.getText();
         try {
-            long giaTri = Long.parseLong(raw);
+            long giaTri = DinhDangUtil.docTien(raw);
             if (giaTri < 0) {
                 baoLoiVaFocus(tenTruong + " không được âm.", txt);
                 return -1;
@@ -660,6 +687,11 @@ public class PhuTungDialog extends JDialog {
             baoLoiVaFocus(tenTruong + " phải là số nguyên không âm (VNĐ).", txt);
             return -1;
         }
+    }
+
+    /** Đọc chính xác phần trăm VAT; không làm tròn hay tự chọn mức thuế. */
+    static long docThueSuatVAT(String giaTri) {
+        return entity.TinhTienVAT.docThueSuat(giaTri);
     }
 
     private void baoLoiVaFocus(String thongBao, JComponent oLoi) {

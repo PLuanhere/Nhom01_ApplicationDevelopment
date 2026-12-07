@@ -36,8 +36,9 @@ public class BaoGiaDAO {
                                    String maDV, int trang) throws SQLException {
         quyen();
         String sql = "SELECT p.MaPhuTung,p.TenPhuTung,p.LoaiSanPham,p.HangSanXuat,p.DonViTinh,p.GiaNhap,p.GiaBan,"
-                + "p.SoLuongTon,p.SoLuongGiuCho,p.MucToiThieu,p.DuongDanAnh,COALESCE(u.DaDung,0) AS DaDung "
-                + "FROM dbo.vw_TonKhoKhaDung p OUTER APPLY (SELECT SUM(v.SoLuongThucDung) AS DaDung "
+                + "p.SoLuongTon,p.SoLuongGiuCho,p.MucToiThieu,p.DuongDanAnh,COALESCE(u.DaDung,0) AS DaDung,dm.ThueSuatVAT "
+                + "FROM dbo.vw_TonKhoKhaDung p JOIN dbo.PhuTung dm ON dm.MaPhuTung=p.MaPhuTung "
+                + "OUTER APPLY (SELECT SUM(v.SoLuongThucDung) AS DaDung "
                 + "FROM dbo.PhuTungSuDung v JOIN dbo.ChiTietSuaChua ct ON ct.MaChiTietSC=v.MaChiTietSC "
                 + "WHERE v.MaPhuTung=p.MaPhuTung AND ct.MaDichVu=? AND v.ThoiDiem>=DATEADD(DAY,-90,SYSDATETIME())) u "
                 + LOC_VAT_TU + "ORDER BY DaDung DESC,p.MaPhuTung OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY";
@@ -50,7 +51,7 @@ public class BaoGiaDAO {
                 while (rs.next()) {
                     ds.add(new VatTuGoiY(new PhuTung(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                             rs.getString(5), rs.getLong(6), rs.getLong(7), rs.getDouble(8), rs.getDouble(9), rs.getDouble(10),
-                            rs.getString(11), true), rs.getDouble(12)));
+                            rs.getString(11), true, DocThueSuatVAT.doc(rs, 13)), rs.getDouble(12)));
                 }
             }
         }
@@ -250,11 +251,12 @@ public class BaoGiaDAO {
         List<DichVu> ds = new ArrayList<>();
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(
                 "SELECT d.MaDichVu,d.TenDichVu,d.NhomDichVu,d.DonViTinh,d.DonGia,d.ThoiGianDuKienPhut,"
-                + "d.MaKyNang,k.TenKyNang FROM dbo.DichVu d JOIN dbo.KyNang k ON k.MaKyNang=d.MaKyNang "
+                + "d.MaKyNang,k.TenKyNang,d.ThueSuatVAT FROM dbo.DichVu d JOIN dbo.KyNang k ON k.MaKyNang=d.MaKyNang "
                 + "WHERE d.HoatDong=1 ORDER BY d.TenDichVu"); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 ds.add(new DichVu(rs.getString(1), rs.getString(2), rs.getString(3),
-                        new KyNang(rs.getString(7), rs.getString(8), ""), rs.getString(4), rs.getLong(5), rs.getInt(6), "", true));
+                        new KyNang(rs.getString(7), rs.getString(8), ""), rs.getString(4), rs.getLong(5), rs.getInt(6), "", true,
+                        DocThueSuatVAT.doc(rs, 9)));
             }
         }
         return ds;
@@ -303,10 +305,11 @@ public class BaoGiaDAO {
                         ma, goc, phien, baoCao.getMaBaoCaoKT(), baoCao.getPhieu().getMaPhieu(), SessionNguoiDung.getMaNhanVien(), phut);
                 for (ChiTietBaoGia d : dong) {
                     ghi(c, "INSERT dbo.ChiTietBaoGia(MaChiTietBG,MaBaoGia,LoaiHangMuc,MaDichVu,MaPhuTung,"
-                            + "MaKyNangYeuCau,TenHangMuc,DonViTinh,SoLuong,DonGia,DaChon) VALUES(?,?,?,?,?,?,?,?,?,?,1)",
+                            + "MaKyNangYeuCau,TenHangMuc,DonViTinh,SoLuong,DonGia,DaChon,ThueSuatVAT) VALUES(?,?,?,?,?,?,?,?,?,?,1,?)",
                             SinhMaUtil.sinhMaMoi(c, "ChiTietBaoGia", "MaChiTietBG", "CTBG-", 4), ma, d.getLoai(),
                             d.getDichVu().getMaDichVu(), d.getPhuTung() == null ? null : d.getPhuTung().getMaPhuTung(),
-                            d.getDichVu().getKyNang().getMaKyNang(), d.getTenHangMuc(), d.getDonViTinh(), d.getSoLuong(), d.getDonGia());
+                            d.getDichVu().getKyNang().getMaKyNang(), d.getTenHangMuc(), d.getDonViTinh(), d.getSoLuong(), d.getDonGia(),
+                            d.getThueSuatVAT());
                 }
                 ghi(c, "UPDATE dbo.PhieuTiepNhan SET TrangThaiHoSo='CHO_DUYET_GIA' WHERE MaPhieu=?", baoCao.getPhieu().getMaPhieu());
                 c.commit();
@@ -558,7 +561,7 @@ public class BaoGiaDAO {
         ghi(c, "INSERT dbo.ChiTietSuaChua(MaChiTietSC,MaPhieuSC,MaDichVu,MaKyNangYeuCau,TenHangMuc,"
                 + "DonGiaCong,ThoiGianDuKienPhut,MaThoThucHien,TrangThaiPhanCong,ThoiDiemDuKienBatDau,ThoiDiemDuKienXong,MaPhatSinh,LaPhatSinh) "
                 + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", ma, maSC, d.getDichVu().getMaDichVu(), d.getDichVu().getKyNang().getMaKyNang(),
-                d.getTenHangMuc(), d.getThanhTien(), phut, chon.getMaNhanVien(), cho ? "HANG_CHO" : "DA_GIAO",
+                d.getTenHangMuc(), d.getTienTruocThue(), phut, chon.getMaNhanVien(), cho ? "HANG_CHO" : "DA_GIAO",
                 Timestamp.valueOf(lucChon), Timestamp.valueOf(xong), maPhatSinh, maPhatSinh != null);
         new ThongBaoDAO().taoThongBao(c, chon.getMaNhanVien(), "Hạng mục mới " + ma,
                 d.getTenHangMuc(), cho ? "HANG_CHO" : "SUA_CHUA", ma);
@@ -622,7 +625,8 @@ public class BaoGiaDAO {
         for (int i = 0; i < a.getChiTiet().size(); i++) {
             ChiTietBaoGia x = a.getChiTiet().get(i), y = b.getChiTiet().get(i);
             if (!Objects.equals(x.getMaChiTiet(), y.getMaChiTiet()) || x.getSoLuong() != y.getSoLuong()
-                    || x.getDonGia() != y.getDonGia() || !x.getTenHangMuc().equals(y.getTenHangMuc())
+                    || x.getDonGia() != y.getDonGia() || x.getThueSuatVAT() != y.getThueSuatVAT()
+                    || !x.getTenHangMuc().equals(y.getTenHangMuc())
                     || x.isDaChon() != y.isDaChon() || !Objects.equals(x.getDonViTinh(), y.getDonViTinh())
                     || !Objects.equals(x.getDichVu(), y.getDichVu()) || !Objects.equals(x.getPhuTung(), y.getPhuTung())) {
                 return false;
@@ -653,7 +657,7 @@ public class BaoGiaDAO {
             }
         }
         sql = "SELECT ct.MaChiTietBG,ct.MaDichVu,ct.MaPhuTung,ct.MaKyNangYeuCau,ct.TenHangMuc,ct.DonViTinh,"
-                + "ct.SoLuong,ct.DonGia,ct.DaChon,d.TenDichVu,d.ThoiGianDuKienPhut,p.DuongDanAnh "
+                + "ct.SoLuong,ct.DonGia,ct.DaChon,ct.ThueSuatVAT,d.TenDichVu,d.ThoiGianDuKienPhut,p.DuongDanAnh "
                 + "FROM dbo.ChiTietBaoGia ct LEFT JOIN dbo.DichVu d ON d.MaDichVu=ct.MaDichVu "
                 + "LEFT JOIN dbo.PhuTung p ON p.MaPhuTung=ct.MaPhuTung WHERE ct.MaBaoGia=? ORDER BY ct.MaChiTietBG";
         try (PreparedStatement ps = c.prepareStatement(sql)) {
@@ -677,7 +681,8 @@ public class BaoGiaDAO {
                         pt.setDuongDanAnh(rs.getString("DuongDanAnh"));
                     }
                     bg.themChiTiet(new ChiTietBaoGia(rs.getString("MaChiTietBG"), bg, dv, pt,
-                            rs.getString("TenHangMuc"), rs.getString("DonViTinh"), rs.getDouble("SoLuong"), rs.getLong("DonGia"), rs.getBoolean("DaChon")));
+                            rs.getString("TenHangMuc"), rs.getString("DonViTinh"), rs.getDouble("SoLuong"), rs.getLong("DonGia"),
+                            rs.getBoolean("DaChon"), DocThueSuatVAT.doc(rs, "ThueSuatVAT")));
                 }
             }
         }
@@ -724,8 +729,9 @@ public class BaoGiaDAO {
         for (int i = 0; i < giaTri.length; i++) {
             if (giaTri[i] instanceof String chu) {
                 ps.setNString(i + 1, chu);
-            }
-            else {
+            } else if (giaTri[i] instanceof Long so) {
+                ps.setLong(i + 1, so);
+            } else {
                 ps.setObject(i + 1, giaTri[i]);
             }
         }

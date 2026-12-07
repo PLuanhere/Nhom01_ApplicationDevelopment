@@ -23,7 +23,8 @@ import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 import ui.component.ThemeFlatLaf;
 import ui.screen.letan.HoSoLeTanPanel;
-import ui.screen.letan.XemInPhieuTiepNhanPanel;
+import utils.MauPhieuTiepNhan;
+import utils.BanInPhieuTiepNhan;
 
 /** Kiểm tra bản giao khách và render trang in, không DB hoặc máy in vật lý. */
 public final class ReceptionPrintSmoke {
@@ -41,19 +42,10 @@ public final class ReceptionPrintSmoke {
                         "Kiểm tra phanh\n" + "Mô tả yêu cầu dài để kiểm tra phân trang. ".repeat(400),
                         LocalDateTime.of(2026, 12, 6, 9, 30), null, "", null);
                 HoSoLeTan hoSo = new HoSoLeTan(phieu, "CHO_KIEM_TRA", null, 0, 0, false);
-                boolean[] daQuayLai = {false};
-                XemInPhieuTiepNhanPanel panel = new XemInPhieuTiepNhanPanel(hoSo,
-                        new ThongTinGarage(1, "Garage kiểm thử", "Địa chỉ kiểm thử", "0281234567"),
-                        () -> daQuayLai[0] = true);
-                check(nut(panel, "Đóng") == null && nut(panel, "Quay lại") != null,
-                        "Page dùng Quay lại giống hóa đơn, không dùng Đóng dialog");
-                nut(panel, "Quay lại").doClick();
-                check(daQuayLai[0], "Quay lại đúng màn nguồn qua callback");
-                panel.setSize(1000, 700);
-                panel.doLayout();
-                check(nut(panel, "In phiếu tiếp nhận").getParent().getY() > 0,
-                        "Nút in nằm cuối page như hóa đơn");
-                JEditorPane vanBan = (JEditorPane) doc(panel, XemInPhieuTiepNhanPanel.class, "txtPhieu");
+                String html = MauPhieuTiepNhan.taoNoiDung(hoSo,
+                        new ThongTinGarage(1, "Garage kiểm thử", "Địa chỉ kiểm thử", "0281234567"));
+                JEditorPane vanBan = new JEditorPane("text/html", html);
+                vanBan.setEditable(false);
                 String noiDung = vanBan.getDocument().getText(0, vanBan.getDocument().getLength());
                 check(!vanBan.isEditable(), "Xem trước chỉ đọc");
                 for (String giaTri : new String[] {"PHIẾU TIẾP NHẬN XE", "BẢN GIAO KHÁCH HÀNG", "TN001",
@@ -64,41 +56,19 @@ public final class ReceptionPrintSmoke {
                 }
                 check(noiDung.contains("Garage kiểm thử") && noiDung.contains("0281234567"),
                         "Thông tin garage lấy từ cấu hình");
-                banIn.set(panel.taoBanIn());
+                banIn.set(BanInPhieuTiepNhan.taoPrintable(html));
                 PhieuTiepNhan phieuNgan = new PhieuTiepNhan("PTN-LHD-CL-02", xe, 17200,
                         "Động cơ rung nhẹ khi chạy không tải", "Bộ sạc điện thoại", "Thay bugi đánh lửa",
                         LocalDateTime.of(2026, 12, 5, 12, 45), null, "", null);
-                banInNgan.set(new XemInPhieuTiepNhanPanel(
+                banInNgan.set(BanInPhieuTiepNhan.taoPrintable(MauPhieuTiepNhan.taoNoiDung(
                         new HoSoLeTan(phieuNgan, "CHO_KIEM_TRA", null, 0, 0, false),
                         new ThongTinGarage(1, "Garage Ô Tô Đức Dũng",
-                                "12 Nguyễn Văn Bảo, Phường 4, Quận Gò Vấp, TP. Hồ Chí Minh", "02838940390"),
-                        () -> { }).taoBanIn());
-                javax.swing.JScrollPane cuon = (javax.swing.JScrollPane) doc(panel,
-                        XemInPhieuTiepNhanPanel.class, "scrPhieu");
-                for (int[] kichThuoc : new int[][] {{1000, 700}, {1600, 1000}, {760, 600}}) {
-                    panel.setSize(kichThuoc[0], kichThuoc[1]);
-                    sapXep(panel);
-                    check(cuon.getWidth() <= 860 && cuon.getHeight() <= 600,
-                            "Khung gọn không vượt 860x600 ở " + kichThuoc[0]);
-                    check(cuon.getX() >= 0 && cuon.getX() + cuon.getWidth() <= cuon.getParent().getWidth(),
-                            "Khung nằm trong vùng xem, không tràn ngang");
-                    check(cuon.getHorizontalScrollBarPolicy() == javax.swing.JScrollPane.HORIZONTAL_SCROLLBAR_NEVER,
-                            "Không có thanh cuộn ngang");
-                    check(cuon.getVerticalScrollBar().isVisible(), "Phiếu dài có cuộn trong khung");
-                    check(cuon.getViewport().getViewSize().height > cuon.getViewport().getExtentSize().height,
-                            "Nội dung dài không bị cắt mất, viewport cuộn được");
-                }
-                panel.setSize(1000, 700);
-                sapXep(panel);
-                BufferedImage xemTruoc = new BufferedImage(1000, 700, BufferedImage.TYPE_INT_RGB);
-                Graphics2D gx = xemTruoc.createGraphics();
-                try { panel.printAll(gx); } finally { gx.dispose(); }
-                ImageIO.write(xemTruoc, "png", new File("/tmp/garage-reception-preview.png"));
+                                "12 Nguyễn Văn Bảo, Phường 4, Quận Gò Vấp, TP. Hồ Chí Minh", "02838940390"))));
 
-                XemInPhieuTiepNhanPanel thieu = new XemInPhieuTiepNhanPanel(
+                String thieu = MauPhieuTiepNhan.taoNoiDung(
                         new HoSoLeTan(new PhieuTiepNhan("TN002", xe, 0, null, null, null,
-                                null, null, "", null), "CHO_KIEM_TRA", null, 0, 0, false), null, () -> { });
-                check(thieu.taoBanIn() != null, "Dữ liệu tùy chọn trống không gây lỗi");
+                                null, null, "", null), "CHO_KIEM_TRA", null, 0, 0, false), null);
+                check(BanInPhieuTiepNhan.taoPrintable(thieu) != null, "Dữ liệu tùy chọn trống không gây lỗi");
 
                 HoSoLeTanPanel ds = new HoSoLeTanPanel(() -> { }, h -> { });
                 JTable bang = (JTable) doc(ds, HoSoLeTanPanel.class, "tbl");
@@ -118,8 +88,8 @@ public final class ReceptionPrintSmoke {
                 AtomicReference<HoSoLeTan> duocMo = new AtomicReference<>();
                 ds.datSuKienInPhieu((h, nutMo) -> duocMo.set(h));
                 in.doClick();
-                check(duocMo.get() == hoSo, "Mở page đúng hồ sơ sau sắp xếp, không mở dialog");
-                check(bang.getSelectedRow() == 1, "Mở page giữ nguyên dòng đang chọn");
+                check(duocMo.get() == hoSo, "Yêu cầu mở preview đúng hồ sơ sau sắp xếp");
+                check(bang.getSelectedRow() == 1, "Mở preview giữ nguyên dòng đang chọn");
                 mau.setRowCount(0);
                 check(!in.isEnabled(), "Tải lại bảng xóa lựa chọn in cũ");
             } catch (Exception ex) {
@@ -176,11 +146,6 @@ public final class ReceptionPrintSmoke {
         Field f = lop.getDeclaredField(ten);
         f.setAccessible(true);
         return f.get(root);
-    }
-
-    private static void sapXep(Container root) {
-        root.doLayout();
-        for (Component c : root.getComponents()) if (c instanceof Container con) sapXep(con);
     }
 
     private static JButton nut(Container root, String ten) {

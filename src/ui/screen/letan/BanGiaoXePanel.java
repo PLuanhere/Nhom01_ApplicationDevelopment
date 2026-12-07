@@ -7,6 +7,9 @@ import dao.BanGiaoXeDAO.KetQuaBanGiao;
 import dao.BanGiaoXeDAO.SapXepBanGiao;
 import dao.BanGiaoXeDAO.TrangBanGiao;
 import dao.HoaDonDAO;
+import dao.DichVuDAO;
+import entity.DichVu;
+import entity.TinhTienVAT;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -19,6 +22,7 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -96,6 +100,9 @@ public class BanGiaoXePanel extends JPanel {
     private int lanDaGiao;
     private int trangDaGiao = 1;
     private boolean dangTaiDaGiao;
+    private boolean dangLapBoSung;
+    private static final String CANH_BAO_VAT_BO_SUNG =
+            "VAT hóa đơn lấy mức danh mục hiện tại; có thể khác báo giá; kiểm tra trước xác nhận";
 
     public BanGiaoXePanel(Runnable suKienDuLieuThayDoi) {
         super(new CardLayout());
@@ -481,67 +488,76 @@ public class BanGiaoXePanel extends JPanel {
     }
 
     private void moSuaThemTruocBanGiao(HoSoBanGiao hoSo, JButton btnSuaThem) {
-        JTextArea txaMoTa = taoONhapNhieuDong("Mô tả yêu cầu sửa thêm của khách", 3);
-        JTextArea txaXuLy = taoONhapNhieuDong("Hạng mục đã thực hiện và nghiệm thu đạt", 3);
-        JTextField txtSoTien = ThemeFlatLaf.taoOThongTin("Số tiền bổ sung", 18);
-        JPanel pnl = new JPanel();
-        pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
-        pnl.add(new JLabel("Mô tả yêu cầu *"));
-        pnl.add(taoScroll(txaMoTa));
-        pnl.add(Box.createVerticalStrut(8));
-        pnl.add(new JLabel("Kết quả xử lý / hạng mục *"));
-        pnl.add(taoScroll(txaXuLy));
-        pnl.add(Box.createVerticalStrut(8));
-        pnl.add(new JLabel("Tổng tiền hóa đơn bổ sung *"));
-        pnl.add(txtSoTien);
-        int chon = JOptionPane.showConfirmDialog(this, pnl,
-                "Khách sửa thêm trước bàn giao · " + hoSo.maPhieuSC(),
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (chon != JOptionPane.OK_OPTION) {
+        if (dangLapBoSung || hoSoDangBanGiao != hoSo || !SessionNguoiDung.daDangNhap()
+                || !"LE_TAN".equals(SessionNguoiDung.getVaiTro())) {
             return;
         }
-        String moTa = txaMoTa.getText().trim();
-        String xuLy = txaXuLy.getText().trim();
-        long soTien;
-        try {
-            String giaTri = txtSoTien.getText().trim().replace(".", "").replace(",", "");
-            if (!giaTri.matches("\\d+")) {
-                throw new NumberFormatException();
-            }
-            soTien = Long.parseLong(giaTri);
-        } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Số tiền bổ sung phải là số nguyên dương.",
-                    "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        if (moTa.isEmpty() || xuLy.isEmpty() || soTien <= 0) {
-            JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ mô tả, kết quả xử lý và số tiền.",
-                    "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        if (moTa.length() > 1000) {
-            JOptionPane.showMessageDialog(this, "Mô tả yêu cầu sửa thêm tối đa 1000 ký tự.",
-                    "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        if (xuLy.length() > 250) {
-            JOptionPane.showMessageDialog(this, "Kết quả xử lý / hạng mục bổ sung tối đa 250 ký tự.",
-                    "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-        int xacNhan = JOptionPane.showConfirmDialog(this,
-                "Xác nhận khách đã đồng ý, hạng mục sửa thêm đã hoàn tất và nghiệm thu đạt?\n"
-                        + "Hệ thống sẽ phát hành hóa đơn bổ sung riêng, không sửa hóa đơn gốc.",
-                "Phát hành hóa đơn bổ sung", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (xacNhan != JOptionPane.YES_OPTION) {
-            return;
-        }
+        dangLapBoSung = true;
         btnSuaThem.setEnabled(false);
+        btnSuaThem.setText("Đang tải dịch vụ...");
+        Thread tai = new Thread(() -> {
+            try {
+                List<DichVu> dichVu = taiDichVuBoSung(new DichVuDAO());
+                SwingUtilities.invokeLater(() -> {
+                    if (hoSoDangBanGiao != hoSo || !SessionNguoiDung.daDangNhap()
+                            || !"LE_TAN".equals(SessionNguoiDung.getVaiTro())) { ketThucBoSung(btnSuaThem); return; }
+                    if (dichVu.isEmpty()) {
+                        JOptionPane.showMessageDialog(this, "Không có dịch vụ đang áp dụng. Nhờ Quản lý rà soát danh mục trước khi lập bổ sung.",
+                                "Chưa có dịch vụ", JOptionPane.WARNING_MESSAGE);
+                        ketThucBoSung(btnSuaThem); return;
+                    }
+                    nhapHoaDonBoSung(hoSo, btnSuaThem, dichVu);
+                });
+            } catch (SQLException | RuntimeException ex) {
+                SwingUtilities.invokeLater(() -> {
+                    JOptionPane.showMessageDialog(this, "Không tải được dịch vụ: " + ex.getMessage(), "Lỗi danh mục", JOptionPane.ERROR_MESSAGE);
+                    ketThucBoSung(btnSuaThem);
+                });
+            }
+        }, "garage-bo-sung-tai-dich-vu");
+        tai.setDaemon(true); tai.start();
+    }
+
+    private static List<DichVu> taiDichVuBoSung(DichVuDAO dao) throws SQLException {
+        List<DichVu> ketQua = new ArrayList<>();
+        for (int trang = 1; ; trang++) {
+            List<DichVu> dong = dao.layDanhSachPhanTrang("", "TAT_CA", "DANG_AP_DUNG", trang, 10);
+            for (DichVu dv : dong) { if (dv.isHoatDong()) ketQua.add(dv); }
+            if (dong.size() < 10) return List.copyOf(ketQua);
+        }
+    }
+
+    private void nhapHoaDonBoSung(HoSoBanGiao hoSo, JButton btnSuaThem, List<DichVu> dichVu) {
+        FormBoSung pnl = new FormBoSung(dichVu);
+        long soTien;
+        while (true) {
+            int chon = JOptionPane.showConfirmDialog(this, pnl,
+                    "Bổ sung TIỀN CÔNG · " + hoSo.maPhieuSC(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (chon != JOptionPane.OK_OPTION) { ketThucBoSung(btnSuaThem); return; }
+            try { soTien = pnl.kiemTra(); break; }
+            catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage(), "Dữ liệu chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
+            }
+        }
+        DichVu dv = (DichVu) pnl.cmbDichVu.getSelectedItem();
+        String maDV = dv.getMaDichVu(); long vat = dv.getThueSuatVAT();
+        String moTa = pnl.txaMoTa.getText().trim(), xuLy = pnl.txaXuLy.getText().trim();
+        int xacNhan = JOptionPane.showConfirmDialog(this,
+                "CHỈ TIỀN CÔNG: " + dv.getTenDichVu() + " (" + maDV + ")\n"
+                        + xemTruocBoSung(soTien, vat) + "\n" + CANH_BAO_VAT_BO_SUNG
+                        + "\nKhông gồm phụ tùng/vật tư. Vật tư phải qua phát sinh được duyệt → sửa chữa → cấp vật tư."
+                        + "\nXác nhận khách đồng ý, công sửa thêm hoàn tất và nghiệm thu đạt?"
+                        + "\nHóa đơn bổ sung riêng bất biến: sau khi lập không thêm/sửa/xóa; không sửa hóa đơn gốc.",
+                "Phát hành hóa đơn bổ sung", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (xacNhan != JOptionPane.YES_OPTION || hoSoDangBanGiao != hoSo || !SessionNguoiDung.daDangNhap()
+                || !"LE_TAN".equals(SessionNguoiDung.getVaiTro())) { ketThucBoSung(btnSuaThem); return; }
+        String nguoiLap = SessionNguoiDung.getMaNhanVien();
+        long tienTruocThue = soTien;
         btnSuaThem.setText("Đang phát hành...");
         Thread luong = new Thread(() -> {
             try {
                 String maHoaDon = hoaDonDAO.lapHoaDonBoSung(hoSo.maPhieuSC(),
-                        SessionNguoiDung.getMaNhanVien(), moTa, xuLy, soTien);
+                        nguoiLap, moTa, xuLy, tienTruocThue, maDV, vat);
                 SwingUtilities.invokeLater(() -> {
                     hoSoDangBanGiao = null;
                     suKienDuLieuThayDoi.run();
@@ -550,18 +566,108 @@ public class BanGiaoXePanel extends JPanel {
                     JOptionPane.showMessageDialog(this,
                             "Đã phát hành " + maHoaDon + ". Vui lòng thanh toán hóa đơn bổ sung trước khi bàn giao.",
                             "Hóa đơn bổ sung", JOptionPane.INFORMATION_MESSAGE);
+                    ketThucBoSung(btnSuaThem);
                 });
-            } catch (SQLException | IllegalArgumentException ex) {
+            } catch (SQLException | RuntimeException ex) {
                 SwingUtilities.invokeLater(() -> {
                     JOptionPane.showMessageDialog(this, "Không thể lập hóa đơn bổ sung: " + ex.getMessage(),
                             "Lỗi sửa thêm", JOptionPane.ERROR_MESSAGE);
-                    btnSuaThem.setEnabled(true);
-                    btnSuaThem.setText("Khách sửa thêm");
+                    ketThucBoSung(btnSuaThem);
                 });
             }
         }, "garage-hoa-don-bo-sung");
         luong.setDaemon(true);
         luong.start();
+    }
+
+    private void ketThucBoSung(JButton btn) {
+        dangLapBoSung = false; btn.setEnabled(true); btn.setText("Khách sửa thêm");
+    }
+
+    private static long docTienCong(String raw) {
+        String chu = raw == null ? "" : raw.trim();
+        // Chỉ nhận số nguyên hoặc nhóm nghìn đúng; không hiểu nhầm 1,5 thành 15 đồng.
+        if (!chu.matches("[0-9]+|[0-9]{1,3}([.][0-9]{3})+|[0-9]{1,3}(,[0-9]{3})+"))
+            throw new IllegalArgumentException("Tiền công chưa VAT phải là số nguyên dương (có thể phân nhóm nghìn).");
+        try {
+            long tien = DinhDangUtil.docTien(chu);
+            if (tien <= 0) throw new NumberFormatException();
+            return tien;
+        } catch (NumberFormatException ex) { throw new IllegalArgumentException("Tiền công phải lớn hơn 0 và trong giới hạn số tiền."); }
+    }
+
+    private static String xemTruocBoSung(long tien, long vat) {
+        return "Trước thuế: " + DinhDangUtil.dinhDangTien(TinhTienVAT.tienTruocThue(1, tien))
+                + " · VAT " + entity.TinhTienVAT.dinhDangThueSuat(vat) + "%: " + DinhDangUtil.dinhDangTien(TinhTienVAT.tienVAT(1, tien, vat))
+                + " · Tổng gồm VAT: " + DinhDangUtil.dinhDangTien(TinhTienVAT.tongTien(1, tien, vat));
+    }
+
+    /** Form tiền công duy nhất; không có đầu vào VAT hoặc dòng vật tư nhập tay. */
+    private static final class FormBoSung extends JPanel {
+        private static final long serialVersionUID = 1L;
+        private final JComboBox<DichVu> cmbDichVu = new JComboBox<>();
+        private final JTextField txtTienCong = ThemeFlatLaf.taoOThongTin("Tiền công thỏa thuận chưa VAT", 20);
+        private final JTextArea txaMoTa = new JTextArea(2, 40), txaXuLy = new JTextArea(2, 40);
+        private final JLabel lblVAT = new JLabel(), lblTong = new JLabel();
+
+        FormBoSung(List<DichVu> dichVu) {
+            setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+            add(new JLabel("Chỉ bổ sung tiền công dịch vụ đã hoàn tất / nghiệm thu. Không nhập gộp tiền vật tư."));
+            add(new JLabel("Dịch vụ đang áp dụng *")); add(cmbDichVu);
+            cmbDichVu.setRenderer(new javax.swing.DefaultListCellRenderer() {
+                private static final long serialVersionUID = 1L;
+                @Override public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value,
+                        int index, boolean selected, boolean focus) {
+                    return super.getListCellRendererComponent(list, value instanceof DichVu dv
+                            ? dv.getMaDichVu() + " · " + dv.getTenDichVu() : "Chọn dịch vụ", index, selected, focus);
+                }
+            });
+            add(new JLabel("Tiền công thỏa thuận chưa VAT (đ) *")); add(txtTienCong); add(lblVAT); add(lblTong);
+            for (JTextArea txa : new JTextArea[] {txaMoTa, txaXuLy}) { txa.setLineWrap(true); txa.setWrapStyleWord(true); }
+            add(new JLabel("Mô tả yêu cầu * (tối đa 1000 ký tự)")); add(cuon(txaMoTa));
+            add(new JLabel("Kết quả công việc / nghiệm thu * (tối đa 1000 ký tự)")); add(cuon(txaXuLy));
+            JTextArea txaCanhBao = new JTextArea(CANH_BAO_VAT_BO_SUNG
+                    + "\nVật tư: dùng luồng phát sinh được duyệt → sửa chữa → cấp vật tư; không tính tại đây.", 3, 40);
+            txaCanhBao.setEditable(false); txaCanhBao.setOpaque(false); txaCanhBao.setLineWrap(true); txaCanhBao.setWrapStyleWord(true); add(txaCanhBao);
+            txtTienCong.getDocument().addDocumentListener(new DocumentListener() {
+                public void insertUpdate(DocumentEvent e) { capNhat(); }
+                public void removeUpdate(DocumentEvent e) { capNhat(); }
+                public void changedUpdate(DocumentEvent e) { capNhat(); }
+            });
+            cmbDichVu.addActionListener(e -> {
+                DichVu dv = (DichVu) cmbDichVu.getSelectedItem();
+                txtTienCong.setText(dv == null ? "" : Long.toString(dv.getDonGia())); capNhat();
+            });
+            for (DichVu dv : dichVu) { if (dv.isHoatDong()) cmbDichVu.addItem(dv); }
+            cmbDichVu.setSelectedIndex(-1); capNhat();
+        }
+
+        private static JScrollPane cuon(JTextArea txa) {
+            JScrollPane scr = new JScrollPane(txa); scr.getVerticalScrollBar().setUnitIncrement(16); return scr;
+        }
+
+        private void capNhat() {
+            DichVu dv = (DichVu) cmbDichVu.getSelectedItem();
+            lblVAT.setText(dv == null ? "VAT: chọn dịch vụ (chỉ đọc)" : "VAT danh mục (chỉ đọc): " + entity.TinhTienVAT.dinhDangThueSuat(dv.getThueSuatVAT()) + "%");
+            try { lblTong.setText(dv == null ? "Chưa có tổng tiền" : xemTruocBoSung(docTienCong(txtTienCong.getText()), dv.getThueSuatVAT())); }
+            catch (IllegalArgumentException | ArithmeticException ex) { lblTong.setText("Kiểm tra tiền công và giới hạn tổng sau VAT."); }
+        }
+
+        private long kiemTra() {
+            DichVu dv = (DichVu) cmbDichVu.getSelectedItem();
+            if (dv == null || !dv.isHoatDong()) { cmbDichVu.requestFocusInWindow(); throw new IllegalArgumentException("Chọn một dịch vụ đang áp dụng."); }
+            for (JTextArea txa : new JTextArea[] {txaMoTa, txaXuLy}) {
+                if (txa.getText().isBlank() || txa.getText().trim().length() > 1000) {
+                    txa.requestFocusInWindow(); throw new IllegalArgumentException("Nhập mô tả và kết quả nghiệm thu, mỗi nội dung từ 1 đến 1000 ký tự.");
+                }
+            }
+            try {
+                long tien = docTienCong(txtTienCong.getText());
+                TinhTienVAT.tongTien(1, tien, dv.getThueSuatVAT()); return tien;
+            } catch (ArithmeticException ex) {
+                txtTienCong.requestFocusInWindow(); throw new IllegalArgumentException("Tổng sau VAT vượt giới hạn số tiền.");
+            } catch (IllegalArgumentException ex) { txtTienCong.requestFocusInWindow(); throw ex; }
+        }
     }
 
     private void hienThiKetQuaBanGiao(HoSoBanGiao hoSo, KetQuaBanGiao ketQua,

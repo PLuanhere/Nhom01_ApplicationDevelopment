@@ -39,7 +39,7 @@ public class PhatSinhDialog extends JDialog {
     private final PhatSinhDAO dao = new PhatSinhDAO();
     private HoSoPhatSinh daDoc;
     private final List<VatTuPhatSinh> vatTu = new ArrayList<>();
-    private final DefaultTableModel mauVatTu = new DefaultTableModel(new String[] { "Vật tư", "ĐVT", "Số lượng", "Đơn giá (đ)", "Thành tiền" }, 0) {
+    private final DefaultTableModel mauVatTu = new DefaultTableModel(new String[] { "Vật tư", "ĐVT", "Số lượng", "Giá chưa VAT (đ)", "Tiền chưa VAT", "VAT hiện tại (%)" }, 0) {
         @Override public boolean isCellEditable(int row, int col) {
             return daDoc != null && "CHO_KHACH_DUYET".equals(daDoc.trangThai()) && (col == 2 || col == 3);
         }
@@ -47,7 +47,7 @@ public class PhatSinhDialog extends JDialog {
             try {
                 VatTuPhatSinh cu = vatTu.get(row);
                 VatTuPhatSinh moi = new VatTuPhatSinh(cu.phuTung(), col == 2 ? Double.parseDouble(value.toString().trim().replace(',', '.')) : cu.soLuong(),
-                        col == 3 ? Long.parseLong(value.toString().trim()) : cu.donGia());
+                        col == 3 ? utils.DinhDangUtil.docTien(value.toString()) : cu.donGia());
                 vatTu.set(row, moi);
                 if (col == 2) {
                     super.setValueAt(moi.soLuong(), row, col);
@@ -151,9 +151,9 @@ public class PhatSinhDialog extends JDialog {
         tblVatTu.setPreferredScrollableViewportSize(new java.awt.Dimension(700, 120));
         tblVatTu.getColumnModel().getColumn(0).setPreferredWidth(310);
         themDong(form, GiaoDienBaoGia.cuon(tblVatTu));
-        themDong(form, new JLabel("Sửa số lượng / đơn giá trực tiếp trong bảng. Không có vật tư thì chỉ tính tiền công."));
+        themDong(form, new JLabel("Sửa số lượng / đơn giá chưa VAT. VAT danh mục chỉ để đối chiếu hiện tại, không lưu trên đề xuất."));
         JPanel so = new JPanel(new GridLayout(2, 2, 8, 4));
-        so.add(new JLabel("<html>Tiền công (đ) <font color='#C62828'>*</font></html>"));
+        so.add(new JLabel("<html>Tiền công chưa VAT (đ) <font color='#C62828'>*</font></html>"));
         so.add(new JLabel("<html>Thời gian thêm (phút) <font color='#C62828'>*</font></html>"));
         so.add(txtCong);
         so.add(txtPhut);
@@ -200,13 +200,13 @@ public class PhatSinhDialog extends JDialog {
                 }
                 if (trung >= 0) {
                     VatTuPhatSinh cu = vatTu.get(trung);
-                    vatTu.set(trung, new VatTuPhatSinh(cu.phuTung(), cu.soLuong() + chon.getSoLuong(), cu.donGia()));
+                    vatTu.set(trung, new VatTuPhatSinh(cu.phuTung(), entity.TinhTienVAT.congSoLuong(cu.soLuong(), chon.getSoLuong()), cu.donGia()));
                     if (cu.donGia() != chon.getDonGia()) {
-                            JOptionPane.showMessageDialog(this, "Đã tăng số lượng, giữ đơn giá đang có trên dòng. Có thể sửa đơn giá trong bảng.");
-                        }
-                } else {
-                        vatTu.add(new VatTuPhatSinh(chon.getPhuTung(), chon.getSoLuong(), chon.getDonGia()));
+                        JOptionPane.showMessageDialog(this, "Đã tăng số lượng, giữ đơn giá đang có trên dòng. Có thể sửa đơn giá trong bảng.");
                     }
+                } else {
+                    vatTu.add(new VatTuPhatSinh(chon.getPhuTung(), chon.getSoLuong(), chon.getDonGia()));
+                }
                 hienVT();
                 } catch (RuntimeException ex) {
                     loi("Không thể thêm vật tư: " + ex.getMessage());
@@ -308,6 +308,13 @@ public class PhatSinhDialog extends JDialog {
     }
 
     private void nap(HoSoPhatSinh ps) throws SQLException {
+        // Combo giữ đối tượng danh mục đã nạp lúc mở dialog; đồng bộ VAT vừa đọc lại sau khi lưu.
+        for (int i = 0; ps.dichVu() != null && i < cmbDV.getItemCount(); i++) {
+            DichVu dv = cmbDV.getItemAt(i);
+            if (dv.equals(ps.dichVu())) {
+                dv.setThueSuatVAT(ps.dichVu().getThueSuatVAT());
+            }
+        }
         daDoc = ps;
         vatTu.clear();
         vatTu.addAll(ps.danhSachVatTu());
@@ -317,7 +324,7 @@ public class PhatSinhDialog extends JDialog {
         lblXuLy.setText(dao.thongTinXuLy(ps.maPhatSinh()));
         lblXuLy.setToolTipText(lblXuLy.getText());
         hienVT();
-        lblGia.setText("Giá đã lưu: " + GiaoDienBaoGia.tien(ps.tongTien()) + " · " + ps.tenTrangThai()
+        lblGia.setText("Giá đã lưu chưa VAT: " + GiaoDienBaoGia.tien(ps.tongTien()) + " · " + ps.tenTrangThai()
                 + ("DA_DONG_Y".equals(ps.trangThai()) && !ps.daLienKet() ? " · Bản cũ: giữ đơn giá gộp, không suy diễn giá công/vật tư."
                     : "CHO_KHACH_DUYET".equals(ps.trangThai()) ? " · Lưu giá trước khi xin khách chốt; lưu nháp chưa giữ vật tư."
                     : " · Quyết định đã chốt; nội dung chỉ đọc."));
@@ -326,7 +333,8 @@ public class PhatSinhDialog extends JDialog {
     private void hienVT() {
         mauVatTu.setRowCount(0);
         for (VatTuPhatSinh dong : vatTu) {
-            mauVatTu.addRow(new Object[] { dong.phuTung().getTenPhuTung(), dong.phuTung().getDonViTinh(), dong.soLuong(), dong.donGia(), GiaoDienBaoGia.tien(dong.thanhTien()) });
+            mauVatTu.addRow(new Object[] { dong.phuTung().getTenPhuTung(), dong.phuTung().getDonViTinh(), dong.soLuong(), dong.donGia(),
+                    GiaoDienBaoGia.tien(dong.thanhTien()), GiaoDienBaoGia.thueSuat(dong.phuTung().getThueSuatVAT()) });
         }
         hienTongDangNhap();
     }
@@ -337,11 +345,20 @@ public class PhatSinhDialog extends JDialog {
             if (cong < 0) {
                 throw new IllegalArgumentException();
             }
-            for (VatTuPhatSinh dong : vatTu) {
-                cong = Math.addExact(cong, dong.thanhTien());
+            if (daDoc == null || !"CHO_KHACH_DUYET".equals(daDoc.trangThai())) {
+                lblTongDangNhap.setText("Đề xuất không lưu snapshot VAT; hóa đơn sẽ chốt VAT độc lập khi lập.");
+                return;
             }
-            lblTongDangNhap.setText("Tổng đang nhập: " + GiaoDienBaoGia.tien(cong)
-                    + " = tiền công + tiền vật tư");
+            DichVu dv = (DichVu) cmbDV.getSelectedItem();
+            List<ChiTietBaoGia> dongGia = new ArrayList<>();
+            dongGia.add(new ChiTietBaoGia(null, null, dv, null, dv.getTenDichVu(), dv.getDonViTinh(),
+                    1, cong, true, dv.getThueSuatVAT()));
+            for (VatTuPhatSinh dong : vatTu) {
+                dongGia.add(new ChiTietBaoGia(null, null, dv, dong.phuTung(), dong.phuTung().getTenPhuTung(),
+                        dong.phuTung().getDonViTinh(), dong.soLuong(), dong.donGia(), true, dong.phuTung().getThueSuatVAT()));
+            }
+            lblTongDangNhap.setText("<html>Dự tính theo VAT danh mục hiện tại (công " + GiaoDienBaoGia.thueSuat(dv.getThueSuatVAT())
+                    + "):<br>" + GiaoDienBaoGia.tongTien(dongGia) + "</html>");
         } catch (RuntimeException ex) {
             lblTongDangNhap.setText("Tổng đang nhập: kiểm tra lại tiền công, số lượng và đơn giá.");
         }
@@ -390,7 +407,9 @@ public class PhatSinhDialog extends JDialog {
                 loi("Tổng giá phát sinh phải lớn hơn 0 đ. Hãy kiểm tra tiền công/đơn giá vật tư và lưu lại trước khi chốt.");
                 return;
             }
-            if (JOptionPane.showConfirmDialog(this, dongY ? "Khách đồng ý giá đã lưu: " + GiaoDienBaoGia.tien(daDoc.tongTien())
+            if (JOptionPane.showConfirmDialog(this, dongY ? "Khách đồng ý giá đã lưu chưa VAT: " + GiaoDienBaoGia.tien(daDoc.tongTien())
+                    + ".\n" + lblTongDangNhap.getText().replace("<html>", "").replace("</html>", "").replace("<br>", "\n")
+                    + "\nVAT hóa đơn được rà soát và chốt độc lập khi lập hóa đơn"
                     + ".\nHệ thống giữ vật tư và giao hạng mục theo kỹ năng, lịch rảnh; có thể khác thợ báo phát sinh.\nTiếp tục?"
                     : "Ghi nhận khách từ chối phát sinh?", "Xác nhận", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
                 return;
@@ -437,7 +456,7 @@ public class PhatSinhDialog extends JDialog {
         DichVu dv = (DichVu) cmbDV.getSelectedItem();
         for (VatTuPhatSinh dong : vatTu) {
             dongGia.add(new ChiTietBaoGia(null, null, dv, dong.phuTung(), dong.phuTung().getTenPhuTung(),
-                    dong.phuTung().getDonViTinh(), dong.soLuong(), dong.donGia(), true));
+                    dong.phuTung().getDonViTinh(), dong.soLuong(), dong.donGia(), true, dong.phuTung().getThueSuatVAT()));
         }
         var ton = new BaoGiaDAO().layTonKhaDung(dongGia);
         for (int i = 0; i < vatTu.size(); i++) {

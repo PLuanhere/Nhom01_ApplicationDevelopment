@@ -45,6 +45,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
+import session.SessionNguoiDung;
 import ui.component.NhanBoGocLabel;
 import ui.component.PhanTrangPanel;
 import ui.component.TheBoGocPanel;
@@ -68,6 +69,7 @@ public class KhoVatTuPanel extends JPanel {
     private static final int COT_CO_THE_CAP = 6;
     private static final int COT_TRANG_THAI = 7;
     private static final int COT_THAO_TAC = 8;
+    private static final int COT_VAT = 9;
 
     private static final String TAB_TON_KHO = "TON_KHO";
     private static final String TAB_SAP_HET = "SAP_HET";
@@ -150,6 +152,7 @@ public class KhoVatTuPanel extends JPanel {
         });
 
         btnThemVatTu = ThemeFlatLaf.taoNutPhu("+ Thêm vật tư");
+        btnThemVatTu.setVisible(SessionNguoiDung.daDangNhap() && "QUAN_LY".equals(SessionNguoiDung.getVaiTro()));
         btnThemVatTu.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -243,8 +246,8 @@ public class KhoVatTuPanel extends JPanel {
         pnlViewKho.add(pnlBoLoc, BorderLayout.NORTH);
 
         String[] cot = {
-                "MÃ VT", "HÌNH & TÊN VẬT TƯ", "LOẠI · HÃNG SẢN XUẤT", "ĐƠN GIÁ",
-                "TỒN THỰC TẾ", "ĐANG GIỮ", "CÓ THỂ CẤP", "TRẠNG THÁI", "THAO TÁC"
+                "MÃ VT", "HÌNH & TÊN VẬT TƯ", "LOẠI · HÃNG SẢN XUẤT", "<html>GIÁ BÁN<br>CHƯA VAT</html>",
+                "TỒN THỰC TẾ", "ĐANG GIỮ", "CÓ THỂ CẤP", "TRẠNG THÁI", "THAO TÁC", "VAT (%)"
         };
         modelBang = new DefaultTableModel(cot, 0) {
             private static final long serialVersionUID = 1L;
@@ -280,13 +283,19 @@ public class KhoVatTuPanel extends JPanel {
         tblKho.getColumnModel().getColumn(COT_TRANG_THAI).setCellRenderer(new RendererTrangThai());
         tblKho.getColumnModel().getColumn(COT_THAO_TAC).setCellRenderer(new RendererThaoTac());
         tblKho.getColumnModel().getColumn(COT_THAO_TAC).setCellEditor(new EditorThaoTac());
+        // VAT o cuoi model, chi doi vi tri hien thi; khong dich chi so ton/giu/thao tac.
+        tblKho.getColumnModel().getColumn(COT_VAT).setPreferredWidth(65);
+        tblKho.getColumnModel().getColumn(COT_VAT).setCellRenderer(new RendererDonGia());
+        tblKho.moveColumn(COT_VAT, COT_TON_THUC_TE);
+        tblKho.setToolTipText("Giá bán chưa VAT; thuế suất áp dụng hiển thị tại cột VAT (%).");
         tblKho.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
                     int viewRow = tblKho.rowAtPoint(e.getPoint());
                     int viewCol = tblKho.columnAtPoint(e.getPoint());
-                    if (viewRow >= 0 && viewCol != COT_THAO_TAC) {
+                    if (viewRow >= 0 && viewCol >= 0
+                            && tblKho.convertColumnIndexToModel(viewCol) != COT_THAO_TAC) {
                         int modelRow = tblKho.convertRowIndexToModel(viewRow);
                         if (modelRow >= 0 && modelRow < danhSachHienTai.size()) {
                             moDialogPhuTung(danhSachHienTai.get(modelRow));
@@ -590,7 +599,8 @@ public class KhoVatTuPanel extends JPanel {
                     dangGiuText,
                     coTheCapText,
                     trangThai,
-                    ""
+                    "",
+                    entity.TinhTienVAT.dinhDangThueSuat(pt.getThueSuatVAT())
             });
         }
         pnlPhanTrang.capNhatDuLieu(trangHienTai, tongLoc);
@@ -618,6 +628,11 @@ public class KhoVatTuPanel extends JPanel {
     }
 
     private void moDialogPhuTung(PhuTung phuTung) {
+        if (!SessionNguoiDung.daDangNhap() || !"QUAN_LY".equals(SessionNguoiDung.getVaiTro())) {
+            JOptionPane.showMessageDialog(this, "Chỉ tài khoản Quản lý mới được cập nhật vật tư và VAT.",
+                    "Không đủ quyền", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         Frame owner = (Frame) SwingUtilities.getWindowAncestor(this);
         PhuTungDialog dialog = new PhuTungDialog(owner, phuTungDAO, phuTung);
         dialog.setVisible(true);

@@ -11,6 +11,6 @@ public record VatTuPhatSinh(PhuTung phuTung, double soLuong, long donGia) {
     }
 
     public long thanhTien() {
-        return Math.round(soLuong * donGia);
+        return TinhTienVAT.tienTruocThue(soLuong, donGia);
     }
 }
