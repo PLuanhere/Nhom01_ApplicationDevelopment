@@ -233,8 +233,13 @@ public class HoSoLeTanPanel extends JPanel {
     }
 
     public void moLichSu(String xe) {
-        maXe = xe;
-        txtTim.setText("");
+        moLichSu(xe, "");
+    }
+
+    /** Hiển thị biển số tra cứu, đồng thời giữ mã xe để lọc đúng lịch sử. */
+    public void moLichSu(String xe, String bienSo) {
+        maXe = xe == null ? "" : xe.trim();
+        txtTim.setText(bienSo == null ? "" : bienSo.trim());
         moDanhSach("");
     }
 

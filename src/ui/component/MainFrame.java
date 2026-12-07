@@ -857,7 +857,7 @@ public class MainFrame extends JFrame {
             dangKyManHinh(ma, hoSoLeTanPanel);
         } else if ("LT_KHACH_XE".equals(ma)) {
             khachHangXePanel = new KhachHangXePanel(x -> {
-                chuyenManHinh("LT_HO_SO"); hoSoLeTanPanel.moLichSu(x.getMaXe());
+                chuyenManHinh("LT_HO_SO"); hoSoLeTanPanel.moLichSu(x.getMaXe(), x.getBienSo());
             }, x -> moTiepNhanTuXe(x, null));
             dangKyManHinh(ma, khachHangXePanel);
         } else if ("QL_TONG_QUAN".equals(ma)) {
