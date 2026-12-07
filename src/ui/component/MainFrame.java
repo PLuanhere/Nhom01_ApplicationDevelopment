@@ -696,7 +696,7 @@ public class MainFrame extends JFrame {
         if ("LE_TAN".equals(vaiTro)) {
             mapTenManHinh.put("LT_TIEP_NHAN", "Tiếp nhận xe");
             phieuTiepNhanPanel = new PhieuTiepNhanPanel(
-                    () -> chuyenManHinh("LT_HO_SO"), this::lamMoiThongBaoVaTrangThaiSql);
+                    () -> chuyenManHinh("LT_HO_SO"), this::sauKhiLuuTiepNhan);
             dangKyManHinh("LT_TIEP_NHAN", phieuTiepNhanPanel);
             mapTenManHinh.put("LT_CHI_TIET", "Chi tiết hồ sơ");
             chiTietHoSoLeTanPanel = new ChiTietHoSoLeTanPanel(
@@ -942,6 +942,13 @@ public class MainFrame extends JFrame {
 
     private void moPhieuTiepNhan(HoSoLeTan hoSo, javax.swing.JButton nutTai) {
         InPhieuTiepNhanDialog.mo(this, hoSo.getPhieu().getMaPhieu(), nutTai);
+    }
+
+    private void sauKhiLuuTiepNhan(entity.PhieuTiepNhan phieu) {
+        lamMoiThongBaoVaTrangThaiSql();
+        if (chuyenManHinhNoiBo("LT_HO_SO", null, null, true)) {
+            hoSoLeTanPanel.moPhieuVuaTaoVaIn(phieu.getMaPhieu());
+        }
     }
 
     private void moChiTietLeTan(HoSoLeTan hoSo) {

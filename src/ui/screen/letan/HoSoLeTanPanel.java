@@ -56,6 +56,7 @@ public class HoSoLeTanPanel extends JPanel {
             "Tất cả", "Chờ kiểm tra", "Đã hủy"
     });
     private final JComboBox<String> cmbSapXep = new JComboBox<>(new String[] {"Mới nhất", "Cũ nhất"});
+    private final JButton btnInPhieu = ThemeFlatLaf.taoNutPhu("In phiếu tiếp nhận");
     private boolean dangDongBoBoLoc;
     private List<HoSoLeTan> danhSach = new ArrayList<>();
     private String trangThai = "";
@@ -188,7 +189,6 @@ public class HoSoLeTanPanel extends JPanel {
         });
         tbl.getSelectionModel().addListSelectionListener(e -> btnXem.setEnabled(tbl.getSelectedRow() >= 0));
         btnXem.setEnabled(false);
-        JButton btnInPhieu = ThemeFlatLaf.taoNutPhu("In phiếu tiếp nhận");
         btnInPhieu.setEnabled(false);
         tbl.getSelectionModel().addListSelectionListener(e -> {
             int dong = tbl.getSelectedRow();
@@ -234,6 +234,27 @@ public class HoSoLeTanPanel extends JPanel {
         maXe = xe;
         txtTim.setText("");
         moDanhSach("");
+    }
+
+    /** Bỏ bộ lọc cũ, chọn đúng phiếu vừa lưu rồi dùng lại luồng in từ danh sách. */
+    public boolean moPhieuVuaTaoVaIn(String maPhieu) {
+        maXe = "";
+        txtTim.setText(maPhieu);
+        tbl.getRowSorter().setSortKeys(null);
+        moDanhSach("");
+        for (int dong = 0; dong < danhSach.size(); dong++) {
+            HoSoLeTan hoSo = danhSach.get(dong);
+            if (!maPhieu.equals(hoSo.getPhieu().getMaPhieu())) continue;
+            int dongHienThi = tbl.convertRowIndexToView(dong);
+            if (dongHienThi < 0) break;
+            tbl.setRowSelectionInterval(dongHienThi, dongHienThi);
+            tbl.scrollRectToVisible(tbl.getCellRect(dongHienThi, 0, true));
+            tbl.requestFocusInWindow();
+            if (btnInPhieu.isEnabled()) moPhieu.accept(hoSo, btnInPhieu);
+            return true;
+        }
+        lblKetQua.setText("Phiếu " + maPhieu + " đã lưu. Chưa tải được dòng vừa tạo; bấm Làm mới để tìm và in lại.");
+        return false;
     }
 
     public void lamMoi() {
