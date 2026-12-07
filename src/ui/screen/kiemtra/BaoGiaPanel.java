@@ -35,6 +35,8 @@ import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableCellRenderer;
+import javax.swing.table.TableColumn;
 import session.SessionNguoiDung;
 import ui.component.PhanTrangPanel;
 import ui.component.ThemeFlatLaf;
@@ -85,7 +87,13 @@ public class BaoGiaPanel extends JPanel {
                     && "CHO_KHACH_DUYET".equals(daDoc.getTrangThai()) && col == 0;
         }
     };
-    private final JTable tblDong = bang(mauDong);
+    private final JTable tblDong = new JTable(mauDong) {
+        private static final long serialVersionUID = 1L;
+        @Override public void doLayout() {
+            super.doLayout();
+            capNhatChieuCaoDong();
+        }
+    };
     private final PhanTrangPanel pnlTrangDong = new PhanTrangPanel(true, "hạng mục", true);
     private int trangDong = 1;
     private final Set<String> duocChon = new HashSet<>();
@@ -144,21 +152,30 @@ public class BaoGiaPanel extends JPanel {
             }
         });
         cmbDichVu.setPreferredSize(new Dimension(380, 32));
+        ThemeFlatLaf.chuanHoaBang(tblDong);
+        tblDong.setFillsViewportHeight(true);
+        tblDong.setAutoCreateRowSorter(true);
+        tblDong.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tblDong.setCellSelectionEnabled(false);
+        tblDong.setRowSelectionAllowed(true);
+        tblDong.setColumnSelectionAllowed(false);
+        tblDong.putClientProperty("Table.showCellFocusIndicator", Boolean.FALSE);
         tblDong.setRowHeight(54);
+        // Cột ngắn không giãn chiếm chỗ của tên hạng mục và dịch vụ đi kèm.
+        int[][] kichThuocCot = {{52, 52, 52}, {66, 66, 66}, {220, 340, Integer.MAX_VALUE},
+                {144, 220, Integer.MAX_VALUE}, {88, 88, 88}, {50, 50, 50},
+                {110, 124, 160}, {68, 68, 68}, {122, 136, 176}};
+        for (int i = 0; i < kichThuocCot.length; i++) {
+            TableColumn cot = tblDong.getColumnModel().getColumn(i);
+            cot.setMinWidth(kichThuocCot[i][0]);
+            cot.setPreferredWidth(kichThuocCot[i][1]);
+            cot.setMaxWidth(kichThuocCot[i][2]);
+        }
         tblDong.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
         tblDong.getColumnModel().getColumn(4).setCellEditor(new SuaSoLuong());
-        tblDong.getColumnModel().getColumn(2).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
-            private static final long serialVersionUID = 1L;
-
-            @Override public java.awt.Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
-                    boolean focus, int row, int column) {
-                JLabel lbl = (JLabel) super.getTableCellRendererComponent(table, value, selected, focus, row, column);
-                int i = (trangDong - 1) * 10 + table.convertRowIndexToModel(row);
-                entity.PhuTung p = i < cacDong.size() ? cacDong.get(i).getPhuTung() : null;
-                lbl.setIcon(p == null ? null : utils.HinhAnhUtil.taiAnhThuPhong(p.getDuongDanAnh(), 40, 40));
-                lbl.setToolTipText(String.valueOf(value)); return lbl;
-            }
-        });
+        tblDong.getColumnModel().getColumn(4).setCellRenderer(new SoLuongRenderer());
+        tblDong.getColumnModel().getColumn(2).setCellRenderer(new NoiDungDongRenderer(true));
+        tblDong.getColumnModel().getColumn(3).setCellRenderer(new NoiDungDongRenderer(false));
         javax.swing.event.DocumentListener khiSua = new javax.swing.event.DocumentListener() {
             @Override public void insertUpdate(javax.swing.event.DocumentEvent e) {
                 thayDoi();
@@ -207,6 +224,62 @@ public class BaoGiaPanel extends JPanel {
                 }
             }
         });
+    }
+
+    // Đo theo chiều rộng thực tế sau co giãn; không cắt tên dài hoặc ảnh vật tư.
+    private void capNhatChieuCaoDong() {
+        if (dangVe) {
+            return;
+        }
+        for (int row = 0; row < tblDong.getRowCount(); row++) {
+            int cao = 54;
+            for (int modelColumn : new int[] {2, 3}) {
+                int column = tblDong.convertColumnIndexToView(modelColumn);
+                java.awt.Component o = tblDong.prepareRenderer(tblDong.getCellRenderer(row, column), row, column);
+                cao = Math.max(cao, o.getPreferredSize().height);
+            }
+            if (tblDong.getRowHeight(row) != cao) {
+                tblDong.setRowHeight(row, cao);
+            }
+        }
+    }
+
+    private class NoiDungDongRenderer extends JPanel implements TableCellRenderer {
+        private static final long serialVersionUID = 1L;
+        private final JLabel lblAnh = new JLabel();
+        private final JTextArea txaNoiDung = new JTextArea();
+        private final boolean hienAnh;
+
+        NoiDungDongRenderer(boolean hienAnh) {
+            super(new BorderLayout(8, 0));
+            this.hienAnh = hienAnh;
+            setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+            txaNoiDung.setLineWrap(true);
+            txaNoiDung.setWrapStyleWord(true);
+            txaNoiDung.setEditable(false);
+            txaNoiDung.setOpaque(false);
+            txaNoiDung.setBorder(null);
+            add(lblAnh, BorderLayout.WEST);
+            add(txaNoiDung, BorderLayout.CENTER);
+        }
+
+        @Override public java.awt.Component getTableCellRendererComponent(JTable table, Object value,
+                boolean selected, boolean focus, int row, int column) {
+            String noiDung = value == null ? "" : value.toString();
+            txaNoiDung.setText(noiDung);
+            txaNoiDung.setFont(table.getFont());
+            txaNoiDung.setForeground(selected ? table.getSelectionForeground() : table.getForeground());
+            setBackground(selected ? table.getSelectionBackground() : table.getBackground());
+            setToolTipText(noiDung);
+            int i = (trangDong - 1) * 10 + table.convertRowIndexToModel(row);
+            entity.PhuTung p = hienAnh && i < cacDong.size() ? cacDong.get(i).getPhuTung() : null;
+            lblAnh.setIcon(p == null ? null : utils.HinhAnhUtil.taiAnhThuPhong(p.getDuongDanAnh(), 40, 40));
+            lblAnh.setVisible(p != null);
+            int rongChu = Math.max(1, table.getColumnModel().getColumn(column).getWidth() - 16 - (p == null ? 0 : 48));
+            txaNoiDung.setSize(rongChu, Integer.MAX_VALUE);
+            setPreferredSize(new Dimension(0, Math.max(p == null ? 0 : 40, txaNoiDung.getPreferredSize().height) + 12));
+            return this;
+        }
     }
 
     private JPanel taoDanhSach() {
@@ -299,7 +372,7 @@ public class BaoGiaPanel extends JPanel {
         JPanel pnlChon = new JPanel(new GridLayout(0, 1));
         pnlChon.setOpaque(false);
         pnlChon.add(GiaoDienBaoGia.hang(new JLabel("Dịch vụ:"), cmbDichVu, btnDV, btnVatTu));
-        pnlChon.add(GiaoDienBaoGia.hang(new JLabel("Bấm ô SL để nhập trực tiếp · chỉ lít được nhập số lẻ"), btnXoa));
+        pnlChon.add(GiaoDienBaoGia.hang(new JLabel("Chọn cả hàng · SL: nút − / + hoặc nhập trực tiếp · chỉ lít được số lẻ"), btnXoa));
         pnlCongCu.setOpaque(false);
         pnlCongCu.add(pnlChon);
         JPanel pnlBang = new JPanel(new BorderLayout(0, 6));
@@ -583,6 +656,7 @@ public class BaoGiaPanel extends JPanel {
             tinhThoiGian();
             trangDong = (cacDong.size() - 1) / 10 + 1;
             veDong();
+            chonDong(cacDong.size() - 1);
         } catch (RuntimeException ex) {
             thongBao(ex.getMessage());
         }
@@ -610,6 +684,7 @@ public class BaoGiaPanel extends JPanel {
             coThayDoi = true;
             trangDong = (cacDong.size() - 1) / 10 + 1;
             veDong();
+            chonDong(cacDong.size() - 1);
         }
     }
 
@@ -651,14 +726,20 @@ public class BaoGiaPanel extends JPanel {
 
     private void veDong() {
         dangVe = true;
-        mauDong.setRowCount(0);
+        tblDong.clearSelection();
+        // Xóa chiều cao theo dòng của trang cũ trước khi sorter nhận dữ liệu mới.
+        tblDong.setRowHeight(54);
+        // Thay trang bằng một sự kiện để sorter không giữ chỉ số chọn của trang cũ.
+        mauDong.getDataVector().clear();
         trangDong = Math.min(trangDong, Math.max(1, (cacDong.size() + 9) / 10));
         for (int i = (trangDong - 1) * 10; i < Math.min(cacDong.size(), trangDong * 10); i++) {
             ChiTietBaoGia d = cacDong.get(i);
-            mauDong.addRow(new Object[] { dangNhapGia || duocChon.contains(d.getMaChiTiet()), d.getPhuTung() == null ? "Dịch vụ" : "Vật tư", d.getTenHangMuc(),
+            mauDong.getDataVector().add(new java.util.Vector<>(java.util.Arrays.asList(
+                    dangNhapGia || duocChon.contains(d.getMaChiTiet()), d.getPhuTung() == null ? "Dịch vụ" : "Vật tư", d.getTenHangMuc(),
                     d.getDichVu() == null ? "Chưa liên kết (bản cũ)" : d.getDichVu().getTenDichVu(), d.getSoLuong(), d.getDonViTinh(),
-                    GiaoDienBaoGia.tien(d.getDonGia()), GiaoDienBaoGia.thueSuat(d.getThueSuatVAT()), GiaoDienBaoGia.tien(d.getThanhTien()) });
+                    GiaoDienBaoGia.tien(d.getDonGia()), GiaoDienBaoGia.thueSuat(d.getThueSuatVAT()), GiaoDienBaoGia.tien(d.getThanhTien()))));
         }
+        mauDong.fireTableDataChanged();
         dangVe = false;
         pnlTrangDong.capNhatDuLieu(trangDong, cacDong.size());
         capNhatTong();
@@ -810,13 +891,64 @@ public class BaoGiaPanel extends JPanel {
         return true;
     }
 
-    private void suaTaiDong(int viTri) {
+    private void chonDong(int viTri) {
         int dongMoHinh = viTri % 10;
         int dongHienThi = tblDong.convertRowIndexToView(dongMoHinh);
-        tblDong.changeSelection(dongHienThi, 4, false, false);
-        tblDong.scrollRectToVisible(tblDong.getCellRect(dongHienThi, 4, true));
+        tblDong.setRowSelectionInterval(dongHienThi, dongHienThi);
+        tblDong.scrollRectToVisible(tblDong.getCellRect(dongHienThi, 2, true));
+    }
+
+    private void suaTaiDong(int viTri) {
+        chonDong(viTri);
+        int dongHienThi = tblDong.convertRowIndexToView(viTri % 10);
         if (tblDong.editCellAt(dongHienThi, 4)) {
-            tblDong.getEditorComponent().requestFocusInWindow();
+            ((SuaSoLuong) tblDong.getCellEditor()).getComponent().requestFocusInWindow();
+        }
+    }
+
+    /** Cùng bố cục cho renderer/editor để bấm nút SL ngay từ lần đầu. */
+    private class BoSoLuong extends JPanel {
+        private static final long serialVersionUID = 1L;
+        final JButton btnGiam = nut("−", "Giảm số lượng");
+        final JButton btnTang = nut("+", "Tăng số lượng");
+
+        BoSoLuong(java.awt.Component oGiaTri) {
+            super(new BorderLayout(1, 0));
+            setBorder(BorderFactory.createEmptyBorder(6, 2, 6, 2));
+            add(btnGiam, BorderLayout.WEST);
+            add(oGiaTri, BorderLayout.CENTER);
+            add(btnTang, BorderLayout.EAST);
+        }
+
+        private JButton nut(String chu, String goiY) {
+            JButton btn = new JButton(chu);
+            btn.setToolTipText(goiY);
+            btn.setFocusable(false);
+            btn.setMargin(new java.awt.Insets(0, 0, 0, 0));
+            btn.setPreferredSize(new Dimension(20, 28));
+            return btn;
+        }
+    }
+
+    private class SoLuongRenderer implements TableCellRenderer {
+        private final JLabel lblSoLuong = new JLabel("", JLabel.RIGHT);
+        private final BoSoLuong pnlSoLuong = new BoSoLuong(lblSoLuong);
+
+        @Override public java.awt.Component getTableCellRendererComponent(JTable table, Object value,
+                boolean selected, boolean focus, int row, int column) {
+            double soLuong = ((Number) value).doubleValue();
+            lblSoLuong.setText(utils.DinhDangUtil.dinhDangSoLuong(soLuong));
+            lblSoLuong.setFont(table.getFont());
+            lblSoLuong.setForeground(selected ? table.getSelectionForeground() : table.getForeground());
+            pnlSoLuong.setBackground(selected ? table.getSelectionBackground() : table.getBackground());
+            boolean suaDuoc = table.isCellEditable(row, column);
+            pnlSoLuong.btnTang.setVisible(suaDuoc);
+            pnlSoLuong.btnGiam.setVisible(suaDuoc);
+            int i = (trangDong - 1) * 10 + table.convertRowIndexToModel(row);
+            double toiThieu = "lít".equals(cacDong.get(i).getDonViTinh()) ? 0.01 : 1;
+            pnlSoLuong.btnGiam.setEnabled(soLuong > toiThieu);
+            pnlSoLuong.setToolTipText(suaDuoc ? "Nút − / + hoặc nhập SL; lít tăng giảm 0,01, đơn vị khác tăng giảm 1" : null);
+            return pnlSoLuong;
         }
     }
 
@@ -825,12 +957,16 @@ public class BaoGiaPanel extends JPanel {
         private static final long serialVersionUID = 1L;
         private int viTri;
         private Double giaTri;
+        private final BoSoLuong pnlSoLuong;
 
         SuaSoLuong() {
             super(new JTextField());
             setClickCountToStart(1);
             JTextField txt = (JTextField) getComponent();
             txt.setHorizontalAlignment(JTextField.RIGHT);
+            pnlSoLuong = new BoSoLuong(txt);
+            pnlSoLuong.btnGiam.addActionListener(e -> doiSoLuong(-1));
+            pnlSoLuong.btnTang.addActionListener(e -> doiSoLuong(1));
             ((javax.swing.text.AbstractDocument) txt.getDocument()).setDocumentFilter(new javax.swing.text.DocumentFilter() {
                 @Override
                 public void replace(FilterBypass fb, int offset, int length, String text,
@@ -857,25 +993,61 @@ public class BaoGiaPanel extends JPanel {
                     java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ROOT));
             Object hienThi = value instanceof Number so ? dinhDang.format(so.doubleValue()) : value;
             java.awt.Component o = super.getTableCellEditorComponent(table, hienThi, selected, row, column);
+            txtXoaLoi();
+            pnlSoLuong.setBackground(table.getSelectionBackground());
+            pnlSoLuong.btnGiam.setEnabled(((Number) value).doubleValue()
+                    > ("lít".equals(cacDong.get(viTri).getDonViTinh()) ? 0.01 : 1));
             ((JTextField) o).selectAll();
-            return o;
+            return pnlSoLuong;
+        }
+
+        private double docSoLuong() {
+            double soLuong = Double.parseDouble(((JTextField) getComponent()).getText().trim().replace(',', '.'));
+            voiSoLuong(cacDong.get(viTri), soLuong);
+            return soLuong;
+        }
+
+        private void doiSoLuong(int huong) {
+            JTextField txt = (JTextField) getComponent();
+            try {
+                long buoc = "lít".equals(cacDong.get(viTri).getDonViTinh()) ? 1 : 100;
+                long luong = entity.TinhTienVAT.soLuongPhanTram(docSoLuong());
+                double moi = Math.max(buoc, Math.addExact(luong, huong * buoc)) / 100.0;
+                voiSoLuong(cacDong.get(viTri), moi);
+                giaTri = moi;
+                txt.setText(utils.DinhDangUtil.dinhDangSoLuong(moi));
+                txtXoaLoi();
+                // Cập nhật tổng tiền/thời gian ngay khi bấm, không cần rời ô SL.
+                mauDong.setValueAt(moi, viTri % 10, 4);
+                pnlSoLuong.btnGiam.setEnabled(moi > buoc / 100.0);
+            } catch (IllegalArgumentException | ArithmeticException ex) {
+                baoLoi();
+            }
+        }
+
+        private void txtXoaLoi() {
+            JTextField txt = (JTextField) getComponent();
+            txt.setToolTipText(null);
+            txt.setBorder(javax.swing.UIManager.getBorder("TextField.border"));
+        }
+
+        private void baoLoi() {
+            JTextField txt = (JTextField) getComponent();
+            txt.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_DO_DAM));
+            txt.setToolTipText("Nhập số lượng dương; chỉ lít được lẻ, tối đa 2 số thập phân và không vượt giới hạn tiền.");
+            lblBuoc.setText("Số lượng chưa hợp lệ: nhập số dương; chỉ lít được lẻ, tối đa 2 số thập phân; tổng tiền không vượt giới hạn.");
+            txt.requestFocusInWindow();
+            txt.selectAll();
         }
 
         @Override
         public boolean stopCellEditing() {
-            JTextField txt = (JTextField) getComponent();
             try {
-                giaTri = Double.valueOf(txt.getText().trim().replace(',', '.'));
-                voiSoLuong(cacDong.get(viTri), giaTri);
-                txt.setToolTipText(null);
-                txt.setBorder(javax.swing.UIManager.getBorder("TextField.border"));
+                giaTri = docSoLuong();
+                txtXoaLoi();
                 return super.stopCellEditing();
-            } catch (IllegalArgumentException ex) {
-                txt.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_DO_DAM));
-                txt.setToolTipText("Nhập số lượng dương; chỉ lít được lẻ và tối đa 2 số thập phân.");
-                lblBuoc.setText("Số lượng chưa hợp lệ: nhập số dương; chỉ lít được lẻ, tối đa 2 số thập phân.");
-                txt.requestFocusInWindow();
-                txt.selectAll();
+            } catch (IllegalArgumentException | ArithmeticException ex) {
+                baoLoi();
                 return false;
             }
         }
