@@ -378,10 +378,7 @@ public class ChiTietXeXuongDialog extends JDialog {
     private TheBoGocPanel taoTheThongTinChung() {
         LocalDateTime hienTai = LocalDateTime.now();
         boolean treHen = hoSo.isTreHen(hienTai);
-        Color mauNen = treHen ? ThemeFlatLaf.MAU_DO_THE_TB : ThemeFlatLaf.MAU_NEN_THE_MOI;
-        Color mauVien = treHen ? ThemeFlatLaf.MAU_DO_VIEN : ThemeFlatLaf.MAU_VIEN;
-
-        TheBoGocPanel pnl = new TheBoGocPanel(new BorderLayout(0, 10), 8, mauNen, mauVien);
+        TheBoGocPanel pnl = new TheBoGocPanel(new BorderLayout(0, 10), 8, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
         pnl.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
 
         PhieuTiepNhan ptn = hoSo.getPhieuTiepNhan();

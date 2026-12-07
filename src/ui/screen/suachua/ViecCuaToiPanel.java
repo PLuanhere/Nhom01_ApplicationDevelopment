@@ -50,7 +50,7 @@ import ui.component.DongBangPanel;
 import ui.component.BangTuyBienPanel;
 import utils.BieuTuongUtil;
 
-// Màn 03.1 cho Nhân viên sửa chữa, theo bố cục Tổng quan & Việc của tôi.
+// Màn 03.1: Tổng quan sửa chữa và các hạng mục được phân công.
 public class ViecCuaToiPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -191,7 +191,7 @@ public class ViecCuaToiPanel extends JPanel {
     // Dựng tiêu đề và dòng mô tả theo frame 03.1.
     private JPanel taoDauTrang(TaiKhoan taiKhoan) {
         JPanel tieuDe = taoCot();
-        themNhan(tieuDe, taoNhan("Danh sách hạng mục được phân công · " + taiKhoan.getHoTen(),
+        themNhan(tieuDe, taoNhan("Tổng quan sửa chữa · " + taiKhoan.getHoTen(),
                 ThemeFlatLaf.FONT_TIEU_DE_LON, ThemeFlatLaf.MAU_CHU_CHINH), 26);
         tieuDe.add(Box.createVerticalStrut(2));
         themNhan(tieuDe, taoNhan("Chỉ hiển thị các hạng mục khách đã duyệt. Ưu tiên xử lý mục Sửa lại (đỏ) và Việc mới (chấm đỏ).",

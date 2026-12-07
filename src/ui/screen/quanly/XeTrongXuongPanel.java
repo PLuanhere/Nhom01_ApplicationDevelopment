@@ -114,7 +114,7 @@ public class XeTrongXuongPanel extends JPanel {
         pnlTieuDe.add(lblMoTa, BorderLayout.SOUTH);
 
         lblCanhBaoTre = new NhanBoGocLabel("0 xe trễ hẹn giao", 8,
-                ThemeFlatLaf.MAU_DO_NEN, ThemeFlatLaf.MAU_DO_CHU, ThemeFlatLaf.MAU_DO_VIEN, 6, 12);
+                null, ThemeFlatLaf.MAU_DO_CHU, null, 6, 12);
         lblCanhBaoTre.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
         lblCanhBaoTre.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         lblCanhBaoTre.setToolTipText("Bấm để lọc nhanh danh sách xe trễ hẹn giao");
@@ -517,10 +517,6 @@ public class XeTrongXuongPanel extends JPanel {
     }
 
     private Color layMauNenDong(int modelRow) {
-        if (modelRow >= 0 && modelRow < danhSachHienTai.size()
-                && danhSachHienTai.get(modelRow).isTreHen(LocalDateTime.now())) {
-            return ThemeFlatLaf.MAU_DO_THE_TB;
-        }
         return Color.WHITE;
     }
 
@@ -553,7 +549,7 @@ public class XeTrongXuongPanel extends JPanel {
             String txt = value == null ? "" : value.toString();
             lbl.setFont(ThemeFlatLaf.FONT_CHU_DAM);
             lbl.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
-            lbl.setBackground(layMauNenDong(modelRow));
+            lbl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
             lbl.setToolTipText(txt);
             return lbl;
         }
@@ -571,7 +567,7 @@ public class XeTrongXuongPanel extends JPanel {
             String txt = value == null ? "" : value.toString();
             lbl.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
             lbl.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
-            lbl.setBackground(layMauNenDong(modelRow));
+            lbl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
             lbl.setToolTipText(txt);
             return lbl;
         }
@@ -593,7 +589,7 @@ public class XeTrongXuongPanel extends JPanel {
             String txt = value == null ? "" : value.toString();
             lbl.setFont(tre ? ThemeFlatLaf.FONT_CHU_NHO_DAM : ThemeFlatLaf.FONT_CHU_NHO);
             lbl.setForeground(tre ? ThemeFlatLaf.MAU_DO_DAM : ThemeFlatLaf.MAU_CHU_PHU);
-            lbl.setBackground(layMauNenDong(modelRow));
+            lbl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
             if (hs != null && hs.getHanGiao() != null) {
                 lbl.setToolTipText("Hạn giao: " + DinhDangUtil.dinhDangNgayGio(hs.getHanGiao())
                         + (tre ? " (" + hs.getChuoiThoiGianTre(LocalDateTime.now()) + ")" : ""));
@@ -610,40 +606,25 @@ public class XeTrongXuongPanel extends JPanel {
                                                        boolean hasFocus, int row, int column) {
             int modelRow = table.convertRowIndexToModel(row);
             String buoc = value == null ? "" : value.toString();
-            Color nen;
             Color chu;
-            Color vien;
             if ("Cần sửa lại".equals(buoc)) {
-                nen = ThemeFlatLaf.MAU_DO_NEN;
                 chu = ThemeFlatLaf.MAU_DO_CHU;
-                vien = ThemeFlatLaf.MAU_DO_VIEN;
             } else if (buoc.contains("Hàng chờ") || buoc.contains("Chờ")) {
-                nen = ThemeFlatLaf.MAU_CAM_NEN;
                 chu = ThemeFlatLaf.MAU_CAM_CHU;
-                vien = ThemeFlatLaf.MAU_CAM_VIEN;
             } else if ("Đang sửa chữa".equals(buoc) || "Đang kiểm tra".equals(buoc)) {
-                nen = ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN;
                 chu = ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU;
-                vien = ThemeFlatLaf.MAU_XANH_HUONG_DAN_VIEN;
             } else {
-                nen = ThemeFlatLaf.MAU_CHINH_NHE;
                 chu = ThemeFlatLaf.MAU_CHINH;
-                vien = ThemeFlatLaf.MAU_CHINH_VIEN;
             }
 
-            JPanel pnl = new JPanel(new BorderLayout());
-            pnl.setBackground(layMauNenDong(modelRow));
-            pnl.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
-            pnl.setToolTipText(buoc);
-
-            JPanel pnlGiua = new JPanel(new GridBagLayout());
-            pnlGiua.setOpaque(false);
-            NhanBoGocLabel pill = new NhanBoGocLabel(buoc, 6, nen, chu, vien, 4, 8);
-            pill.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
-            pill.setToolTipText(buoc);
-            pnlGiua.add(pill);
-            pnl.add(pnlGiua, BorderLayout.WEST);
-            return pnl;
+            JLabel lbl = new JLabel(buoc);
+            lbl.setOpaque(true);
+            lbl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
+            lbl.setForeground(chu);
+            lbl.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+            lbl.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
+            lbl.setToolTipText(buoc);
+            return lbl;
         }
     }
 
@@ -661,7 +642,7 @@ public class XeTrongXuongPanel extends JPanel {
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                        boolean hasFocus, int row, int column) {
             int modelRow = table.convertRowIndexToModel(row);
-            pnl.setBackground(layMauNenDong(modelRow));
+            pnl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
             return pnl;
         }
     }

@@ -41,7 +41,6 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
-import ui.component.NhanBoGocLabel;
 import ui.component.PhanTrangPanel;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
@@ -489,35 +488,26 @@ public class NhanVienPanel extends JPanel {
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                        boolean hasFocus, int row, int column) {
             String trangThai = value == null ? "" : value.toString();
-            Color nen;
             Color chu;
-            Color vien;
 
             if ("Đang kiểm tra".equals(trangThai) || "Đang sửa".equals(trangThai)) {
-                nen = ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN;
                 chu = ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU;
-                vien = ThemeFlatLaf.MAU_XANH_HUONG_DAN_VIEN;
             } else if ("TK bị khóa".equals(trangThai)) {
-                nen = ThemeFlatLaf.MAU_DO_NEN;
                 chu = ThemeFlatLaf.MAU_DO_CHU;
-                vien = ThemeFlatLaf.MAU_DO_VIEN;
             } else if ("Đã nghỉ".equals(trangThai)) {
-                nen = ThemeFlatLaf.MAU_NEN_CHI_DOC;
                 chu = ThemeFlatLaf.MAU_CHU_PHU;
-                vien = ThemeFlatLaf.MAU_VIEN;
             } else {
-                nen = ThemeFlatLaf.MAU_CHINH_NHE;
                 chu = ThemeFlatLaf.MAU_CHINH;
-                vien = ThemeFlatLaf.MAU_CHINH_VIEN;
             }
 
-            JPanel pnl = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 11));
-            pnl.setBackground(Color.WHITE);
-            pnl.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
-            NhanBoGocLabel pill = new NhanBoGocLabel(trangThai, 6, nen, chu, vien, 4, 10);
-            pill.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
-            pnl.add(pill);
-            return pnl;
+            JLabel lbl = new JLabel(trangThai);
+            lbl.setOpaque(true);
+            lbl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
+            lbl.setForeground(chu);
+            lbl.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+            lbl.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
+            lbl.setToolTipText(trangThai);
+            return lbl;
         }
     }
 

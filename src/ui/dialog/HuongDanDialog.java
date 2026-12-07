@@ -80,7 +80,7 @@ public class HuongDanDialog extends JDialog {
                 "4. Nghiệm thu", "Kiểm tra từng hạng mục đã sửa; mục chưa đạt phải ghi lý do và trả đúng mục về thợ. "
                         + "Chỉ khi tất cả mục cần nghiệm thu đạt mới chuyển hồ sơ sang thanh toán.")));
         tab.addTab("NV Sửa chữa", cuon(vaiTro("Nhân viên sửa chữa · Thực hiện đúng phạm vi đã duyệt",
-                "1. Chọn việc được giao", "Mở Việc của tôi, xem hạng mục mới, đang làm hoặc xếp chờ. "
+                "1. Chọn việc được giao", "Mở Tổng quan sửa chữa, xem hạng mục mới, đang làm hoặc xếp chờ. "
                         + "Theo dõi giờ dự kiến và chỉ thực hiện đúng công việc được phân.",
                 "2. Vật tư và tiến độ", "Cấp vật tư theo phạm vi được duyệt, ghi lượng thực dùng và hoàn phần dư. "
                         + "Đơn vị lít cho phép số lẻ như 3,5; cái, bộ, chai dùng số nguyên.",

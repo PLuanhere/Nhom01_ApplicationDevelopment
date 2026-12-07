@@ -59,7 +59,6 @@ import utils.HinhAnhUtil;
 public class KhoVatTuPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final Color MAU_NEN_DONG_CANH_BAO = new Color(255, 251, 235);
     private static final int COT_MA_VT = 0;
     private static final int COT_HINH_TEN = 1;
     private static final int COT_LOAI_HANG = 2;
@@ -140,7 +139,7 @@ public class KhoVatTuPanel extends JPanel {
         pnlNutPhai.setOpaque(false);
 
         lblCanhBaoSapHet = new NhanBoGocLabel("0 vật tư sắp hết hàng", 8,
-                ThemeFlatLaf.MAU_CAM_NEN, ThemeFlatLaf.MAU_CAM_CHU, ThemeFlatLaf.MAU_CAM_VIEN, 6, 12);
+                null, ThemeFlatLaf.MAU_CAM_CHU, null, 6, 12);
         lblCanhBaoSapHet.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
         lblCanhBaoSapHet.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         lblCanhBaoSapHet.setToolTipText("Bấm để lọc nhanh danh sách vật tư sắp hết hàng");
@@ -611,9 +610,6 @@ public class KhoVatTuPanel extends JPanel {
     }
 
     private Color layMauNenDong(int modelRow) {
-        if (modelRow >= 0 && modelRow < danhSachHienTai.size() && laSapHetHang(danhSachHienTai.get(modelRow))) {
-            return MAU_NEN_DONG_CANH_BAO;
-        }
         return Color.WHITE;
     }
 
@@ -727,7 +723,7 @@ public class KhoVatTuPanel extends JPanel {
             int modelRow = table.convertRowIndexToModel(row);
             lbl.setFont(ThemeFlatLaf.FONT_CHU_DAM);
             lbl.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
-            lbl.setBackground(layMauNenDong(modelRow));
+            lbl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
             return lbl;
         }
     }
@@ -743,7 +739,7 @@ public class KhoVatTuPanel extends JPanel {
             int modelRow = table.convertRowIndexToModel(row);
             lbl.setFont(ThemeFlatLaf.FONT_CHU_DAM);
             lbl.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
-            lbl.setBackground(layMauNenDong(modelRow));
+            lbl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
             lbl.setIconTextGap(10);
             if (modelRow >= 0 && modelRow < danhSachHienTai.size()) {
                 lbl.setIcon(layAnhThumbnail(danhSachHienTai.get(modelRow).getDuongDanAnh()));
@@ -765,7 +761,7 @@ public class KhoVatTuPanel extends JPanel {
             int modelRow = table.convertRowIndexToModel(row);
             lbl.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
             lbl.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
-            lbl.setBackground(layMauNenDong(modelRow));
+            lbl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
             return lbl;
         }
     }
@@ -785,7 +781,7 @@ public class KhoVatTuPanel extends JPanel {
             int modelRow = table.convertRowIndexToModel(row);
             lbl.setFont(ThemeFlatLaf.FONT_CHU_DAM);
             lbl.setForeground(ThemeFlatLaf.MAU_CHINH);
-            lbl.setBackground(layMauNenDong(modelRow));
+            lbl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
             return lbl;
         }
     }
@@ -823,7 +819,7 @@ public class KhoVatTuPanel extends JPanel {
                 lbl.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
                 lbl.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
             }
-            lbl.setBackground(layMauNenDong(modelRow));
+            lbl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
             return lbl;
         }
     }
@@ -834,31 +830,24 @@ public class KhoVatTuPanel extends JPanel {
                                                        boolean hasFocus, int row, int column) {
             int modelRow = table.convertRowIndexToModel(row);
             String trangThai = value == null ? "" : value.toString();
-            Color nen;
             Color chu;
-            Color vien;
 
             if ("Sắp hết hàng".equals(trangThai)) {
-                nen = ThemeFlatLaf.MAU_CAM_DAM;
-                chu = Color.WHITE;
-                vien = ThemeFlatLaf.MAU_CAM_DAM;
+                chu = ThemeFlatLaf.MAU_CAM_CHU;
             } else if ("Ngừng dùng".equals(trangThai)) {
-                nen = ThemeFlatLaf.MAU_NEN_CHI_DOC;
                 chu = ThemeFlatLaf.MAU_CHU_PHU;
-                vien = ThemeFlatLaf.MAU_VIEN;
             } else {
-                nen = ThemeFlatLaf.MAU_CHINH_NHE;
                 chu = ThemeFlatLaf.MAU_CHINH;
-                vien = ThemeFlatLaf.MAU_CHINH_VIEN;
             }
 
-            JPanel pnl = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 14));
-            pnl.setBackground(layMauNenDong(modelRow));
-            pnl.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
-            NhanBoGocLabel pill = new NhanBoGocLabel(trangThai, 6, nen, chu, vien, 4, 10);
-            pill.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
-            pnl.add(pill);
-            return pnl;
+            JLabel lbl = new JLabel(trangThai);
+            lbl.setOpaque(true);
+            lbl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
+            lbl.setForeground(chu);
+            lbl.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+            lbl.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
+            lbl.setToolTipText(trangThai);
+            return lbl;
         }
     }
 
@@ -900,7 +889,7 @@ public class KhoVatTuPanel extends JPanel {
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                        boolean hasFocus, int row, int column) {
             int modelRow = table.convertRowIndexToModel(row);
-            pnl.setBackground(layMauNenDong(modelRow));
+            pnl.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
             pnl.removeAll();
             PhuTung pt = (modelRow >= 0 && modelRow < danhSachHienTai.size())
                     ? danhSachHienTai.get(modelRow)

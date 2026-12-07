@@ -398,7 +398,7 @@ public class PhuTungDialog extends JDialog {
 
     private TheBoGocPanel taoBannerGhiChu() {
         TheBoGocPanel pnlBanner = new TheBoGocPanel(new BorderLayout(8, 0), 8,
-                ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN, ThemeFlatLaf.MAU_XANH_HUONG_DAN_VIEN);
+                Color.WHITE, ThemeFlatLaf.MAU_VIEN);
         pnlBanner.setBorder(BorderFactory.createEmptyBorder(9, 12, 9, 12));
         pnlBanner.setAlignmentX(LEFT_ALIGNMENT);
 
