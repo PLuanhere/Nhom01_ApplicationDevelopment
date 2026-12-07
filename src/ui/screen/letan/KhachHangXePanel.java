@@ -27,7 +27,7 @@ import ui.dialog.letan.ThemXeDialog;
 /** Quản lý khách và xe; chọn xe để xem lịch sử các lượt tiếp nhận. */
 public class KhachHangXePanel extends JPanel {
     private static final long serialVersionUID = 1L;
-    private final JTextField txtTimKhach = ThemeFlatLaf.taoOTimKiem("Tên / SĐT / biển số", 20);
+    private final JTextField txtTimKhach = ThemeFlatLaf.taoOTimKiem("Mã khách / tên / SĐT", 20);
     private final JTextField txtTimXe = ThemeFlatLaf.taoOTimKiem("Biển số / dòng xe của khách", 20);
     private final DefaultTableModel mauKhach = GiaoDienLeTan.mau("Mã", "Họ tên", "Điện thoại", "Email");
     private final DefaultTableModel mauXe = GiaoDienLeTan.mau("Biển số", "Hãng / dòng", "Năm", "Màu");

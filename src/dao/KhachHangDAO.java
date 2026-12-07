@@ -115,14 +115,12 @@ public class KhachHangDAO {
 
     public int dem(String tuKhoa) throws SQLException {
         kiemTraQuyen();
-        String sql = "SELECT COUNT(*) FROM dbo.KhachHang WHERE HoatDong=1 AND (MaKH LIKE ? OR HoTen LIKE ? OR SoDienThoai LIKE ? "
-                + "OR EXISTS(SELECT 1 FROM dbo.Xe x WHERE x.MaKH=KhachHang.MaKH AND x.HoatDong=1 "
-                + "AND REPLACE(REPLACE(x.BienSo,'-',''),'.','') LIKE ?))";
+        String sql = "SELECT COUNT(*) FROM dbo.KhachHang WHERE HoatDong=1 "
+                + "AND (MaKH LIKE ? OR HoTen LIKE ? OR SoDienThoai LIKE ?)";
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
             for (int i = 1; i <= 3; i++) {
                 ps.setNString(i, "%" + tuKhoa.trim() + "%");
             }
-            ps.setString(4, "%" + tuKhoa.trim().replace("-", "").replace(".", "") + "%");
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 return rs.getInt(1);
@@ -134,15 +132,13 @@ public class KhachHangDAO {
         kiemTraQuyen();
         List<KhachHang> ds = new ArrayList<>();
         String sql = "SELECT MaKH,HoTen,SoDienThoai,DiaChi,Email,GhiChu FROM dbo.KhachHang WHERE HoatDong=1 "
-                + "AND (MaKH LIKE ? OR HoTen LIKE ? OR SoDienThoai LIKE ? "
-                + "OR EXISTS(SELECT 1 FROM dbo.Xe x WHERE x.MaKH=KhachHang.MaKH AND x.HoatDong=1 "
-                + "AND REPLACE(REPLACE(x.BienSo,'-',''),'.','') LIKE ?)) ORDER BY HoTen,MaKH OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY";
+                + "AND (MaKH LIKE ? OR HoTen LIKE ? OR SoDienThoai LIKE ?) "
+                + "ORDER BY HoTen,MaKH OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY";
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
             for (int i = 1; i <= 3; i++) {
                 ps.setNString(i, "%" + tuKhoa.trim() + "%");
             }
-            ps.setString(4, "%" + tuKhoa.trim().replace("-", "").replace(".", "") + "%");
-            ps.setInt(5, Math.max(0, trang - 1) * 10);
+            ps.setInt(4, Math.max(0, trang - 1) * 10);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     ds.add(docKhach(rs));
