@@ -95,7 +95,8 @@ public class ChonPhuTungDialog extends JDialog {
         pnl.add(new JLabel(HinhAnhUtil.taiAnhThuPhong(p.getDuongDanAnh(), 52, 52)), BorderLayout.WEST);
         JPanel pnlChu = new JPanel(new GridLayout(0, 1));
         pnlChu.add(new JLabel(p.getMaPhuTung() + " · " + p.getTenPhuTung()));
-        pnlChu.add(new JLabel(GiaoDienBaoGia.tien(p.getGiaBan()) + " / " + p.getDonViTinh() + " · Có thể cấp: " + p.getTonKhaDung()));
+        pnlChu.add(new JLabel(GiaoDienBaoGia.tien(p.getGiaBan()) + " / " + p.getDonViTinh() + " chưa VAT · VAT "
+                + GiaoDienBaoGia.thueSuat(p.getThueSuatVAT()) + " · Có thể cấp: " + p.getTonKhaDung()));
         pnlChu.add(new JLabel(goiY.luongDaDung() > 0 ? "RCM · đã dùng " + goiY.luongDaDung() + " " + p.getDonViTinh() + "/90 ngày cho dịch vụ này" : "Chưa có lịch sử dùng cho dịch vụ này"));
         pnl.add(pnlChu, BorderLayout.CENTER);
         JTextField txtLuong = ThemeFlatLaf.taoOThongTin("Số lượng", 5); txtLuong.setText("1");
@@ -103,7 +104,8 @@ public class ChonPhuTungDialog extends JDialog {
         btnChon.addActionListener(e -> {
             try {
                 double sl = Double.parseDouble(txtLuong.getText().trim().replace(',', '.'));
-                ChiTietBaoGia d = new ChiTietBaoGia(null, null, dichVu, p, p.getTenPhuTung(), p.getDonViTinh(), sl, p.getGiaBan(), true);
+                ChiTietBaoGia d = new ChiTietBaoGia(null, null, dichVu, p, p.getTenPhuTung(), p.getDonViTinh(), sl, p.getGiaBan(), true,
+                        p.getThueSuatVAT());
                 if (sl > p.getTonKhaDung()) { throw new IllegalArgumentException("Số lượng vượt tồn khả dụng."); }
                 ketQua = d; dispose();
             } catch (IllegalArgumentException ex) {

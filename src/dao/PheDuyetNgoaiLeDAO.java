@@ -590,7 +590,7 @@ public class PheDuyetNgoaiLeDAO {
         String ghiChu = rs.getString("GhiChuHDGoc");
 
         List<DuLieuChiTietHoaDon> dsChiTiet = new ArrayList<>();
-        String sqlCT = "SELECT MaChiTietHD, LoaiDong, TenHangMuc, DonViTinh, SoLuong, DonGia "
+        String sqlCT = "SELECT MaChiTietHD, LoaiDong, TenHangMuc, DonViTinh, SoLuong, DonGia, ThueSuatVAT "
                 + "FROM dbo.ChiTietHoaDon WHERE MaHoaDon = ? ORDER BY MaChiTietHD ASC";
         try (PreparedStatement ps = conn.prepareStatement(sqlCT)) {
             ps.setString(1, maHD);
@@ -602,7 +602,8 @@ public class PheDuyetNgoaiLeDAO {
                             rsCT.getString("TenHangMuc"),
                             rsCT.getString("DonViTinh"),
                             rsCT.getDouble("SoLuong"),
-                            rsCT.getLong("DonGia")
+                            rsCT.getLong("DonGia"),
+                            DocThueSuatVAT.doc(rsCT, "ThueSuatVAT")
                     ));
                 }
             }

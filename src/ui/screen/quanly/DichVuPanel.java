@@ -41,6 +41,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
+import session.SessionNguoiDung;
 import ui.component.NhanBoGocLabel;
 import ui.component.PhanTrangPanel;
 import ui.component.TheBoGocPanel;
@@ -58,6 +59,7 @@ public class DichVuPanel extends JPanel {
     private static final int COT_DON_GIA = 4;
     private static final int COT_HIEU_LUC = 5;
     private static final int COT_THAO_TAC = 6;
+    private static final int COT_VAT = 7;
 
     private final transient DichVuDAO dichVuDAO = new DichVuDAO();
     private final transient NhanVienDAO nhanVienDAO = new NhanVienDAO();
@@ -108,6 +110,7 @@ public class DichVuPanel extends JPanel {
         pnlTieuDe.add(lblMoTa);
 
         btnThemDichVu = ThemeFlatLaf.taoNutChinh("+ Thêm dịch vụ mới");
+        btnThemDichVu.setVisible(SessionNguoiDung.daDangNhap() && "QUAN_LY".equals(SessionNguoiDung.getVaiTro()));
         btnThemDichVu.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -165,14 +168,16 @@ public class DichVuPanel extends JPanel {
         pnlBoLoc.add(pnlComboPhai, BorderLayout.EAST);
         pnlThe.add(pnlBoLoc, BorderLayout.NORTH);
 
-        // Bang 7 cot: tach rieng cot Ma DV va cot Ten dich vu
-        String[] cot = {"MÃ DV", "TÊN DỊCH VỤ", "KỸ NĂNG YÊU CẦU", "THỜI LƯỢNG", "ĐƠN GIÁ", "HIỆU LỰC", "THAO TÁC"};
+        // Them VAT cuoi model de giu nguyen chi so cac cot cu.
+        String[] cot = {"MÃ DV", "TÊN DỊCH VỤ", "KỸ NĂNG YÊU CẦU", "THỜI LƯỢNG",
+                "<html>ĐƠN GIÁ<br>CHƯA VAT</html>", "HIỆU LỰC", "THAO TÁC", "VAT (%)"};
         modelBang = new DefaultTableModel(cot, 0) {
             private static final long serialVersionUID = 1L;
 
             @Override
             public boolean isCellEditable(int row, int column) {
-                return column == COT_THAO_TAC;
+                return column == COT_THAO_TAC && SessionNguoiDung.daDangNhap()
+                        && "QUAN_LY".equals(SessionNguoiDung.getVaiTro());
             }
         };
 
@@ -198,13 +203,19 @@ public class DichVuPanel extends JPanel {
         tblDichVu.getColumnModel().getColumn(COT_HIEU_LUC).setCellRenderer(new RendererHieuLuc());
         tblDichVu.getColumnModel().getColumn(COT_THAO_TAC).setCellRenderer(new RendererThaoTac());
         tblDichVu.getColumnModel().getColumn(COT_THAO_TAC).setCellEditor(new EditorThaoTac());
+        tblDichVu.getColumnModel().getColumn(COT_VAT).setPreferredWidth(70);
+        tblDichVu.getColumnModel().getColumn(COT_VAT).setCellRenderer(
+                new RendererSoCanPhai(ThemeFlatLaf.MAU_CHU_CHINH));
+        tblDichVu.moveColumn(COT_VAT, COT_HIEU_LUC);
+        tblDichVu.setToolTipText("Đơn giá tiền công chưa VAT; thuế suất áp dụng hiển thị tại cột VAT (%).");
         tblDichVu.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
                     int viewRow = tblDichVu.rowAtPoint(e.getPoint());
                     int viewCol = tblDichVu.columnAtPoint(e.getPoint());
-                    if (viewRow >= 0 && viewCol != COT_THAO_TAC) {
+                    if (viewRow >= 0 && viewCol >= 0
+                            && tblDichVu.convertColumnIndexToModel(viewCol) != COT_THAO_TAC) {
                         int modelRow = tblDichVu.convertRowIndexToModel(viewRow);
                         if (modelRow >= 0 && modelRow < danhSachHienTai.size()) {
                             moDialogDichVu(danhSachHienTai.get(modelRow));
@@ -418,13 +429,19 @@ public class DichVuPanel extends JPanel {
                     dv.getThoiGianDuKienPhut() + " phút",
                     donGiaText,
                     dv.isHoatDong() ? "Đang áp dụng" : "Ngừng áp dụng",
-                    ""
+                    "",
+                    entity.TinhTienVAT.dinhDangThueSuat(dv.getThueSuatVAT())
             });
         }
         pnlPhanTrang.capNhatDuLieu(trangHienTai, tong);
     }
 
     private void moDialogDichVu(DichVu dichVu) {
+        if (!SessionNguoiDung.daDangNhap() || !"QUAN_LY".equals(SessionNguoiDung.getVaiTro())) {
+            JOptionPane.showMessageDialog(this, "Chỉ tài khoản Quản lý mới được cập nhật dịch vụ và VAT.",
+                    "Không đủ quyền", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         Frame owner = (Frame) SwingUtilities.getWindowAncestor(this);
         DichVuDialog dialog = new DichVuDialog(owner, dichVuDAO, dichVu, danhMucKyNang, danhSachNhomDichVu);
         dialog.setVisible(true);

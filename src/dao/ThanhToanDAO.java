@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import session.SessionNguoiDung;
 import utils.SinhMaUtil;
 
 /** Dữ liệu đọc cho màn thanh toán và danh sách giao dịch. */
@@ -132,6 +133,10 @@ public class ThanhToanDAO {
         if (maHoaDonChuan.isEmpty() || maNhanVien.isEmpty()) {
             throw new IllegalArgumentException("Hóa đơn và người thực hiện không được để trống.");
         }
+        if (!SessionNguoiDung.daDangNhap() || !"LE_TAN".equals(SessionNguoiDung.getVaiTro())
+                || !maNhanVien.equals(SessionNguoiDung.getMaNhanVien())) {
+            throw new IllegalArgumentException("Chỉ Lễ tân đang đăng nhập được phép thanh toán hóa đơn.");
+        }
 
         synchronized (ConnectDB.KHOA_GIAO_DICH) {
             Connection conn = ConnectDB.getInstance().getConnection();
@@ -196,9 +201,13 @@ public class ThanhToanDAO {
 
     private ThongTinKhoa khoaVaLayThongTin(Connection conn, String maHoaDon,
             String nguoiThucHien) throws SQLException {
-        String sql = "SELECT hd.MaPhieuSC, COALESCE(SUM(ROUND(ct.SoLuong * ct.DonGia, 0)), 0) TongTien "
+        String sql = "SELECT hd.MaPhieuSC, CAST(COALESCE(SUM(b.TienTruocThue + v.TienVAT), 0) AS BIGINT) TongTien "
                 + "FROM dbo.HoaDon hd WITH (UPDLOCK, HOLDLOCK) "
                 + "JOIN dbo.ChiTietHoaDon ct ON ct.MaHoaDon = hd.MaHoaDon "
+                + "CROSS APPLY (SELECT CAST(ROUND(ct.SoLuong * CAST(ct.DonGia AS DECIMAL(19,0)), 0) "
+                + "AS DECIMAL(19,0)) AS TienTruocThue) b "
+                + "CROSS APPLY (SELECT CAST(ROUND(b.TienTruocThue * CAST(ct.ThueSuatVAT AS DECIMAL(6,0)) "
+                + "/ CAST(100000 AS DECIMAL(6,0)), 0) AS DECIMAL(19,0)) AS TienVAT) v "
                 + "WHERE hd.MaHoaDon = ? AND hd.TrangThai = 'CHO_THANH_TOAN' "
                 + "AND EXISTS (SELECT 1 FROM dbo.TaiKhoan tk JOIN dbo.NhanVien nv "
                 + "ON nv.MaNhanVien = tk.MaNhanVien WHERE tk.MaNhanVien = ? "

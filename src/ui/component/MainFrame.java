@@ -12,7 +12,7 @@ import ui.screen.kiemtra.TongQuanKiemTraPanel;
 import ui.screen.kiemtra.TongQuanKiemTraPanel.DichDenKpi;
 import ui.screen.letan.BanGiaoXePanel;
 import ui.screen.letan.HoaDonPanel;
-import ui.screen.letan.XemInPhieuTiepNhanPanel;
+import ui.dialog.letan.InPhieuTiepNhanDialog;
 import ui.screen.quanly.DichVuPanel;
 import ui.screen.quanly.KhoVatTuPanel;
 import ui.screen.quanly.NhanVienPanel;
@@ -97,7 +97,6 @@ public class MainFrame extends JFrame {
     private TrangChuLeTanPanel trangChuLeTanPanel;
     private HoSoLeTanPanel hoSoLeTanPanel;
     private ChiTietHoSoLeTanPanel chiTietHoSoLeTanPanel;
-    private XemInPhieuTiepNhanPanel xemInPhieuTiepNhanPanel;
     private KhachHangXePanel khachHangXePanel;
     private XeQuayLaiNgoaiLePanel xeQuayLaiNgoaiLePanel;
     private ViecCuaToiPanel viecCuaToiPanel;
@@ -676,7 +675,7 @@ public class MainFrame extends JFrame {
             chiTietHoSoLeTanPanel = new ChiTietHoSoLeTanPanel(
                     () -> chuyenManHinh("LT_HO_SO"), h -> moTiepNhanTuXe(h.getPhieu().getXe(), h.getPhieu()));
             dangKyManHinh("LT_CHI_TIET", chiTietHoSoLeTanPanel);
-            chiTietHoSoLeTanPanel.datSuKienInPhieu((h, nut) -> moPhieuTiepNhan(h, "LT_CHI_TIET", nut));
+            chiTietHoSoLeTanPanel.datSuKienInPhieu(this::moPhieuTiepNhan);
             return "LỄ TÂN";
         }
         if ("NHAN_VIEN_KIEM_TRA".equals(vaiTro)) {
@@ -824,7 +823,7 @@ public class MainFrame extends JFrame {
             dangKyManHinh(ma, trangChuLeTanPanel);
         } else if ("LT_HO_SO".equals(ma)) {
             hoSoLeTanPanel = new HoSoLeTanPanel(() -> chuyenManHinh("LT_TIEP_NHAN"), this::moChiTietLeTan);
-            hoSoLeTanPanel.datSuKienInPhieu((h, nut) -> moPhieuTiepNhan(h, "LT_HO_SO", nut));
+            hoSoLeTanPanel.datSuKienInPhieu(this::moPhieuTiepNhan);
             dangKyManHinh(ma, hoSoLeTanPanel);
         } else if ("LT_KHACH_XE".equals(ma)) {
             khachHangXePanel = new KhachHangXePanel(x -> {
@@ -911,19 +910,8 @@ public class MainFrame extends JFrame {
         }
     }
 
-    private void moPhieuTiepNhan(HoSoLeTan hoSo, String trangTruoc, javax.swing.JButton nutTai) {
-        XemInPhieuTiepNhanPanel.mo(this, hoSo.getPhieu().getMaPhieu(), nutTai,
-                () -> {
-                    // Không gọi chuyenManHinh: tránh tải lại và mất dòng đang chọn/bộ lọc.
-                    cardLayout.show(pnlNoiDung, trangTruoc);
-                    topbarPanel.capNhatBreadcrumb(mapTenManHinh.get(trangTruoc));
-                }, trang -> {
-                    if (xemInPhieuTiepNhanPanel != null) pnlNoiDung.remove(xemInPhieuTiepNhanPanel);
-                    xemInPhieuTiepNhanPanel = trang;
-                    pnlNoiDung.add(trang, "LT_IN_TIEP_NHAN");
-                    cardLayout.show(pnlNoiDung, "LT_IN_TIEP_NHAN");
-                    topbarPanel.capNhatBreadcrumb("Xem / In phiếu tiếp nhận");
-                });
+    private void moPhieuTiepNhan(HoSoLeTan hoSo, javax.swing.JButton nutTai) {
+        InPhieuTiepNhanDialog.mo(this, hoSo.getPhieu().getMaPhieu(), nutTai);
     }
 
     private void moChiTietLeTan(HoSoLeTan hoSo) {

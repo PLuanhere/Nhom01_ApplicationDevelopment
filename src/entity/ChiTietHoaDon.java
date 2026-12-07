@@ -18,12 +18,21 @@ public class ChiTietHoaDon {
     private String donViTinh;
     private double soLuong;
     private long donGia;
+    /** Phần trăm x 1000: 8.25% = 8250. */
+    private final long thueSuatVAT;
 
     public ChiTietHoaDon() {
+        thueSuatVAT = 0L;
     }
 
     public ChiTietHoaDon(String maChiTietHD, HoaDon hoaDon, LoaiDongHoaDon loaiDong,
                          String tenHangMuc, String donViTinh, double soLuong, long donGia) {
+        this(maChiTietHD, hoaDon, loaiDong, tenHangMuc, donViTinh, soLuong, donGia, 0L);
+    }
+
+    public ChiTietHoaDon(String maChiTietHD, HoaDon hoaDon, LoaiDongHoaDon loaiDong,
+                         String tenHangMuc, String donViTinh, double soLuong, long donGia,
+                         long thueSuatVAT) {
         setMaChiTietHD(maChiTietHD);
         setHoaDon(hoaDon);
         setLoaiDong(loaiDong);
@@ -31,6 +40,7 @@ public class ChiTietHoaDon {
         setDonViTinh(donViTinh);
         setSoLuong(soLuong);
         setDonGia(donGia);
+        this.thueSuatVAT = TinhTienVAT.kiemTraThueSuat(thueSuatVAT);
     }
 
     public String getMaChiTietHD() {
@@ -84,10 +94,11 @@ public class ChiTietHoaDon {
     }
 
     public void setSoLuong(double soLuong) {
-        if (!Double.isFinite(soLuong) || soLuong <= 0) {
-            throw new IllegalArgumentException("Số lượng phải là số hữu hạn lớn hơn 0.");
+        long luong = TinhTienVAT.soLuongPhanTram(soLuong);
+        if (luong <= 0) {
+            throw new IllegalArgumentException("Số lượng phải lớn hơn 0.");
         }
-        this.soLuong = soLuong;
+        this.soLuong = luong / 100.0;
     }
 
     public long getDonGia() {
@@ -101,8 +112,20 @@ public class ChiTietHoaDon {
         this.donGia = donGia;
     }
 
+    public long getThueSuatVAT() {
+        return thueSuatVAT;
+    }
+
+    public long getTienTruocThue() {
+        return TinhTienVAT.tienTruocThue(soLuong, donGia);
+    }
+
+    public long getTienVAT() {
+        return TinhTienVAT.tienVAT(soLuong, donGia, thueSuatVAT);
+    }
+
     public long getThanhTien() {
-        return Math.round(soLuong * donGia);
+        return TinhTienVAT.tongTien(soLuong, donGia, thueSuatVAT);
     }
 
     @Override

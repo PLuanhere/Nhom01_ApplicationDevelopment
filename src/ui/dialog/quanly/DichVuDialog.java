@@ -45,6 +45,7 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import session.SessionNguoiDung;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
 import utils.BieuTuongUtil;
@@ -63,6 +64,7 @@ public class DichVuDialog extends JDialog {
     private final JComboBox<MucKyNang> cmbKyNang;
     private final JComboBox<String> cmbDonViTinh;
     private final JTextField txtDonGia;
+    private final JTextField txtThueSuatVAT;
     private final JSpinner spnThoiGianPhut;
     private final JComboBox<String> cmbHieuLuc;
     private final JTextArea txaMoTa;
@@ -143,6 +145,10 @@ public class DichVuDialog extends JDialog {
         cmbDonViTinh.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
 
         txtDonGia = ThemeFlatLaf.taoOThongTin("Ví dụ: 350.000", 16);
+        txtDonGia.setToolTipText("Đơn giá tiền công chưa VAT (VNĐ).");
+        txtThueSuatVAT = ThemeFlatLaf.taoOThongTin("Nhập thuế suất, kể cả 0 nếu không tính VAT", 16);
+        txtThueSuatVAT.setHorizontalAlignment(JTextField.RIGHT);
+        txtThueSuatVAT.setToolTipText("Bắt buộc nhập từ 0 đến 100; tối đa 2 số thập phân, dùng dấu . hoặc ,.");
         txtDonGia.addFocusListener(new FocusAdapter() {
             @Override
             public void focusLost(FocusEvent e) {
@@ -177,6 +183,7 @@ public class DichVuDialog extends JDialog {
 
         btnHuy = ThemeFlatLaf.taoNutPhu("Hủy");
         btnLuu = ThemeFlatLaf.taoNutChinh(dichVuChinhSua == null ? "Lưu dịch vụ mới" : "Lưu thay đổi");
+        btnLuu.setEnabled(SessionNguoiDung.daDangNhap() && "QUAN_LY".equals(SessionNguoiDung.getVaiTro()));
 
         btnHuy.addActionListener(new ActionListener() {
             @Override
@@ -243,6 +250,7 @@ public class DichVuDialog extends JDialog {
         };
         txtTenDichVu.getDocument().addDocumentListener(dl);
         txtDonGia.getDocument().addDocumentListener(dl);
+        txtThueSuatVAT.getDocument().addDocumentListener(dl);
         txaMoTa.getDocument().addDocumentListener(dl);
 
         ActionListener al = new ActionListener() {
@@ -264,11 +272,12 @@ public class DichVuDialog extends JDialog {
     }
 
     private void dinhDangLaiDonGia() {
-        String raw = txtDonGia.getText().trim().replace(".", "").replace(",", "").replace(" ", "");
-        if (!raw.matches("\\d{1,15}")) {
+        long gia;
+        try {
+            gia = DinhDangUtil.docTien(txtDonGia.getText());
+        } catch (NumberFormatException ex) {
             return;
         }
-        long gia = Long.parseLong(raw);
         boolean trangThaiCu = dangKhoiTao;
         dangKhoiTao = true;
         try {
@@ -306,14 +315,15 @@ public class DichVuDialog extends JDialog {
         themTruong(pnlLuoi, 0, 1, 1, "Nhóm dịch vụ * (Chọn hoặc gõ mới)", cmbNhomDichVu);
         themTruong(pnlLuoi, 1, 1, 1, "Kỹ năng yêu cầu (phân công thợ)", cmbKyNang);
         themTruong(pnlLuoi, 0, 2, 1, "Đơn vị tính *", cmbDonViTinh);
-        themTruong(pnlLuoi, 1, 2, 1, "Đơn giá tiền công (VNĐ) *", txtDonGia);
+        themTruong(pnlLuoi, 1, 2, 1, "Tiền công chưa VAT (VNĐ) *", txtDonGia);
         themTruong(pnlLuoi, 0, 3, 1, "Thời lượng dự kiến (phút) *", spnThoiGianPhut);
         themTruong(pnlLuoi, 1, 3, 1, "Hiệu lực áp dụng", cmbHieuLuc);
+        themTruong(pnlLuoi, 0, 4, 2, "VAT (%) *", txtThueSuatVAT);
 
         JScrollPane scrMoTa = new JScrollPane(txaMoTa);
         scrMoTa.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN, 1));
         scrMoTa.setPreferredSize(new Dimension(540, 74));
-        themTruong(pnlLuoi, 0, 4, 2, "Mô tả công việc", scrMoTa);
+        themTruong(pnlLuoi, 0, 5, 2, "Mô tả công việc", scrMoTa);
 
         return pnlLuoi;
     }
@@ -367,6 +377,7 @@ public class DichVuDialog extends JDialog {
         cmbNhomDichVu.setSelectedItem(dichVuChinhSua.getNhomDichVu());
         cmbDonViTinh.setSelectedItem(dichVuChinhSua.getDonViTinh());
         txtDonGia.setText(dinhDangTienKhongDonVi(dichVuChinhSua.getDonGia()));
+        txtThueSuatVAT.setText(entity.TinhTienVAT.dinhDangThueSuat(dichVuChinhSua.getThueSuatVAT()));
         spnThoiGianPhut.setValue(dichVuChinhSua.getThoiGianDuKienPhut());
         cmbHieuLuc.setSelectedIndex(dichVuChinhSua.isHoatDong() ? 0 : 1);
         txaMoTa.setText(dichVuChinhSua.getMoTa());
@@ -398,6 +409,13 @@ public class DichVuDialog extends JDialog {
     }
 
     private void xuLyLuu() {
+        if (!SessionNguoiDung.daDangNhap() || !"QUAN_LY".equals(SessionNguoiDung.getVaiTro())) {
+            baoLoiVaFocus("Chỉ tài khoản Quản lý mới được cập nhật dịch vụ và VAT.", txtThueSuatVAT);
+            return;
+        }
+        if (!btnLuu.isEnabled()) {
+            return;
+        }
         String ten = txtTenDichVu.getText().trim().replaceAll("\\s+", " ");
         if (ten.length() < 2 || ten.length() > 200) {
             baoLoiVaFocus("Tên dịch vụ phải từ 2 đến 200 ký tự.", txtTenDichVu);
@@ -418,16 +436,24 @@ public class DichVuDialog extends JDialog {
             return;
         }
 
-        String rawGia = txtDonGia.getText().trim().replace(".", "").replace(",", "").replace(" ", "");
+        String rawGia = txtDonGia.getText();
         long donGia;
         try {
-            donGia = Long.parseLong(rawGia);
+            donGia = DinhDangUtil.docTien(rawGia);
         } catch (NumberFormatException ex) {
             baoLoiVaFocus("Đơn giá phải là số nguyên không âm (VNĐ).", txtDonGia);
             return;
         }
         if (donGia < 0) {
             baoLoiVaFocus("Đơn giá không được âm.", txtDonGia);
+            return;
+        }
+
+        long thueSuatVAT;
+        try {
+            thueSuatVAT = docThueSuatVAT(txtThueSuatVAT.getText());
+        } catch (IllegalArgumentException ex) {
+            baoLoiVaFocus(ex.getMessage(), txtThueSuatVAT);
             return;
         }
 
@@ -464,6 +490,7 @@ public class DichVuDialog extends JDialog {
         dv.setKyNang(kyNangChon);
         dv.setDonViTinh(donVi);
         dv.setDonGia(donGia);
+        dv.setThueSuatVAT(thueSuatVAT);
         dv.setThoiGianDuKienPhut(thoiGianPhut);
         dv.setMoTa(moTa);
         dv.setHoatDong(hoatDong);
@@ -524,7 +551,8 @@ public class DichVuDialog extends JDialog {
                     SwingUtilities.invokeLater(new Runnable() {
                         @Override
                         public void run() {
-                            btnLuu.setEnabled(true);
+                            btnLuu.setEnabled(SessionNguoiDung.daDangNhap()
+                                    && "QUAN_LY".equals(SessionNguoiDung.getVaiTro()));
                             btnHuy.setEnabled(true);
                         }
                     });
@@ -533,6 +561,11 @@ public class DichVuDialog extends JDialog {
         }, "garage-save-dichvu");
         luong.setDaemon(true);
         luong.start();
+    }
+
+    /** Đọc chính xác phần trăm VAT; không làm tròn hay tự chọn mức thuế. */
+    static long docThueSuatVAT(String giaTri) {
+        return entity.TinhTienVAT.docThueSuat(giaTri);
     }
 
     private void baoLoiVaFocus(String thongBao, JComponent oLoi) {

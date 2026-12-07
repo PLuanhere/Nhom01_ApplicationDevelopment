@@ -96,7 +96,7 @@ public class PhieuNhapKho {
     public long getTongTienNhap() {
         long tong = 0;
         for (ChiTietNhapKho ct : danhSachChiTiet) {
-            tong += ct.getThanhTien();
+            tong = Math.addExact(tong, ct.getThanhTien());
         }
         return tong;
     }

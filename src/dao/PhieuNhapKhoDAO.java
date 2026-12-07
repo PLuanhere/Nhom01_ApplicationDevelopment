@@ -6,6 +6,7 @@ import entity.ChiTietNhapKho;
 import entity.NhanVien;
 import entity.PhieuNhapKho;
 import entity.PhuTung;
+import entity.TinhTienVAT;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -25,6 +26,11 @@ public class PhieuNhapKhoDAO {
         kiemTraQuyenQuanLy();
         if (phieuNhap == null || phieuNhap.getDanhSachChiTiet().isEmpty()) {
             throw new SQLException("Phiếu nhập kho phải có ít nhất 1 vật tư.");
+        }
+        try {
+            phieuNhap.getTongTienNhap();
+        } catch (IllegalArgumentException | ArithmeticException ex) {
+            throw new SQLException("Số lượng, tiền dòng hoặc tổng phiếu nhập vượt giới hạn cho phép.", ex);
         }
 
         String maNguoiNhap = phieuNhap.getNguoiNhap() != null
@@ -64,10 +70,7 @@ public class PhieuNhapKhoDAO {
 
                 for (ChiTietNhapKho ct : phieuNhap.getDanhSachChiTiet()) {
                     String maPT = ct.getPhuTung().getMaPhuTung();
-                    if (Math.abs(ct.getSoLuong() * 100.0 - Math.rint(ct.getSoLuong() * 100.0)) > 1e-6) {
-                        throw new SQLException("Số lượng nhập chỉ cho phép tối đa 2 chữ số thập phân.");
-                    }
-                    double soLuong = lamTron2ChuSo(ct.getSoLuong());
+                    double soLuong = TinhTienVAT.soLuongPhanTram(ct.getSoLuong()) / 100.0;
                     if (soLuong <= 0) {
                         throw new SQLException("Số lượng nhập phải lớn hơn 0.");
                     }
@@ -95,7 +98,7 @@ public class PhieuNhapKhoDAO {
                                 + "\" chỉ chấp nhận số lượng nhập nguyên.");
                     }
 
-                    double tonSau = lamTron2ChuSo(tonTruoc + soLuong);
+                    double tonSau = TinhTienVAT.congSoLuong(tonTruoc, soLuong);
 
                     try (PreparedStatement ps = conn.prepareStatement(sqlCT)) {
                         ps.setString(1, maPhieuNhap);
@@ -130,7 +133,7 @@ public class PhieuNhapKhoDAO {
 
                 conn.commit();
                 return maPhieuNhap;
-            } catch (SQLException ex) {
+            } catch (SQLException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -252,10 +255,6 @@ public class PhieuNhapKhoDAO {
         }
         String kq = sb.toString();
         return kq.length() > 500 ? kq.substring(0, 500) : kq;
-    }
-
-    private double lamTron2ChuSo(double giaTri) {
-        return Math.round(giaTri * 100.0) / 100.0;
     }
 
     private String taoMenhDeWhereNhatKy(String tuKhoa, String loaiBienDong,

@@ -4,6 +4,7 @@ import connectDB.ConnectDB;
 import entity.DuLieuChiTietHoaDon;
 import entity.LoaiDongHoaDon;
 import entity.ThongTinGarage;
+import entity.TinhTienVAT;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -56,6 +57,17 @@ public class HoaDonDAO {
             String tenKhachHang, String soDienThoai, String bienSo, String tenXe,
             String loaiHoaDon, String trangThai, String nguoiLap, LocalDateTime thoiDiemLap,
             String ghiChu, long tongTien, List<DuLieuChiTietHoaDon> chiTiet) {
+        public long tongTienTruocThue() {
+            long tong = 0;
+            for (DuLieuChiTietHoaDon dong : chiTiet) tong = Math.addExact(tong, dong.getTienTruocThue());
+            return tong;
+        }
+
+        public long tongTienVAT() {
+            long tong = 0;
+            for (DuLieuChiTietHoaDon dong : chiTiet) tong = Math.addExact(tong, dong.getTienVAT());
+            return tong;
+        }
     }
 
     public TrangHoSo layTrangHoSoChoLap(String tuKhoa, int trang) throws SQLException {
@@ -224,8 +236,16 @@ public class HoaDonDAO {
 
     /** Lập hóa đơn chính cùng toàn bộ snapshot chi tiết trong một JDBC Transaction. */
     public String lapHoaDonChinh(String maPhieuSC, String nguoiLap) throws SQLException {
+        return lapHoaDonChinh(maPhieuSC, nguoiLap, null);
+    }
+
+    /** Snapshot xem trước phải còn khớp; nếu đổi giá/VAT phải tải lại và xác nhận lại. */
+    public String lapHoaDonChinh(String maPhieuSC, String nguoiLap,
+            List<DuLieuChiTietHoaDon> snapshotDaXacNhan) throws SQLException {
+        List<DuLieuChiTietHoaDon> duKien = snapshotDaXacNhan == null ? null : List.copyOf(snapshotDaXacNhan);
         String maPhieu = chuanHoa(maPhieuSC);
         String maNhanVien = chuanHoa(nguoiLap);
+        kiemTraQuyenLeTan(maNhanVien);
         if (maPhieu.isEmpty() || maNhanVien.isEmpty()) {
             throw new IllegalArgumentException("Phiếu sửa chữa và người lập hóa đơn không được để trống.");
         }
@@ -237,8 +257,16 @@ public class HoaDonDAO {
                 conn.setAutoCommit(false);
                 String[] thongTin = khoaVaLayThongTinLapHoaDon(conn, maPhieu, maNhanVien);
                 List<DuLieuChiTietHoaDon> chiTiet = layChiPhiThucTe(conn, maPhieu);
+                if (duKien != null && !khopSnapshot(duKien, chiTiet)) {
+                    throw new SQLException("Chi phí hoặc thuế suất VAT đã thay đổi sau khi xem trước. "
+                            + "Vui lòng mở lại bản xem trước, kiểm tra VAT và xác nhận lại; chưa lập hóa đơn.");
+                }
                 if (chiTiet.isEmpty()) {
                     throw new SQLException("Hồ sơ không có chi phí hợp lệ để lập hóa đơn.");
+                }
+                long tongKiemTra = 0;
+                for (DuLieuChiTietHoaDon dong : chiTiet) {
+                    tongKiemTra = Math.addExact(tongKiemTra, dong.getThanhTien());
                 }
 
                 String maHoaDon = SinhMaUtil.sinhMaMoi(conn, "HoaDon", "MaHoaDon", "HD-", 4);
@@ -256,7 +284,7 @@ public class HoaDonDAO {
                 }
 
                 String sqlChiTiet = "INSERT INTO dbo.ChiTietHoaDon (MaChiTietHD, MaHoaDon, LoaiDong, "
-                        + "TenHangMuc, DonViTinh, SoLuong, DonGia) VALUES (?, ?, ?, ?, ?, ?, ?)";
+                        + "TenHangMuc, DonViTinh, SoLuong, DonGia, ThueSuatVAT) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
                 try (PreparedStatement ps = conn.prepareStatement(sqlChiTiet)) {
                     for (DuLieuChiTietHoaDon dong : chiTiet) {
                         ps.setString(1, SinhMaUtil.sinhMaMoi(conn, "ChiTietHoaDon", "MaChiTietHD", "CTHD-", 4));
@@ -266,6 +294,7 @@ public class HoaDonDAO {
                         ps.setNString(5, dong.donViTinh());
                         ps.setDouble(6, dong.soLuong());
                         ps.setLong(7, dong.donGia());
+                        ps.setLong(8, dong.thueSuatVAT());
                         ps.executeUpdate();
                     }
                 }
@@ -331,25 +360,29 @@ public class HoaDonDAO {
         }
     }
 
-    /**
-     * Ghi nhận yêu cầu sửa thêm đã được khách đồng ý và phát hành hóa đơn bổ sung bất biến.
-     * Khoản bổ sung được snapshot trực tiếp vì schema hiện tại chưa có FK từ đề xuất sang chi tiết hóa đơn.
-     */
+    /** Luồng cũ chỉ có tổng tiền không đủ nguồn xác định VAT: không tự đoán thuế suất. */
     public String lapHoaDonBoSung(String maPhieuSC, String nguoiLap, String moTa,
             String deXuatXuLy, long soTienBoSung) throws SQLException {
+        throw new SQLException("Không thể lập hóa đơn bổ sung chỉ từ tổng tiền nhập tay. "
+                + "Cần chọn dịch vụ/phụ tùng danh mục, tách giá trước thuế và kiểm tra VAT "
+                + "trước khi xác nhận. Chưa ghi nhận hóa đơn hoặc phát sinh.");
+    }
+
+    /** Công sửa thêm giá thỏa thuận CHƯA VAT; phải chọn dịch vụ và xác nhận mức VAT hiện tại. */
+    public String lapHoaDonBoSung(String maPhieuSC, String nguoiLap, String moTa,
+            String deXuatXuLy, long soTienTruocThue, String maDichVu,
+            long thueSuatDaXacNhan) throws SQLException {
         String maPhieu = chuanHoa(maPhieuSC);
         String maNhanVien = chuanHoa(nguoiLap);
+        String maDV = chuanHoa(maDichVu);
         String moTaChuan = chuanHoa(moTa);
         String xuLyChuan = chuanHoa(deXuatXuLy);
         kiemTraQuyenLeTan(maNhanVien);
-        if (maPhieu.isEmpty() || moTaChuan.isEmpty() || xuLyChuan.isEmpty()) {
-            throw new IllegalArgumentException("Mô tả và đề xuất sửa thêm không được để trống.");
-        }
-        if (moTaChuan.length() > 1000 || xuLyChuan.length() > 1000) {
-            throw new IllegalArgumentException("Nội dung sửa thêm không được vượt quá 1000 ký tự.");
-        }
-        if (soTienBoSung <= 0) {
-            throw new IllegalArgumentException("Số tiền bổ sung phải lớn hơn 0 đồng.");
+        TinhTienVAT.kiemTraThueSuat(thueSuatDaXacNhan);
+        if (maPhieu.isEmpty() || maDV.isEmpty() || moTaChuan.isEmpty() || xuLyChuan.isEmpty()
+                || moTaChuan.length() > 1000 || xuLyChuan.length() > 1000 || soTienTruocThue <= 0) {
+            throw new IllegalArgumentException("Chọn dịch vụ, nhập nội dung tối đa 1000 ký tự "
+                    + "và tiền công trước VAT lớn hơn 0.");
         }
         synchronized (ConnectDB.KHOA_GIAO_DICH) {
             Connection conn = ConnectDB.getInstance().getConnection();
@@ -357,26 +390,46 @@ public class HoaDonDAO {
             try {
                 conn.setAutoCommit(false);
                 String[] thongTin = khoaVaLayThongTinBoSung(conn, maPhieu, maNhanVien);
+                String tenDichVu;
+                long thueSuat;
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT TenDichVu, ThueSuatVAT FROM dbo.DichVu WITH (HOLDLOCK) "
+                                + "WHERE MaDichVu = ? AND HoatDong = 1")) {
+                    ps.setString(1, maDV);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) throw new SQLException("Dịch vụ không còn hoạt động; vui lòng chọn lại.");
+                        tenDichVu = rs.getString("TenDichVu");
+                        thueSuat = docThueSuatVAT(rs);
+                    }
+                }
+                if (thueSuat != thueSuatDaXacNhan) {
+                    throw new SQLException("VAT dịch vụ đã thay đổi sau khi xem trước. "
+                            + "Vui lòng tải lại dịch vụ, kiểm tra và xác nhận lại; chưa lập hóa đơn bổ sung.");
+                }
+                // Kiểm tra tràn số trước khi ghi. Đơn giá snapshot vẫn là giá chưa VAT.
+                TinhTienVAT.tongTien(1, soTienTruocThue, thueSuat);
                 String maPhatSinh = SinhMaUtil.sinhMaMoi(conn, "DeXuatPhatSinh", "MaPhatSinh", "PS-", 4);
                 try (PreparedStatement ps = conn.prepareStatement(
                         "INSERT INTO dbo.DeXuatPhatSinh (MaPhatSinh, MaPhieuSC, LoaiPhatSinh, "
-                                + "MoTaHuHong, DeXuatXuLy, SoLuong, DonGiaDuKien, ThoiGianThemPhut, "
-                                + "TrangThai, NguoiBao, ThoiDiemBao, ThoiDiemXacNhan) "
-                                + "VALUES (?, ?, 'SUA_THEM_TRUOC_GIAO', ?, ?, 1, ?, 0, "
+                                + "MoTaHuHong, DeXuatXuLy, MaDichVu, SoLuong, DonGiaDuKien, GiaCongDuKien, "
+                                + "ThoiGianThemPhut, TrangThai, NguoiBao, ThoiDiemBao, ThoiDiemXacNhan) "
+                                + "VALUES (?, ?, 'SUA_THEM_TRUOC_GIAO', ?, ?, ?, 1, ?, ?, 0, "
                                 + "'DA_DONG_Y', ?, SYSDATETIME(), SYSDATETIME())")) {
                     ps.setString(1, maPhatSinh);
                     ps.setString(2, maPhieu);
                     ps.setNString(3, moTaChuan);
                     ps.setNString(4, xuLyChuan);
-                    ps.setLong(5, soTienBoSung);
-                    ps.setString(6, maNhanVien);
+                    ps.setString(5, maDV);
+                    ps.setLong(6, soTienTruocThue);
+                    ps.setLong(7, soTienTruocThue);
+                    ps.setString(8, maNhanVien);
                     ps.executeUpdate();
                 }
                 String maHoaDon = sinhMaHoaDonBoSung(conn, thongTin[0]);
                 try (PreparedStatement ps = conn.prepareStatement(
                         "INSERT INTO dbo.HoaDon (MaHoaDon, MaPhieuSC, MaHoaDonGoc, MaKH, MaXe, "
                                 + "LoaiHoaDon, TrangThai, NguoiLap, ThoiDiemLap, GhiChu) "
-                                + "VALUES (?, ?, ?, ?, ?, 'BO_SUNG', 'CHO_THANH_TOAN', ?, SYSDATETIME(), ?)") ) {
+                                + "VALUES (?, ?, ?, ?, ?, 'BO_SUNG', 'CHO_THANH_TOAN', ?, SYSDATETIME(), ?)")) {
                     ps.setString(1, maHoaDon);
                     ps.setString(2, maPhieu);
                     ps.setString(3, thongTin[0]);
@@ -388,11 +441,13 @@ public class HoaDonDAO {
                 }
                 try (PreparedStatement ps = conn.prepareStatement(
                         "INSERT INTO dbo.ChiTietHoaDon (MaChiTietHD, MaHoaDon, LoaiDong, "
-                                + "TenHangMuc, DonViTinh, SoLuong, DonGia) VALUES (?, ?, 'PHAT_SINH', ?, N'Lần', 1, ?)") ) {
+                                + "TenHangMuc, DonViTinh, SoLuong, DonGia, ThueSuatVAT) "
+                                + "VALUES (?, ?, 'PHAT_SINH', ?, N'Lần', 1, ?, ?)")) {
                     ps.setString(1, SinhMaUtil.sinhMaMoi(conn, "ChiTietHoaDon", "MaChiTietHD", "CTHD-", 4));
                     ps.setString(2, maHoaDon);
-                    ps.setNString(3, xuLyChuan);
-                    ps.setLong(4, soTienBoSung);
+                    ps.setNString(3, tenDichVu);
+                    ps.setLong(4, soTienTruocThue);
+                    ps.setLong(5, thueSuat);
                     ps.executeUpdate();
                 }
                 conn.commit();
@@ -515,37 +570,61 @@ public class HoaDonDAO {
 
     private List<DuLieuChiTietHoaDon> layChiPhiThucTe(Connection conn, String maPhieuSC) throws SQLException {
         String sql = """
-                SELECT 'CONG_SUA_CHUA' AS LoaiDong, ct.TenHangMuc, N'Lần' AS DonViTinh,
-                       CAST(1 AS DECIMAL(10,2)) AS SoLuong, ct.DonGiaCong AS DonGia
-                FROM dbo.ChiTietSuaChua ct
+                SELECT 'SC-' + ct.MaChiTietSC AS MaNguon, 'CONG_SUA_CHUA' AS LoaiDong,
+                       ct.TenHangMuc, N'Lần' AS DonViTinh,
+                       CAST(1 AS DECIMAL(10,2)) AS SoLuong, ct.DonGiaCong AS DonGia,
+                       CASE WHEN ct.MaDichVu IS NULL AND ct.DonGiaCong = 0 THEN CAST(0 AS BIGINT)
+                            ELSE dv.ThueSuatVAT END AS ThueSuatVAT
+                FROM dbo.ChiTietSuaChua ct WITH (HOLDLOCK)
+                LEFT JOIN dbo.DichVu dv WITH (HOLDLOCK) ON dv.MaDichVu = ct.MaDichVu
                 WHERE ct.MaPhieuSC = ? AND ct.KetQuaNghiemThu = 'DAT'
                 UNION ALL
-                SELECT 'PHU_TUNG', pt.TenPhuTung, pt.DonViTinh, sd.SoLuongThucDung, sd.DonGia
-                FROM dbo.PhuTungSuDung sd JOIN dbo.PhuTung pt ON pt.MaPhuTung = sd.MaPhuTung
+                SELECT 'SD-' + sd.MaCapVatTu, 'PHU_TUNG', pt.TenPhuTung, pt.DonViTinh,
+                       sd.SoLuongThucDung, sd.DonGia, pt.ThueSuatVAT
+                FROM dbo.PhuTungSuDung sd WITH (HOLDLOCK)
+                JOIN dbo.PhuTung pt WITH (HOLDLOCK) ON pt.MaPhuTung = sd.MaPhuTung
                 WHERE sd.MaPhieuSC = ? AND sd.SoLuongThucDung > 0
                 UNION ALL
-                SELECT 'PHAT_SINH', COALESCE(dv.TenDichVu, pt.TenPhuTung, ps.DeXuatXuLy),
-                       COALESCE(pt.DonViTinh, N'Lần'), ps.SoLuong, ps.DonGiaDuKien
-                FROM dbo.DeXuatPhatSinh ps
-                LEFT JOIN dbo.DichVu dv ON dv.MaDichVu = ps.MaDichVu
-                LEFT JOIN dbo.PhuTung pt ON pt.MaPhuTung = ps.MaPhuTung
+                SELECT 'PS-CONG-' + ps.MaPhatSinh, 'PHAT_SINH', COALESCE(dv.TenDichVu, ps.DeXuatXuLy),
+                       N'Lần', CAST(1 AS DECIMAL(10,2)), ps.GiaCongDuKien, dv.ThueSuatVAT
+                FROM dbo.DeXuatPhatSinh ps WITH (HOLDLOCK)
+                LEFT JOIN dbo.DichVu dv WITH (HOLDLOCK) ON dv.MaDichVu = ps.MaDichVu
                 WHERE ps.MaPhieuSC = ? AND ps.TrangThai = 'DA_DONG_Y'
                   AND ps.LoaiPhatSinh = 'TRONG_SUA_CHUA'
+                  AND ps.GiaCongDuKien > 0
                   AND NOT EXISTS (SELECT 1 FROM dbo.ChiTietSuaChua ct WHERE ct.MaPhatSinh=ps.MaPhatSinh)
-                ORDER BY LoaiDong, TenHangMuc
+                UNION ALL
+                SELECT 'PS-PT-' + ps.MaPhatSinh, 'PHAT_SINH', COALESCE(pt.TenPhuTung, ps.DeXuatXuLy),
+                       COALESCE(pt.DonViTinh, N'Lần'), ps.SoLuong, ps.DonGiaVatTuDuKien, pt.ThueSuatVAT
+                FROM dbo.DeXuatPhatSinh ps WITH (HOLDLOCK)
+                LEFT JOIN dbo.PhuTung pt WITH (HOLDLOCK) ON pt.MaPhuTung = ps.MaPhuTung
+                WHERE ps.MaPhieuSC = ? AND ps.TrangThai = 'DA_DONG_Y'
+                  AND ps.LoaiPhatSinh = 'TRONG_SUA_CHUA'
+                  AND ps.DonGiaVatTuDuKien > 0
+                  AND NOT EXISTS (SELECT 1 FROM dbo.ChiTietSuaChua ct WHERE ct.MaPhatSinh=ps.MaPhatSinh)
+                UNION ALL
+                SELECT 'PS-CHUA-TACH-' + ps.MaPhatSinh, 'PHAT_SINH', ps.DeXuatXuLy,
+                       N'Lần', ps.SoLuong, ps.DonGiaDuKien, CAST(NULL AS BIGINT)
+                FROM dbo.DeXuatPhatSinh ps WITH (HOLDLOCK)
+                WHERE ps.MaPhieuSC = ? AND ps.TrangThai = 'DA_DONG_Y'
+                  AND ps.LoaiPhatSinh = 'TRONG_SUA_CHUA' AND ps.DonGiaDuKien > 0
+                  AND ps.GiaCongDuKien = 0 AND ps.DonGiaVatTuDuKien = 0
+                  AND NOT EXISTS (SELECT 1 FROM dbo.ChiTietSuaChua ct WHERE ct.MaPhatSinh=ps.MaPhatSinh)
+                ORDER BY LoaiDong, TenHangMuc, MaNguon
                 """;
         List<DuLieuChiTietHoaDon> danhSach = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, maPhieuSC);
             ps.setString(2, maPhieuSC);
             ps.setString(3, maPhieuSC);
+            ps.setString(4, maPhieuSC);
+            ps.setString(5, maPhieuSC);
             try (ResultSet rs = ps.executeQuery()) {
-                int thuTu = 1;
                 while (rs.next()) {
-                    danhSach.add(new DuLieuChiTietHoaDon("XEM-" + thuTu++,
+                    danhSach.add(new DuLieuChiTietHoaDon(rs.getString("MaNguon"),
                             LoaiDongHoaDon.tuMaCSDL(rs.getString("LoaiDong")),
                             rs.getString("TenHangMuc"), rs.getString("DonViTinh"),
-                            rs.getDouble("SoLuong"), rs.getLong("DonGia")));
+                            rs.getDouble("SoLuong"), rs.getLong("DonGia"), docThueSuatVAT(rs)));
                 }
             }
         }
@@ -591,7 +670,7 @@ public class HoaDonDAO {
     }
 
     private List<DuLieuChiTietHoaDon> layChiTiet(Connection conn, String maHoaDon) throws SQLException {
-        String sql = "SELECT MaChiTietHD, LoaiDong, TenHangMuc, DonViTinh, SoLuong, DonGia "
+        String sql = "SELECT MaChiTietHD, LoaiDong, TenHangMuc, DonViTinh, SoLuong, DonGia, ThueSuatVAT "
                 + "FROM dbo.ChiTietHoaDon WHERE MaHoaDon = ? ORDER BY MaChiTietHD";
         List<DuLieuChiTietHoaDon> danhSach = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -600,7 +679,7 @@ public class HoaDonDAO {
                 while (rs.next()) {
                     danhSach.add(new DuLieuChiTietHoaDon(rs.getString("MaChiTietHD"),
                             LoaiDongHoaDon.tuMaCSDL(rs.getString("LoaiDong")), rs.getString("TenHangMuc"),
-                            rs.getString("DonViTinh"), rs.getDouble("SoLuong"), rs.getLong("DonGia")));
+                            rs.getString("DonViTinh"), rs.getDouble("SoLuong"), rs.getLong("DonGia"), docThueSuatVAT(rs)));
                 }
             }
         }
@@ -611,6 +690,24 @@ public class HoaDonDAO {
         for (int i = 1; i <= soThamSo; i++) {
             ps.setNString(i, mauTim);
         }
+    }
+
+    private long docThueSuatVAT(ResultSet rs) throws SQLException {
+        return DocThueSuatVAT.doc(rs, "ThueSuatVAT");
+    }
+
+    private boolean khopSnapshot(List<DuLieuChiTietHoaDon> duKien, List<DuLieuChiTietHoaDon> thucTe) {
+        if (duKien.size() != thucTe.size()) return false;
+        for (int i = 0; i < duKien.size(); i++) {
+            DuLieuChiTietHoaDon a = duKien.get(i);
+            DuLieuChiTietHoaDon b = thucTe.get(i);
+            if (!java.util.Objects.equals(a.maChiTietHD(), b.maChiTietHD()) || a.loaiDong() != b.loaiDong()
+                    || !java.util.Objects.equals(a.tenHangMuc(), b.tenHangMuc())
+                    || !java.util.Objects.equals(a.donViTinh(), b.donViTinh())
+                    || Double.compare(a.soLuong(), b.soLuong()) != 0 || a.donGia() != b.donGia()
+                    || a.thueSuatVAT() != b.thueSuatVAT()) return false;
+        }
+        return true;
     }
 
     private String chuanHoa(String giaTri) {

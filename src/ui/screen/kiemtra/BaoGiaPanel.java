@@ -51,7 +51,7 @@ public class BaoGiaPanel extends JPanel {
     private final JTabbedPane tabDanhSach = new JTabbedPane();
     private final DefaultTableModel mauCanCu = mau("Mã phiếu", "Biển số", "Khách hàng", "Kết luận kiểm tra");
     private final DefaultTableModel mauBaoGia = mau("Mã báo giá", "Phiếu", "Biển số", "Trạng thái", "Tổng tiền");
-    private final DefaultTableModel mauPhatSinh = mau("Mã phát sinh", "Phiếu", "Hư hỏng", "Trạng thái", "Giá phát sinh");
+    private final DefaultTableModel mauPhatSinh = mau("Mã phát sinh", "Phiếu", "Hư hỏng", "Trạng thái", "Giá chưa VAT");
     private final JTable tblPhatSinh = bang(mauPhatSinh);
     private final dao.PhatSinhDAO phatSinhDAO = new dao.PhatSinhDAO();
     private List<entity.HoSoPhatSinh> phatSinh = new ArrayList<>();
@@ -73,7 +73,7 @@ public class BaoGiaPanel extends JPanel {
     private final JLabel lblHoSo = new JLabel("Chưa chọn hồ sơ");
     private final JLabel lblTong = new JLabel("Tổng tiền: 0 đ");
     private final JLabel lblBuoc = new JLabel();
-    private final DefaultTableModel mauDong = new DefaultTableModel(new String[] { "Duyệt", "Loại", "Hạng mục", "Dịch vụ sử dụng", "SL", "ĐVT", "Đơn giá", "Thành tiền" }, 0) {
+    private final DefaultTableModel mauDong = new DefaultTableModel(new String[] { "Duyệt", "Loại", "Hạng mục", "Dịch vụ sử dụng", "SL", "ĐVT", "Giá chưa VAT", "VAT (%)", "Tổng gồm VAT" }, 0) {
         private static final long serialVersionUID = 1L;
         @Override public Class<?> getColumnClass(int col) {
             return col == 0 ? Boolean.class : col == 4 ? Double.class : Object.class;
@@ -168,7 +168,7 @@ public class BaoGiaPanel extends JPanel {
                     double soLuong = ((Number) mauDong.getValueAt(dong, 4)).doubleValue();
                     cacDong.set(i, voiSoLuong(cacDong.get(i), soLuong));
                     dangVe = true;
-                    mauDong.setValueAt(GiaoDienBaoGia.tien(cacDong.get(i).getThanhTien()), dong, 7);
+                    mauDong.setValueAt(GiaoDienBaoGia.tien(cacDong.get(i).getThanhTien()), dong, 8);
                     dangVe = false;
                     coThayDoi = true;
                     tinhThoiGian();
@@ -254,7 +254,10 @@ public class BaoGiaPanel extends JPanel {
         pnlBang.add(pnlTrangDong, BorderLayout.SOUTH); pnl.add(GiaoDienBaoGia.the("Hạng mục, vật tư đi kèm và phạm vi khách đồng ý", pnlBang), BorderLayout.CENTER);
         JPanel pnlDuoi = new JPanel(new BorderLayout(5, 5)); pnlDuoi.setOpaque(false);
         JPanel pnlThongTin = new JPanel(new BorderLayout()); pnlThongTin.setOpaque(false);
-        pnlThongTin.add(GiaoDienBaoGia.hang(new JLabel("<html>Tổng thời gian dự kiến <font color='#DC2626'>*</font> (phút)</html>"), txtThoiGian, lblTong), BorderLayout.NORTH);
+        JPanel pnlTong = new JPanel(new GridLayout(0, 1)); pnlTong.setOpaque(false);
+        pnlTong.add(GiaoDienBaoGia.hang(new JLabel("<html>Tổng thời gian dự kiến <font color='#DC2626'>*</font> (phút)</html>"), txtThoiGian));
+        pnlTong.add(lblTong);
+        pnlThongTin.add(pnlTong, BorderLayout.NORTH);
         txaGhiChu.setLineWrap(true); txaGhiChu.setWrapStyleWord(true);
         pnlGhiChu = GiaoDienBaoGia.the("<html>Khi chốt/từ chối: người, kênh và nội dung khách xác nhận <font color='#DC2626'>*</font></html>", GiaoDienBaoGia.cuon(txaGhiChu));
         pnlThongTin.add(pnlGhiChu, BorderLayout.CENTER);
@@ -405,7 +408,8 @@ public class BaoGiaPanel extends JPanel {
         try {
             DichVu d = (DichVu) cmbDichVu.getSelectedItem(); if (d == null) { thongBao("Chưa có dịch vụ hoạt động."); return; }
             for (ChiTietBaoGia ct : cacDong) { if (ct.getPhuTung() == null && d.equals(ct.getDichVu())) { thongBao("Dịch vụ đã có. Chọn dòng rồi chỉnh số lượng."); return; } }
-            cacDong.add(new ChiTietBaoGia(null, null, d, null, d.getTenDichVu(), d.getDonViTinh(), 1, d.getDonGia(), true));
+            cacDong.add(new ChiTietBaoGia(null, null, d, null, d.getTenDichVu(), d.getDonViTinh(), 1, d.getDonGia(), true,
+                    d.getThueSuatVAT()));
             coThayDoi = true; tinhThoiGian(); trangDong = (cacDong.size() - 1) / 10 + 1; veDong();
         } catch (RuntimeException ex) { thongBao(ex.getMessage()); }
     }
@@ -444,15 +448,16 @@ public class BaoGiaPanel extends JPanel {
         for (int i = (trangDong - 1) * 10; i < Math.min(cacDong.size(), trangDong * 10); i++) {
             ChiTietBaoGia d = cacDong.get(i);
             mauDong.addRow(new Object[] { dangNhapGia || duocChon.contains(d.getMaChiTiet()), d.getPhuTung() == null ? "Dịch vụ" : "Vật tư", d.getTenHangMuc(),
-                    d.getDichVu() == null ? "Chưa liên kết (bản cũ)" : d.getDichVu().getTenDichVu(), d.getSoLuong(), d.getDonViTinh(), GiaoDienBaoGia.tien(d.getDonGia()), GiaoDienBaoGia.tien(d.getThanhTien()) });
+                    d.getDichVu() == null ? "Chưa liên kết (bản cũ)" : d.getDichVu().getTenDichVu(), d.getSoLuong(), d.getDonViTinh(),
+                    GiaoDienBaoGia.tien(d.getDonGia()), GiaoDienBaoGia.thueSuat(d.getThueSuatVAT()), GiaoDienBaoGia.tien(d.getThanhTien()) });
         }
         dangVe = false; pnlTrangDong.capNhatDuLieu(trangDong, cacDong.size()); capNhatTong();
     }
 
     private void capNhatTong() {
-        long tong = 0;
-        for (ChiTietBaoGia d : cacDong) { if (dangNhapGia || duocChon.contains(d.getMaChiTiet())) { tong = Math.addExact(tong, d.getThanhTien()); } }
-        lblTong.setText((dangNhapGia ? "Tổng báo giá: " : "Khách duyệt: ") + GiaoDienBaoGia.tien(tong));
+        List<ChiTietBaoGia> dongChon = new ArrayList<>();
+        for (ChiTietBaoGia d : cacDong) { if (dangNhapGia || duocChon.contains(d.getMaChiTiet())) { dongChon.add(d); } }
+        lblTong.setText((dangNhapGia ? "Báo giá · " : "Khách duyệt · ") + GiaoDienBaoGia.tongTien(dongChon));
     }
 
     private void luu() {
@@ -502,7 +507,7 @@ public class BaoGiaPanel extends JPanel {
 
     private ChiTietBaoGia voiSoLuong(ChiTietBaoGia d, double soLuong) {
         return new ChiTietBaoGia(d.getMaChiTiet(), d.getBaoGia(), d.getDichVu(), d.getPhuTung(),
-                d.getTenHangMuc(), d.getDonViTinh(), soLuong, d.getDonGia(), d.isDaChon());
+                d.getTenHangMuc(), d.getDonViTinh(), soLuong, d.getDonGia(), d.isDaChon(), d.getThueSuatVAT());
     }
 
     private boolean ketThucNhap() {

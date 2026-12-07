@@ -65,7 +65,7 @@ public class HoaDon {
                 throw new IllegalArgumentException("Dữ liệu một dòng hóa đơn không được là null.");
             }
             chiTietDaLap.add(new ChiTietHoaDon(duLieu.maChiTietHD(), hoaDon, duLieu.loaiDong(),
-                    duLieu.tenHangMuc(), duLieu.donViTinh(), duLieu.soLuong(), duLieu.donGia()));
+                    duLieu.tenHangMuc(), duLieu.donViTinh(), duLieu.soLuong(), duLieu.donGia(), duLieu.thueSuatVAT()));
         }
         hoaDon.danhSachChiTiet = chiTietDaLap;
         return hoaDon;
@@ -119,10 +119,26 @@ public class HoaDon {
         long tongTien = 0;
         for (ChiTietHoaDon chiTiet : danhSachChiTiet) {
             if (chiTiet != null) {
-                tongTien += chiTiet.getThanhTien();
+                tongTien = Math.addExact(tongTien, chiTiet.getThanhTien());
             }
         }
         return tongTien;
+    }
+
+    public long getTongTienTruocThue() {
+        long tong = 0;
+        for (ChiTietHoaDon chiTiet : danhSachChiTiet) {
+            tong = Math.addExact(tong, chiTiet.getTienTruocThue());
+        }
+        return tong;
+    }
+
+    public long getTongTienVAT() {
+        long tong = 0;
+        for (ChiTietHoaDon chiTiet : danhSachChiTiet) {
+            tong = Math.addExact(tong, chiTiet.getTienVAT());
+        }
+        return tong;
     }
 
     public void danhDauDaThanhToan() {
@@ -169,7 +185,8 @@ public class HoaDon {
                     chiTiet.getTenHangMuc(),
                     chiTiet.getDonViTinh(),
                     chiTiet.getSoLuong(),
-                    chiTiet.getDonGia()));
+                    chiTiet.getDonGia(),
+                    chiTiet.getThueSuatVAT()));
         }
         return banSao;
     }

@@ -2,6 +2,8 @@
 -- DU LIEU MAU DA KICH BAN - GARAGE O TO DUC DUNG (NHOM 01)
 -- File: database/DuLieuMau.sql
 -- Chay SAU KHI chay database/QuanLiGarage.sql.
+-- Don gia ban/tien cong chua VAT. Chung tu legacy mau giu VAT=0 de giu nguyen tien da thu.
+-- 0 legacy KHONG la ket luan phap ly ve thue suat. Cuoi script co cau hinh VAT danh muc DEMO.
 --
 -- TAI KHOAN DEMO (Dang nhap bang MaNhanVien; Mat khau mac dinh: 123456; BuocDoiMatKhau = 1):
 --   NV001 (QUAN_LY)            | NV002, NV003 (LE_TAN)
@@ -388,4 +390,14 @@ WHERE ps.LoaiPhatSinh = 'TRONG_SUA_CHUA' AND ps.MaPhuTung IS NOT NULL
        OR EXISTS (SELECT 1 FROM dbo.ChiTietSuaChua ct WHERE ct.MaPhatSinh = ps.MaPhatSinh))
   AND NOT EXISTS (SELECT 1 FROM dbo.ChiTietVatTuPhatSinh vt
                   WHERE vt.MaPhatSinh = ps.MaPhatSinh AND vt.MaPhuTung = ps.MaPhuTung);
+GO
+
+-- VAT danh muc DEMO (khong phai phan loai thue theo phap luat).
+-- Fixed point BIGINT: 8% = 8000, 10% = 10000; khong ghi so phan tram truc tiep.
+-- Danh muc thay doi khong dinh gia lai BaoGia/ChiTietHoaDon da tao o tren.
+-- Quan ly/ke toan can xac nhan tung muc truoc khi su dung ngoai moi truong kiem thu.
+UPDATE dbo.DichVu SET ThueSuatVAT = 8000 WHERE MaDichVu IN ('DV001', 'DV002', 'DV003');
+UPDATE dbo.DichVu SET ThueSuatVAT = 10000 WHERE MaDichVu NOT IN ('DV001', 'DV002', 'DV003');
+UPDATE dbo.PhuTung SET ThueSuatVAT = 8000 WHERE MaPhuTung IN ('PT001', 'PT002', 'PT003');
+UPDATE dbo.PhuTung SET ThueSuatVAT = 10000 WHERE MaPhuTung NOT IN ('PT001', 'PT002', 'PT003');
 GO
