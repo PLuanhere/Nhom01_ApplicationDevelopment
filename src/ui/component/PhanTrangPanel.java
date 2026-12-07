@@ -1,6 +1,7 @@
 package ui.component;
 
 import java.awt.BorderLayout;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -23,7 +24,6 @@ public class PhanTrangPanel extends JPanel {
 
     private final boolean gon;
     private final boolean luonHienNut;
-    private final String tenBanGhiGon;
     private final JPanel pnlDieuKhien;
     private final JLabel lblThongTin;
     private final JButton btnTruoc;
@@ -67,7 +67,6 @@ public class PhanTrangPanel extends JPanel {
     private PhanTrangPanel(boolean gon, int demNgang, String tenBanGhiGon, boolean luonHienNut) {
         this.gon = gon;
         this.luonHienNut = luonHienNut;
-        this.tenBanGhiGon = tenBanGhiGon;
         setLayout(new BorderLayout(8, 0));
         setOpaque(false);
         setBorder(BorderFactory.createCompoundBorder(
@@ -79,8 +78,7 @@ public class PhanTrangPanel extends JPanel {
             setBorder(BorderFactory.createEmptyBorder());
         }
 
-        lblThongTin = new JLabel("Hiển thị 0 trên tổng 0 " + tenBanGhiGon
-                + " · Giới hạn: 10 dòng / trang (Truy vấn phân trang SQL)");
+        lblThongTin = new JLabel(SO_DONG_MOI_TRANG + " dòng / trang");
         lblThongTin.setFont(ThemeFlatLaf.FONT_CHU_NHO);
         lblThongTin.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
         add(lblThongTin, BorderLayout.WEST);
@@ -120,23 +118,24 @@ public class PhanTrangPanel extends JPanel {
         this.suKien = suKien;
     }
 
-    // Đồng bộ số trang và dải bản ghi đang hiển thị.
+    /** Đặt nút thao tác ngay sau giới hạn dòng, trước bộ chuyển trang bên phải. */
+    public void datThaoTac(JButton... cacNut) {
+        JPanel pnlThaoTac = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        pnlThaoTac.setOpaque(false);
+        for (JButton btn : cacNut) {
+            pnlThaoTac.add(btn);
+        }
+        add(pnlThaoTac, BorderLayout.CENTER);
+        revalidate();
+        repaint();
+    }
+
+    // Đồng bộ số trang; phần mô tả chỉ hiển thị giới hạn dòng mỗi trang.
     public void capNhatDuLieu(int trangHienTai, int tongBanGhi) {
         this.tongBanGhi = Math.max(0, tongBanGhi);
         this.tongSoTrang = Math.max(1, (int) Math.ceil((double) this.tongBanGhi / SO_DONG_MOI_TRANG));
         this.trangHienTai = Math.max(1, Math.min(trangHienTai, this.tongSoTrang));
 
-        int batDau = this.tongBanGhi == 0 ? 0 : (this.trangHienTai - 1) * SO_DONG_MOI_TRANG + 1;
-        int ketThuc = Math.min(this.trangHienTai * SO_DONG_MOI_TRANG, this.tongBanGhi);
-
-        lblThongTin.setText("Hiển thị " + batDau + "–" + ketThuc + " trên tổng " + this.tongBanGhi
-                + " " + tenBanGhiGon + " · Giới hạn: " + SO_DONG_MOI_TRANG
-                + " dòng / trang (Truy vấn phân trang SQL)");
-        if (gon) {
-            lblThongTin.setText("Hiển thị " + batDau + "–" + ketThuc + " / " + this.tongBanGhi
-                    + " " + tenBanGhiGon + " · Giới hạn: " + SO_DONG_MOI_TRANG + " dòng / trang"
-                    + (luonHienNut ? "" : " · Trang " + this.trangHienTai + " / " + this.tongSoTrang));
-        }
         lblTrang.setText("Trang " + this.trangHienTai + " / " + this.tongSoTrang);
         capNhatTrangThaiNut();
     }

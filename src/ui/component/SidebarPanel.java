@@ -112,31 +112,6 @@ public class SidebarPanel extends JPanel {
         }
 
         add(pnlTren, BorderLayout.NORTH);
-
-        // Chan sidebar
-        JPanel pnlDay = new JPanel();
-        pnlDay.setLayout(new BoxLayout(pnlDay, BoxLayout.Y_AXIS));
-        pnlDay.setOpaque(false);
-
-        pnlDay.add(taoLinkDay("Hướng dẫn sử dụng (F1)", new Runnable() {
-            @Override
-            public void run() {
-                if (suKien != null) {
-                    suKien.khiMoHuongDan();
-                }
-            }
-        }));
-        pnlDay.add(Box.createVerticalStrut(2));
-        pnlDay.add(taoLinkDay("Giới thiệu (About)", new Runnable() {
-            @Override
-            public void run() {
-                if (suKien != null) {
-                    suKien.khiMoGioiThieu();
-                }
-            }
-        }));
-
-        add(pnlDay, BorderLayout.SOUTH);
     }
 
     private TheBoGocPanel taoDongMenu(final MucMenu muc) {
@@ -185,32 +160,6 @@ public class SidebarPanel extends JPanel {
         mapTenGoc.put(muc.getMaManHinh(), muc.getTenHienThi());
         mapChamDo.put(muc.getMaManHinh(), lblChamDo);
         return dong;
-    }
-
-    private JLabel taoLinkDay(String nhan, final Runnable hanhDong) {
-        final JLabel lbl = new JLabel(nhan);
-        lbl.setFont(ThemeFlatLaf.FONT_CHU_NHO);
-        lbl.setForeground(ThemeFlatLaf.MAU_SIDEBAR_PHU);
-        lbl.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 8));
-        lbl.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
-        lbl.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                hanhDong.run();
-            }
-
-            @Override
-            public void mouseEntered(MouseEvent e) {
-                lbl.setForeground(Color.WHITE);
-            }
-
-            @Override
-            public void mouseExited(MouseEvent e) {
-                lbl.setForeground(ThemeFlatLaf.MAU_SIDEBAR_PHU);
-            }
-        });
-        return lbl;
     }
 
     public void chonMenu(String maManHinh) {
