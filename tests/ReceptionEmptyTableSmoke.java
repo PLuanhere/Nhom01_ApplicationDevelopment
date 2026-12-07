@@ -52,7 +52,7 @@ public final class ReceptionEmptyTableSmoke {
         BangTrangThaiTrong table = get(history, HoSoLeTanPanel.class, "tbl", BangTrangThaiTrong.class);
         check(table.getRowCount() == 0 && table.getColumnCount() == 8, "Empty state preserves real zero rows and header");
         AtomicReference<Xe> selected = new AtomicReference<>();
-        KhachHangXePanel customers = new KhachHangXePanel(x -> { selected.set(x); history.moLichSu(x.getMaXe()); }, x -> { });
+        KhachHangXePanel customers = new KhachHangXePanel(x -> { selected.set(x); history.moLichSu(x.getMaXe(), x.getBienSo()); }, x -> { });
         KhachHang customer = new KhachHang("KH-EMPTY", "Khách kiểm thử", "0901234567");
         Xe car = new Xe("XE-EMPTY", customer, "51A-12345", "Toyota", "Vios");
         set(customers, KhachHangXePanel.class, "dangTai", true);
@@ -64,9 +64,14 @@ public final class ReceptionEmptyTableSmoke {
         get(customers, KhachHangXePanel.class, "mauXe", DefaultTableModel.class).addRow(
                 new Object[] {car.getBienSo(), car.ghepTenXe(), car.getNamSX(), ""});
         get(customers, KhachHangXePanel.class, "tblXe", JTable.class).setRowSelectionInterval(0, 0);
+        JTextField search = get(history, HoSoLeTanPanel.class, "txtTim", JTextField.class);
+        search.setText("biển số cũ");
+        set(history, HoSoLeTanPanel.class, "trang", 4);
         button(customers, "Lịch sử / xe quay lại").doClick(0);
         check(selected.get() == car && "XE-EMPTY".equals(history.dao.vehicle), "History button uses selected vehicle");
-        check(table.getAccessibleContext().getAccessibleDescription().contains("Xe này chưa có lịch sử"), "Vehicle empty state gives history-specific explanation");
+        check(car.getBienSo().equals(search.getText()), "History navigation fills selected license plate even with no records");
+        check(search.getText().equals(history.dao.query) && history.dao.page == 1, "Visible license plate is queried and old page resets to one");
+        check(table.getAccessibleContext().getAccessibleDescription().contains("thay đổi từ khóa hoặc bộ lọc"), "Empty plate search explains no matching history");
         check(table.getRowCount() == 0 && table.getSelectedRow() == -1, "Empty message is not a selectable dummy row");
         check(!button(history, "Xem chi tiết hồ sơ").isEnabled() && !button(history, "In phiếu tiếp nhận").isEnabled(), "Empty history keeps view/print disabled");
 
@@ -112,7 +117,13 @@ public final class ReceptionEmptyTableSmoke {
             history.moLichSu("XE-EMPTY");
             check(table.getAccessibleContext().getAccessibleDescription().contains("Xe này chưa có lịch sử"), "Successful reload restores normal empty text");
             check(get(history, HoSoLeTanPanel.class, "lblKetQua", JLabel.class).getToolTipText() == null, "Successful reload clears stale error tooltip");
+            history.moLichSu("XE-OTHER", " 59B-54321 ");
+            check("59B-54321".equals(search.getText()) && "59B-54321".equals(history.dao.query)
+                    && "XE-OTHER".equals(history.dao.vehicle), "Switching vehicle replaces both visible plate and ID filter");
+            search.postActionEvent();
+            check("59B-54321".equals(history.dao.query) && "XE-OTHER".equals(history.dao.vehicle), "Enter preserves visible plate and vehicle scope");
             history.moToanBo("");
+            check(search.getText().isEmpty() && history.dao.vehicle.isEmpty() && history.dao.query.isEmpty(), "Whole list clears plate search and vehicle scope together");
             check(table.getAccessibleContext().getAccessibleDescription().contains("Chưa có hồ sơ tiếp nhận"), "Whole-list empty state has no misleading vehicle text");
             check(history.dao.loads > 0, "Real panel load handler exercised with fake DAO");
         } finally { if (frame != null) frame.dispose(); }
@@ -128,6 +139,8 @@ public final class ReceptionEmptyTableSmoke {
         private List<HoSoLeTan> rows = List.of();
         private boolean fail;
         private String vehicle;
+        private String query;
+        private int page;
         private int loads;
         @Override public Map<String, Integer> demTheoTrangThai(String text, String car) throws SQLException {
             vehicle = car; loads++;
@@ -135,7 +148,9 @@ public final class ReceptionEmptyTableSmoke {
             return Map.of("", rows.size());
         }
         @Override public int demBoLoc(String text, String status, String car) { return rows.size(); }
-        @Override public List<HoSoLeTan> layTrang(String text, String status, String car, int page, SapXepNgayNhan sort) { return rows; }
+        @Override public List<HoSoLeTan> layTrang(String text, String status, String car, int page, SapXepNgayNhan sort) {
+            query = text; vehicle = car; this.page = page; return rows;
+        }
     }
     private static int centerInk(BufferedImage image) {
         int count = 0;

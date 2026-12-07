@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import dao.DanhSachPhieuKiemTraDAO;
 import dao.DanhSachPhieuKiemTraDAO.BoLoc;
 import dao.DanhSachPhieuKiemTraDAO.TrangPhieu;
+import dao.KiemTraXeDAO;
 import entity.PhieuTiepNhan;
 import entity.TaiKhoan;
 import java.awt.BorderLayout;
@@ -58,7 +59,8 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     private final transient Consumer<String> capNhatTieuDe;
     private KiemTraXePanel kiemTraXePanel;
     private KiemTraXeQuayLaiPanel xeQuayLaiPanel;
-    private final transient DanhSachPhieuKiemTraDAO dao = new DanhSachPhieuKiemTraDAO();
+    private final transient DanhSachPhieuKiemTraDAO dao;
+    private final transient KiemTraXeDAO kiemTraDAO;
 
     // Khung danh sách và phần xem thông tin phiếu nằm trong cùng màn.
     private final CardLayout boCuc = new CardLayout();
@@ -74,6 +76,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     private int lanYeuCau;
     private int trangYeuCau = 1;
     private boolean dangTai;
+    private String maPhieuCanFocus;
 
     public DanhSachPhieuKiemTraPanel(TaiKhoan taiKhoan, Runnable lamMoiChamDo, Runnable sangBaoGia,
             Consumer<String> capNhatTieuDe) {
@@ -82,7 +85,16 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
 
     public DanhSachPhieuKiemTraPanel(TaiKhoan taiKhoan, Runnable lamMoiChamDo, Consumer<String> sangBaoGia,
             Consumer<String> capNhatTieuDe) {
+        this(taiKhoan, lamMoiChamDo, sangBaoGia, capNhatTieuDe,
+                new DanhSachPhieuKiemTraDAO(), new KiemTraXeDAO());
+    }
+
+    // Cho phép kiểm thử tải danh sách và lưu phiếu mà không truy cập CSDL thật.
+    public DanhSachPhieuKiemTraPanel(TaiKhoan taiKhoan, Runnable lamMoiChamDo, Consumer<String> sangBaoGia,
+            Consumer<String> capNhatTieuDe, DanhSachPhieuKiemTraDAO dao, KiemTraXeDAO kiemTraDAO) {
         super(new BorderLayout());
+        this.dao = java.util.Objects.requireNonNull(dao);
+        this.kiemTraDAO = java.util.Objects.requireNonNull(kiemTraDAO);
         this.taiKhoan = taiKhoan;
         this.lamMoiChamDo = lamMoiChamDo;
         this.sangBaoGia = sangBaoGia;
@@ -155,6 +167,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
             thanh.add(the);
             thanh.add(Box.createHorizontalStrut(6));
             nut.addActionListener(e -> {
+                maPhieuCanFocus = null;
                 boLoc = muc;
                 capNhatMauTab();
                 lamMoi(1);
@@ -203,6 +216,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
 
     // Hủy áp dụng kết quả cũ khi nội dung tìm kiếm đã đổi.
     private void lenLichTimKiem() {
+        maPhieuCanFocus = null;
         lanYeuCau++;
         trangYeuCau = 1;
         henTimKiem.restart();
@@ -210,6 +224,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
 
     // Mở lại danh sách khi chọn Phiếu kiểm tra từ Sidebar.
     public void moDanhSach() {
+        maPhieuCanFocus = null;
         kiemTraXePanel = null;
         xeQuayLaiPanel = null;
         pnlChiTiet.removeAll();
@@ -306,6 +321,20 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         }
         phanTrang.capNhatDuLieu(trang.getTrang(), trang.getSoLuong(boLoc));
         pnlDong.capNhatHienThi();
+        for (int i = 0; i < soDong; i++) {
+            if (trang.getDanhSach().get(i).getMaPhieu().equals(maPhieuCanFocus)) {
+                int chiSo = i;
+                int lan = lanYeuCau;
+                maPhieuCanFocus = null;
+                // Chờ CardLayout và bảng hoàn tất bố cục trước khi lấy focus/cuộn tới dòng.
+                SwingUtilities.invokeLater(() -> {
+                    if (lan == lanYeuCau && kiemTraXePanel == null && xeQuayLaiPanel == null) {
+                        pnlDong.chonDong(chiSo);
+                    }
+                });
+                break;
+            }
+        }
     }
 
     // Dùng màu xanh cho tab đang chọn và đỏ cho số phiếu cần chú ý.
@@ -423,7 +452,8 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
             pnlChiTiet.removeAll();
             boCuc.show(pnlCacTrang, "DANH_SACH");
             lamMoi(phanTrang.getTrangHienTai());
-        }, () -> sangBaoGia.accept(phieu.getMaPhieu()), lamMoiChamDo);
+        }, () -> sangBaoGia.accept(phieu.getMaPhieu()), lamMoiChamDo,
+                () -> quayLaiSauLuuTam(phieu.getMaPhieu()), kiemTraDAO);
         pnlChiTiet.add(kiemTraXePanel);
         capNhatTieuDe.accept("Kiểm tra xe · " + phieu.getMaPhieu());
         boCuc.show(pnlCacTrang, "CHI_TIET");
@@ -432,14 +462,33 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         }
     }
 
+    // Hiển thị ngay phiếu vừa lưu, không để từ khóa/trang cũ che khuất kết quả.
+    private void quayLaiSauLuuTam(String maPhieu) {
+        kiemTraXePanel = null;
+        xeQuayLaiPanel = null;
+        pnlChiTiet.removeAll();
+        capNhatTieuDe.accept("Phiếu kiểm tra");
+        boLoc = BoLoc.CHUA_KIEM_TRA_DU;
+        nutTab[boLoc.ordinal()].setSelected(true);
+        capNhatMauTab();
+        txtTim.setText(maPhieu);
+        maPhieuCanFocus = maPhieu;
+        boCuc.show(pnlCacTrang, "DANH_SACH");
+        lamMoi(1);
+    }
+
     // Cập nhật chấm đỏ sau khi mở phiếu mới.
     private void danhDauDaXem(PhieuTiepNhan phieu) {
+        int lan = lanYeuCau;
         Thread luong = new Thread(() -> {
             try {
                 dao.danhDauDaXem(taiKhoan.getNhanVien().getMaNhanVien(), phieu.getMaPhieu());
                 SwingUtilities.invokeLater(() -> {
                     lamMoiChamDo.run();
-                    lamMoi(phanTrang.getTrangHienTai());
+                    // Không để callback của phiếu mới xóa lựa chọn sau khi lưu tạm/đổi bộ lọc.
+                    if (lan == lanYeuCau) {
+                        lamMoi(phanTrang.getTrangHienTai());
+                    }
                 });
             } catch (SQLException ex) {
                 SwingUtilities.invokeLater(() -> javax.swing.JOptionPane.showMessageDialog(this,
@@ -450,9 +499,9 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         luong.start();
     }
 
-    // Hiển thị trạng thái chờ tải, lỗi hoặc danh sách trống.
+    // Căn giữa vùng bảng cho trạng thái chờ tải, lỗi hoặc danh sách trống.
     private void themDongThongTin(String thongTin) {
-        pnlDong.hienThongTin(thongTin);
+        pnlDong.hienThongTinGiua(thongTin);
     }
 
     // Tạo cột bố cục dùng BoxLayout như các màn Swing của nhóm.

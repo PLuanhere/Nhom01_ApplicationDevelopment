@@ -221,13 +221,14 @@ public class PhatSinhDAO {
     }
 
     public String quyetDinh(HoSoPhatSinh cu, boolean dongY, String xacNhan) throws SQLException {
-        if (xacNhan == null || xacNhan.isBlank() || xacNhan.trim().length() > 400) {
-            throw new IllegalArgumentException("Ghi người, kênh và nội dung khách phản hồi (tối đa 400 ký tự).");
+        if (xacNhan != null && xacNhan.trim().length() > 400) {
+            throw new IllegalArgumentException("Nội dung khách phản hồi tối đa 400 ký tự.");
         }
         List<String> phanCong = new ArrayList<>();
         giaoDich(cu, (c, ps) -> {
             String chungCu = "\nKhách " + (dongY ? "đồng ý" : "từ chối") + " · " + LocalDateTime.now()
-                    + " · ghi nhận bởi " + SessionNguoiDung.getMaNhanVien() + ": " + xacNhan.trim();
+                    + " · ghi nhận bởi " + SessionNguoiDung.getMaNhanVien()
+                    + (xacNhan == null || xacNhan.isBlank() ? "" : ": " + xacNhan.trim());
             if (dongY) {
                 kiemTraGia(ps.dichVu(), ps.danhSachVatTu(), ps.giaCong(), ps.soPhut());
                 List<VatTuPhatSinh> vatTu = sapXepVatTu(ps.danhSachVatTu());

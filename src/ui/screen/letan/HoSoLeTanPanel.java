@@ -100,7 +100,13 @@ public class HoSoLeTanPanel extends JPanel {
             }
         });
         btnThem.addActionListener(e -> tiepNhan.run());
-        add(GiaoDienLeTan.dau("Hồ sơ tiếp nhận", btnThem), BorderLayout.NORTH);
+        JPanel pnlTieuDe = new JPanel(new BorderLayout(0, 4));
+        pnlTieuDe.setOpaque(false);
+        pnlTieuDe.add(GiaoDienLeTan.dau("Hồ sơ tiếp nhận", btnThem), BorderLayout.NORTH);
+        lblKetQua.setFont(ThemeFlatLaf.FONT_CHU_NHO);
+        lblKetQua.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
+        pnlTieuDe.add(lblKetQua, BorderLayout.SOUTH);
+        add(pnlTieuDe, BorderLayout.NORTH);
         JPanel pnlLoc = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6)) {
             @Override public Dimension getPreferredSize() {
                 Dimension macDinh = super.getPreferredSize();
@@ -200,21 +206,16 @@ public class HoSoLeTanPanel extends JPanel {
             int dong = tbl.getSelectedRow();
             if (dong >= 0) moPhieu.accept(danhSach.get(tbl.convertRowIndexToModel(dong)), btnInPhieu);
         });
-        JPanel pnlThaoTac = GiaoDienLeTan.hang(lblKetQua, btnXem, btnInPhieu);
-        pnlThaoTac.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
-        JPanel pnlChanBang = new JPanel(new BorderLayout());
-        pnlChanBang.setOpaque(false);
-        pnlChanBang.add(pnlThaoTac, BorderLayout.NORTH);
+        pnlTrang.datThaoTac(btnInPhieu, btnXem);
         pnlTrang.datSuKienChuyenTrang(p -> {
             trang = p; lamMoi();
         });
         pnlTrang.capNhatDuLieu(1, 0);
-        pnlChanBang.add(pnlTrang, BorderLayout.SOUTH);
         TheBoGocPanel pnlKhung = new TheBoGocPanel(new BorderLayout(), 8, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
         pnlKhung.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
         pnlKhung.add(pnlLoc, BorderLayout.NORTH);
         pnlKhung.add(pnlBang, BorderLayout.CENTER);
-        pnlKhung.add(pnlChanBang, BorderLayout.SOUTH);
+        pnlKhung.add(pnlTrang, BorderLayout.SOUTH);
         add(pnlKhung, BorderLayout.CENTER);
         capNhatThongBaoTrong();
     }
@@ -233,8 +234,13 @@ public class HoSoLeTanPanel extends JPanel {
     }
 
     public void moLichSu(String xe) {
-        maXe = xe;
-        txtTim.setText("");
+        moLichSu(xe, "");
+    }
+
+    /** Hiển thị biển số tra cứu, đồng thời giữ mã xe để lọc đúng lịch sử. */
+    public void moLichSu(String xe, String bienSo) {
+        maXe = xe == null ? "" : xe.trim();
+        txtTim.setText(bienSo == null ? "" : bienSo.trim());
         moDanhSach("");
     }
 

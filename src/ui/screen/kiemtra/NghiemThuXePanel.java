@@ -46,7 +46,7 @@ public class NghiemThuXePanel extends JPanel {
     private final PhanTrangPanel phanTrang = new PhanTrangPanel(0);
     private final JTextField txtTim = ThemeFlatLaf.taoOTimKiem("Tìm biển số hoặc mã phiếu...", 0);
     private final JButton btnLamMoi = ThemeFlatLaf.taoNutPhu("Làm mới");
-    private final BangTuyBienPanel danhSachPanel = BangTuyBienPanel.taoTrongTrang(taoDauBang());
+    private final BangTuyBienPanel danhSachPanel = new BangTuyBienPanel(taoDauBang());
     private final JPanel manDanhSach;
     private final Timer henTimKiem;
     private final Consumer<String> capNhatTieuDe;
@@ -181,10 +181,7 @@ public class NghiemThuXePanel extends JPanel {
         danhSachPanel.setBorder(BorderFactory.createLineBorder(ThemeFlatLaf.MAU_VIEN));
         the.add(danhSachPanel, BorderLayout.CENTER);
         the.add(phanTrang, BorderLayout.SOUTH);
-        JPanel than = new JPanel(new BorderLayout());
-        than.setOpaque(false);
-        than.add(the, BorderLayout.NORTH);
-        trang.add(than, BorderLayout.CENTER);
+        trang.add(the, BorderLayout.CENTER);
         return trang;
     }
 
@@ -215,9 +212,9 @@ public class NghiemThuXePanel extends JPanel {
         manDanhSach.repaint();
     }
 
-    // Đặt thông báo trống hoặc lỗi ngay dưới tiêu đề bảng.
+    // Căn thông báo trống, tải hoặc lỗi giữa vùng nội dung, giữ nguyên tiêu đề cột.
     private void themDongThongTin(String chu) {
-        danhSachPanel.hienThongTin(chu);
+        danhSachPanel.hienThongTinGiua(chu);
     }
 
     // Vẽ hàng tiêu đề cố định ở ngoài vùng thay đổi dữ liệu.
@@ -268,9 +265,15 @@ public class NghiemThuXePanel extends JPanel {
         chuyenNoiDung(chiTietPanel);
     }
 
-    // Áp dụng nền trắng và cuộn dọc cho cả màn hàng chờ lẫn chi tiết.
+    // Hàng chờ tự cuộn trong bảng; chi tiết giữ vùng cuộn toàn trang như trước.
     private void chuyenNoiDung(java.awt.Component noiDung) {
         removeAll();
+        if (noiDung == manDanhSach) {
+            add(manDanhSach, BorderLayout.CENTER);
+            revalidate();
+            repaint();
+            return;
+        }
         JPanel nen = new JPanel(new BorderLayout());
         nen.setBackground(Color.WHITE);
         nen.add(noiDung, BorderLayout.NORTH);

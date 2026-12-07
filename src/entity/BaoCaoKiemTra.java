@@ -59,18 +59,19 @@ public class BaoCaoKiemTra {
         return hangMuc;
     }
 
-    // Chỉ hoàn tất khi có cả phần khách yêu cầu và phần tổng quát, đều đã kiểm tra.
+    // Yêu cầu tiếp nhận chỉ để tham khảo; mọi hạng mục kiểm tra phải có kết quả.
     public boolean duKetQuaDeHoanTat() {
-        boolean coYeuCau = false;
         boolean coTongQuat = false;
         for (ChiTietKiemTra muc : hangMuc) {
+            if (muc.isYeuCauKhach()) {
+                continue;
+            }
             if (!muc.daKiemTra() || muc.getGhiChu().isBlank()) {
                 return false;
             }
-            coYeuCau |= muc.isYeuCauKhach();
-            coTongQuat |= !muc.isYeuCauKhach();
+            coTongQuat = true;
         }
-        return coYeuCau && coTongQuat;
+        return coTongQuat;
     }
 
     private List<ChiTietKiemTra> ganBaoCaoChoHangMuc(List<ChiTietKiemTra> danhSachNguon) {

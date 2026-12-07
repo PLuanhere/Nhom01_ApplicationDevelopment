@@ -203,6 +203,11 @@ public class HoaDonPanel extends JPanel {
 
     private JPanel taoTab(JPanel pnlLoc, BangTuyBienPanel pnlBang, PhanTrangPanel phanTrang,
                            String thongBao, PhanTrangPanel.SuKienChuyenTrang suKien) {
+        JButton btnLamMoi = ThemeFlatLaf.taoNutPhu("Làm mới");
+        btnLamMoi.setPreferredSize(new Dimension(btnLamMoi.getPreferredSize().width, 34));
+        btnLamMoi.setToolTipText("Tải lại dữ liệu, giữ nguyên bộ lọc và trang đang xem.");
+        btnLamMoi.addActionListener(e -> suKien.khiChuyenTrang(phanTrang.getTrangHienTai()));
+        pnlLoc.add(btnLamMoi);
         JPanel pnlTab = new JPanel(new BorderLayout());
         pnlTab.setOpaque(false);
         pnlTab.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
@@ -213,7 +218,7 @@ public class HoaDonPanel extends JPanel {
         phanTrang.datSuKienChuyenTrang(suKien);
         phanTrang.capNhatDuLieu(1, 0);
         pnlKhung.add(phanTrang, BorderLayout.SOUTH);
-        pnlBang.hienThongTin(thongBao);
+        pnlBang.hienThongTinGiua(thongBao);
         pnlTab.add(pnlKhung, BorderLayout.CENTER);
         return pnlTab;
     }
@@ -443,7 +448,7 @@ public class HoaDonPanel extends JPanel {
         final String tuKhoa = txtTimHoaDon.getText().trim();
         final SapXepHoSo sapXep = laySapXepHoaDon();
         final TrangThaiLocHoaDon trangThai = layTrangThaiLocHoaDon();
-        pnlBangHoaDon.hienThongTin("Đang trở lại hóa đơn " + maHoaDon + "…");
+        pnlBangHoaDon.hienThongTinGiua("Đang trở lại hóa đơn " + maHoaDon + "…");
         Thread luong = new Thread(() -> {
             try {
                 int trang = hoaDonDAO.timTrangChuaHoaDon(maHoaDon, tuKhoa, sapXep, trangThai);
@@ -500,7 +505,7 @@ public class HoaDonPanel extends JPanel {
         String tuKhoa = txtTimChoLap.getText().trim();
         SapXepHoSo sapXep = cmbSapXepChoLap.getSelectedIndex() == 1
                 ? SapXepHoSo.LAU_NHAT : SapXepHoSo.MOI_NHAT;
-        pnlBangChoLap.hienThongTin("Đang tải các phiếu chờ lập hóa đơn…");
+        pnlBangChoLap.hienThongTinGiua("Đang tải các phiếu chờ lập hóa đơn…");
         Thread luong = new Thread(() -> {
             try {
                 TrangHoSo ketQua = hoaDonDAO.layTrangHoSoChoLap(tuKhoa, trang, sapXep);
@@ -513,7 +518,7 @@ public class HoaDonPanel extends JPanel {
             } catch (SQLException ex) {
                 SwingUtilities.invokeLater(() -> {
                     if (lan == lanChoLap) {
-                        pnlBangChoLap.hienThongTin("Không tải được các phiếu chờ lập hóa đơn.");
+                        pnlBangChoLap.hienThongTinGiua("Không tải được các phiếu chờ lập hóa đơn.");
                         pnlBangChoLap.datLoi(ex.getMessage());
                         phanTrangChoLap.capNhatDuLieu(1, 0);
                     }
@@ -539,7 +544,7 @@ public class HoaDonPanel extends JPanel {
             pnlBangChoLap.themDong(taoDongChoLap(danhSach.get(i), i < danhSach.size() - 1));
         }
         if (danhSach.isEmpty()) {
-            pnlBangChoLap.hienThongTin("Không có phiếu sửa chữa nào đang chờ lập hóa đơn.");
+            pnlBangChoLap.hienThongTinGiua("Không có phiếu sửa chữa nào đang chờ lập hóa đơn.");
         }
         phanTrangChoLap.capNhatDuLieu(trang.trang(), trang.tongBanGhi());
         pnlBangChoLap.capNhatHienThi();
@@ -561,7 +566,7 @@ public class HoaDonPanel extends JPanel {
         String tuKhoa = txtTimHoaDon.getText().trim();
         SapXepHoSo sapXep = laySapXepHoaDon();
         TrangThaiLocHoaDon trangThai = layTrangThaiLocHoaDon();
-        pnlBangHoaDon.hienThongTin("Đang tải danh sách hóa đơn đã lập…");
+        pnlBangHoaDon.hienThongTinGiua("Đang tải danh sách hóa đơn đã lập…");
         Thread luong = new Thread(() -> {
             try {
                 TrangHoaDon ketQua = hoaDonDAO.layTrangHoaDonDaLap(tuKhoa, trang, sapXep, trangThai);
@@ -574,7 +579,7 @@ public class HoaDonPanel extends JPanel {
             } catch (SQLException ex) {
                 SwingUtilities.invokeLater(() -> {
                     if (lan == lanHoaDon) {
-                        pnlBangHoaDon.hienThongTin("Không tải được danh sách hóa đơn đã lập.");
+                        pnlBangHoaDon.hienThongTinGiua("Không tải được danh sách hóa đơn đã lập.");
                         pnlBangHoaDon.datLoi(ex.getMessage());
                         phanTrangHoaDon.capNhatDuLieu(1, 0);
                     }
@@ -600,7 +605,7 @@ public class HoaDonPanel extends JPanel {
             pnlBangHoaDon.themDong(taoDongHoaDon(danhSach.get(i), i < danhSach.size() - 1));
         }
         if (danhSach.isEmpty()) {
-            pnlBangHoaDon.hienThongTin("Không có hóa đơn phù hợp với điều kiện tìm kiếm.");
+            pnlBangHoaDon.hienThongTinGiua("Không có hóa đơn phù hợp với điều kiện tìm kiếm.");
         }
         phanTrangHoaDon.capNhatDuLieu(trang.trang(), trang.tongBanGhi());
         pnlBangHoaDon.capNhatHienThi();

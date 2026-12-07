@@ -63,13 +63,14 @@ import ui.component.BangTuyBienPanel;
 public class KiemTraXePanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final DateTimeFormatter DINH_DANG_GIO = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
-    private static final double[] DO_RONG_COT = {210, 175, 380, 135};
+    private static final double[] DO_RONG_COT = {210, 175, 415, 100};
 
     private final TaiKhoan taiKhoan;
     private final PhieuTiepNhan phieu;
     private final Runnable quayLai;
     private final Runnable sangBaoGia;
     private final Runnable capNhatThongBao;
+    private final Runnable sauLuuTam;
     private final KiemTraXeDAO dao;
     private final JPanel noiDung = new NoiDungCuon();
     private final BangTuyBienPanel danhSach = BangTuyBienPanel.taoTrongTrang(DongBangPanel.taoDauBang(DO_RONG_COT,
@@ -96,8 +97,14 @@ public class KiemTraXePanel extends JPanel {
     // Cho phép kiểm thử luồng tải/lưu bằng DAO giả mà không truy cập CSDL thật.
     public KiemTraXePanel(TaiKhoan taiKhoan, PhieuTiepNhan phieu, Runnable quayLai, Runnable sangBaoGia,
             Runnable capNhatThongBao, KiemTraXeDAO dao) {
+        this(taiKhoan, phieu, quayLai, sangBaoGia, capNhatThongBao, quayLai, dao);
+    }
+
+    public KiemTraXePanel(TaiKhoan taiKhoan, PhieuTiepNhan phieu, Runnable quayLai, Runnable sangBaoGia,
+            Runnable capNhatThongBao, Runnable sauLuuTam, KiemTraXeDAO dao) {
         super(new BorderLayout());
         this.dao = java.util.Objects.requireNonNull(dao);
+        this.sauLuuTam = java.util.Objects.requireNonNull(sauLuuTam);
         setFocusable(true);
         this.taiKhoan = taiKhoan;
         this.phieu = phieu;
@@ -213,7 +220,9 @@ public class KiemTraXePanel extends JPanel {
         noiDung.removeAll();
         cacDong.clear();
         for (ChiTietKiemTra muc : duLieu.getHangMuc()) {
-            cacDong.add(new DongHangMuc(muc, false));
+            if (!muc.isYeuCauKhach()) {
+                cacDong.add(new DongHangMuc(muc, false));
+            }
         }
         themKhoi(noiDung, taoTieuDe(), 12);
         themKhoi(noiDung, taoTomTat(), 12);
@@ -274,7 +283,7 @@ public class KiemTraXePanel extends JPanel {
     }
 
     // Yêu cầu từ lễ tân nằm riêng đầu phiếu, không phải một dòng trong bảng hạng mục.
-    // Vẫn dùng chi tiết đã tải để giữ nguyên mã, trạng thái và kết quả khi lưu lại.
+    // Chỉ hiển thị nội dung tiếp nhận; không nhập trạng thái/kết quả ở phần này.
     private JPanel taoYeuCauKhach() {
         TheBoGocPanel pnlYeuCau = taoThe(new BorderLayout(0, 10), 14);
         pnlYeuCau.setName("yeuCauKhachHang");
@@ -288,28 +297,6 @@ public class KiemTraXePanel extends JPanel {
         txaYeuCau.getAccessibleContext().setAccessibleName("Yêu cầu của khách hàng từ lễ tân");
         pnlDau.add(bocVanBan(txaYeuCau, 3));
         pnlYeuCau.add(pnlDau, BorderLayout.NORTH);
-        JPanel pnlKetQua = taoCot();
-        for (DongHangMuc dong : cacDong) {
-            if (!dong.muc.isYeuCauKhach()) {
-                continue;
-            }
-            JPanel pnlDong = new JPanel(new BorderLayout(14, 0));
-            pnlDong.setOpaque(false);
-            JPanel pnlTrangThai = taoCot();
-            JScrollPane scrTen = bocVanBan(taoVanBan(dong.muc.getTen(), false), 2);
-            scrTen.setPreferredSize(new Dimension(180, scrTen.getPreferredSize().height));
-            themKhoi(pnlTrangThai, scrTen, 6);
-            pnlTrangThai.add(canGiua(dong.nutTrangThai));
-            pnlDong.add(pnlTrangThai, BorderLayout.WEST);
-            JPanel pnlNhapKetQua = new JPanel(new BorderLayout(0, 4));
-            pnlNhapKetQua.setOpaque(false);
-            pnlNhapKetQua.add(taoNhan("Kết quả", ThemeFlatLaf.FONT_CHU_NHO_DAM,
-                    ThemeFlatLaf.MAU_CHU_CHINH), BorderLayout.NORTH);
-            pnlNhapKetQua.add(dong.taoKhungKetQua(), BorderLayout.CENTER);
-            pnlDong.add(pnlNhapKetQua, BorderLayout.CENTER);
-            themKhoi(pnlKetQua, pnlDong, 6);
-        }
-        pnlYeuCau.add(pnlKetQua, BorderLayout.CENTER);
         return pnlYeuCau;
     }
 
@@ -341,7 +328,7 @@ public class KiemTraXePanel extends JPanel {
         nut.setOpaque(false);
         nut.add(btnLuuTam);
         nut.add(btnHoanTat);
-        lblKiemTra.setToolTipText("Tiến độ yêu cầu khách hàng và các hạng mục kiểm tra");
+        lblKiemTra.setToolTipText("Tiến độ các hạng mục kiểm tra");
         JPanel viTriBadge = new JPanel(new GridBagLayout());
         viTriBadge.setOpaque(false);
         GridBagConstraints viTri = new GridBagConstraints();
@@ -472,7 +459,7 @@ public class KiemTraXePanel extends JPanel {
                 : chiDoc ? ThemeFlatLaf.MAU_XANH_HUONG_DAN_NEN : ThemeFlatLaf.MAU_CAM_NEN);
         lblKiemTra.setForeground(daDu ? ThemeFlatLaf.MAU_CHINH
                 : chiDoc ? ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU : ThemeFlatLaf.MAU_CAM_CHU);
-        lblKiemTra.setToolTipText(chiDoc && !daDu ? null : "Cần kiểm tra xong và nhập kết quả cho yêu cầu khách hàng và mọi hạng mục");
+        lblKiemTra.setToolTipText(chiDoc && !daDu ? null : "Cần kiểm tra xong và nhập kết quả cho mọi hạng mục trong bảng");
         boolean duocSua = !dangXuLy && !baoCao.isHoanTat();
         btnThem.setEnabled(duocSua);
         btnLuuTam.setEnabled(duocSua);
@@ -488,19 +475,30 @@ public class KiemTraXePanel extends JPanel {
         }
     }
 
+    // Giữ nguyên chi tiết yêu cầu cũ để không mất dữ liệu lịch sử khi lưu lại.
+    private List<ChiTietKiemTra> docHangMucDeLuu() {
+        List<ChiTietKiemTra> ketQua = new ArrayList<>();
+        for (ChiTietKiemTra muc : baoCao.getHangMuc()) {
+            if (muc.isYeuCauKhach()) {
+                ketQua.add(muc);
+            }
+        }
+        for (DongHangMuc dong : cacDong) {
+            ketQua.add(dong.docDuLieu());
+        }
+        return ketQua;
+    }
+
     // Chụp dữ liệu trên EDT rồi lưu ở luồng nền.
     private void luu(boolean hoanTat) {
         if (dangXuLy || baoCao.isHoanTat()) {
             return;
         }
-        List<ChiTietKiemTra> ketQua = new ArrayList<>();
-        for (DongHangMuc dong : cacDong) {
-            ketQua.add(dong.docDuLieu());
-        }
+        List<ChiTietKiemTra> ketQua = docHangMucDeLuu();
         BaoCaoKiemTra banLuu = new BaoCaoKiemTra(baoCao.getMaBaoCaoKT(), phieu,
                 baoCao.getNguoiKiemTra(), baoCao.getSoKm(), baoCao.getHienTrang(), false, ketQua);
         if (hoanTat && !banLuu.duKetQuaDeHoanTat()) {
-            JOptionPane.showMessageDialog(this, "Kiểm tra xong và nhập kết quả cho yêu cầu khách hàng và tất cả hạng mục trước khi hoàn tất.");
+            JOptionPane.showMessageDialog(this, "Kiểm tra xong và nhập kết quả cho tất cả hạng mục trong bảng trước khi hoàn tất.");
             return;
         }
         dangXuLy = true;
@@ -520,7 +518,7 @@ public class KiemTraXePanel extends JPanel {
         }, "garage-luu-kiem-tra").start();
     }
 
-    // Sau khi lưu tạm, tải lại để nhận đúng mã các hạng mục mới.
+    // Chỉ rời phiếu sau khi lưu thành công; lần mở tiếp theo sẽ tải lại mã hạng mục từ DAO.
     private void sauKhiLuu(boolean hoanTat) {
         daSua = false;
         dangXuLy = false;
@@ -528,9 +526,7 @@ public class KiemTraXePanel extends JPanel {
         if (hoanTat) {
             sangBaoGia.run();
         } else {
-            hienTrangThaiTai("Đã lưu tạm. Đang tải lại kết quả…");
-            btnQuayLai.setEnabled(true);
-            taiBaoCao();
+            sauLuuTam.run();
         }
     }
 
@@ -757,6 +753,7 @@ public class KiemTraXePanel extends JPanel {
             if (choNhapTen) {
                 panel.themCotCanGiuaDoc(ten, 0);
                 nutXoa.setFont(ThemeFlatLaf.FONT_CHU_NHO);
+                dinhDangNut(nutXoa, "#D1DFDC", 4, 6);
                 nutXoa.setForeground(ThemeFlatLaf.MAU_CAM_CHU);
                 nutXoa.setToolTipText("Bỏ dòng hạng mục vừa thêm, chưa lưu vào phiếu");
                 nutXoa.addActionListener(e -> xoaHangMuc(this));

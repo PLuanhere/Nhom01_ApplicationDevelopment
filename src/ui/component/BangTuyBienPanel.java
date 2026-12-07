@@ -34,6 +34,7 @@ public class BangTuyBienPanel extends JPanel {
 
     private final JPanel pnlDong = new JPanel();
     private final JPanel pnlNenDong = new JPanel(new BorderLayout());
+    private final JLabel lblThongTinGiua = new JLabel("", JLabel.CENTER);
     private final JScrollPane scrBang;
     private final boolean trongTrang;
     private final List<DongBangPanel> danhSachDong = new ArrayList<>();
@@ -91,6 +92,7 @@ public class BangTuyBienPanel extends JPanel {
 
     public void xoaDuLieu() {
         pnlDong.removeAll();
+        pnlNenDong.remove(lblThongTinGiua);
         pnlDong.setToolTipText(null);
         danhSachDong.clear();
         dongDangChon = null;
@@ -117,6 +119,22 @@ public class BangTuyBienPanel extends JPanel {
         lblThongTin.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
         pnlThongTin.add(lblThongTin);
         pnlDong.add(pnlThongTin);
+        capNhatHienThi();
+    }
+
+    /** Thông báo giữa vùng bảng cuộn, không tạo dòng dữ liệu giả. */
+    public void hienThongTinGiua(String noiDung) {
+        if (trongTrang) {
+            hienThongTin(noiDung);
+            return;
+        }
+        xoaDuLieu();
+        lblThongTinGiua.setText(noiDung);
+        lblThongTinGiua.setFont(ThemeFlatLaf.FONT_CHU_THUONG);
+        lblThongTinGiua.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
+        lblThongTinGiua.setVerticalAlignment(JLabel.CENTER);
+        pnlNenDong.add(lblThongTinGiua, BorderLayout.CENTER);
+        scrBang.getViewport().setViewPosition(new java.awt.Point(0, 0));
         capNhatHienThi();
     }
 

@@ -11,7 +11,7 @@ import utils.BieuTuongUtil;
 
 /**
  * Thanh trang thai day cua so chuan Figma Trang 6 (cao 28px, nen #E6EEEC).
- * Khong hien thi ca lam (nhan vien Fulltime) va khong hien thi Ctrl+K (da bo search o header).
+ * Chi hien thi trang thai SQL va phim tat; thong tin tai khoan nam o header.
  */
 public class StatusBarPanel extends JPanel {
 
@@ -31,11 +31,7 @@ public class StatusBarPanel extends JPanel {
         JPanel pnlTrai = new JPanel(new GridBagLayout());
         pnlTrai.setOpaque(false);
 
-        String chuBanDau = taiKhoan == null
-                ? "Chưa đăng nhập  |  SQL Server: Đang kiểm tra..."
-                : "SQL Server: Đang kiểm tra...  |  " + taiKhoan.getHoTen()
-                + " (" + taiKhoan.getNhanVien().getMaNhanVien() + " - " + taiKhoan.getTenVaiTroHienThi() + ")";
-        lblTrangThai = new JLabel(chuBanDau,
+        lblTrangThai = new JLabel("SQL Server: Đang kiểm tra...",
                 BieuTuongUtil.iconChamTron(8, ThemeFlatLaf.MAU_CAM_DAM), JLabel.LEFT);
         lblTrangThai.setIconTextGap(8);
         lblTrangThai.setFont(ThemeFlatLaf.FONT_CHU_NHO);
@@ -44,7 +40,7 @@ public class StatusBarPanel extends JPanel {
         pnlTrai.add(lblTrangThai);
         add(pnlTrai, BorderLayout.WEST);
 
-        String phimTat = (taiKhoan != null && "LE_TAN".equals(taiKhoan.getVaiTro()))
+        String phimTat = taiKhoan != null && "LE_TAN".equals(taiKhoan.getVaiTro())
                 ? "F1: Hướng dẫn  ·  Ctrl+N: Tiếp nhận xe"
                 : "F1: Hướng dẫn";
         JLabel lblPhimTat = new JLabel(phimTat);
@@ -57,11 +53,6 @@ public class StatusBarPanel extends JPanel {
         lblTrangThai.setIcon(BieuTuongUtil.iconChamTron(8,
                 daKetNoi ? ThemeFlatLaf.MAU_CHINH : ThemeFlatLaf.MAU_DO_DAM));
         String trangThaiSql = daKetNoi ? "SQL Server: Đã kết nối" : "SQL Server: Chưa kết nối";
-        if (taiKhoan == null) {
-            lblTrangThai.setText("Chưa đăng nhập  |  " + trangThaiSql);
-        } else {
-            lblTrangThai.setText(trangThaiSql + "  |  " + taiKhoan.getHoTen()
-                    + " (" + taiKhoan.getNhanVien().getMaNhanVien() + " - " + taiKhoan.getTenVaiTroHienThi() + ")");
-        }
+        lblTrangThai.setText(trangThaiSql);
     }
 }

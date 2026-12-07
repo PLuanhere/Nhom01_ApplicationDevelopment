@@ -64,8 +64,6 @@ public class KiemTraXeDAO {
                     }
                 } while (kq.next());
                 if (danhSach.isEmpty() && !chiDoc) {
-                    danhSach.add(new ChiTietKiemTra(null, null, "Yêu cầu khách", "Yêu cầu khách hàng", true,
-                            TrangThai.CHUA_KIEM_TRA, ""));
                     danhSach.add(new ChiTietKiemTra(null, null, "Tổng quát", "Kiểm tra tổng quát", false,
                             TrangThai.CHUA_KIEM_TRA, ""));
                 }
@@ -116,7 +114,7 @@ public class KiemTraXeDAO {
             }
         }
         if (hoanTat && !baoCao.duKetQuaDeHoanTat()) {
-            throw new SQLException("Hãy nhập kết quả cho các mục khách yêu cầu và kiểm tra tổng quát trước khi hoàn tất.");
+            throw new SQLException("Hãy kiểm tra xong và nhập kết quả cho tất cả hạng mục trong bảng trước khi hoàn tất.");
         }
     }
 

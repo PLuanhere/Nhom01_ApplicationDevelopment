@@ -37,6 +37,7 @@ public final class VatQuoteSmoke {
         TaiKhoan tk = new TaiKhoan(); tk.setNhanVien(new NhanVien("NV004", "Kiểm tra"));
         tk.setVaiTro("NHAN_VIEN_KIEM_TRA"); SessionNguoiDung.dangNhap(tk);
         try {
+            kiemTraGhiChuKhach();
             kiemTraDocSnapshot();
             kiemTraPhanCong();
             kiemTraPhatSinh();
@@ -45,6 +46,39 @@ public final class VatQuoteSmoke {
             });
         } finally { SessionNguoiDung.dangXuat(); }
         System.out.println("PASS VatQuoteSmoke: " + assertions + " assertions (fake JDBC/headless, no DB)");
+    }
+
+    private static void kiemTraGhiChuKhach() throws Exception {
+        BaoGiaDAO dao = new BaoGiaDAO();
+        for (String note : new String[] {null, "", "   ", "Khách đã xác nhận qua điện thoại"}) {
+            Object normalized = goi(dao, "chuanHoaGhiChuKhach", new Class<?>[] {String.class}, note);
+            check((note == null ? "" : note.trim()).equals(normalized),
+                    "Approval/rejection accepts absent note and preserves existing note");
+        }
+        try {
+            goi(dao, "chuanHoaGhiChuKhach", new Class<?>[] {String.class}, "x".repeat(1001));
+            throw new AssertionError("Oversized note accepted");
+        } catch (java.lang.reflect.InvocationTargetException ex) {
+            check(ex.getCause() instanceof IllegalArgumentException, "Note length limit preserved");
+        }
+        // Đi qua validation phản hồi nhưng dừng trước JDBC vì không có đề xuất.
+        for (boolean agree : new boolean[] {true, false}) {
+            for (String response : new String[] {null, "", "   "}) {
+                try {
+                    new PhatSinhDAO().quyetDinh(null, agree, response);
+                    throw new AssertionError("Missing supplement must be rejected");
+                } catch (IllegalArgumentException ex) {
+                    check("Chưa mở đề xuất phát sinh.".equals(ex.getMessage()),
+                            "Supplement approval/rejection no longer requires removed response input");
+                }
+            }
+        }
+        try {
+            new PhatSinhDAO().quyetDinh(null, true, "x".repeat(401));
+            throw new AssertionError("Oversized supplement response accepted");
+        } catch (IllegalArgumentException ex) {
+            check(ex.getMessage().contains("400"), "Supplement response length limit preserved before JDBC");
+        }
     }
 
     private static DichVu dichVu() {

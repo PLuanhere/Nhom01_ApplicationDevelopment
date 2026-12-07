@@ -7,6 +7,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -16,12 +17,15 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import ui.component.ThemeFlatLaf;
+import ui.component.TheBoGocPanel;
 import ui.screen.kiemtra.BaoGiaPanel;
 
 /** Actual quotation detail layout, fixture rows only; no DAO calls or DB writes. */
@@ -42,6 +46,8 @@ public final class QuoteDetailColumnsSmoke {
 
     private static void verify(boolean desktop, Path output) throws Exception {
         BaoGiaPanel panel = new BaoGiaPanel(() -> { });
+        check(noConfirmationInput(panel, (JTextArea) get(panel, "txaKetQuaKiemTra")),
+                "No customer confirmation input/card remains in quotation form");
         set(panel, "dangNhapGia", true);
         DichVu service = new DichVu("DV-COT", "Kiểm tra và bảo dưỡng hệ thống phanh trước và sau",
                 "Phanh", new KyNang("KN-COT", "Phanh", ""), "Lần", 350000, 30, "", true, 8250L);
@@ -56,6 +62,13 @@ public final class QuoteDetailColumnsSmoke {
         JPanel cards = (JPanel) get(panel, "pnlThe"); ((CardLayout) cards.getLayout()).show(cards, "CT");
         JTable table = (JTable) get(panel, "tblDong");
         JScrollPane scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, table);
+        check(scroll != null && scroll.getViewport().getView() != table, "Only whole detail scrolls, not the table viewport");
+        check(table.getParent() == table.getTableHeader().getParent(), "Header and complete table share a non-scrolling container");
+        JTextField duration = (JTextField) get(panel, "txtThoiGian");
+        JLabel total = (JLabel) get(panel, "lblTong");
+        Container card = SwingUtilities.getAncestorOfClass(TheBoGocPanel.class, table);
+        check(card != null && SwingUtilities.isDescendingFrom(duration, card) && SwingUtilities.isDescendingFrom(total, card),
+                "Duration and VAT totals belong to the same white card as table");
         JFrame window = null;
         if (desktop) { window = new JFrame("Báo giá — cột hạng mục (không DB)"); window.setContentPane(panel); window.setVisible(true); }
         try {
@@ -78,6 +91,18 @@ public final class QuoteDetailColumnsSmoke {
                     check(value.getPreferredSize().width <= table.getColumnModel().getColumn(column).getWidth(), "Money/VAT value fits compact column");
                 }
                 check(table.getWidth() <= scroll.getViewport().getWidth(), "No unnecessary horizontal overflow at " + size.width);
+                check(table.getHeight() == table.getPreferredSize().height, "Table displays all page rows without clipping at " + size.width);
+                check(relative(duration, card).y >= relative(table, card).y + table.getHeight()
+                                && relative(total, card).y > relative(duration, card).y,
+                        "Duration and totals sit below the full table at " + size.width);
+                check(scroll.getHorizontalScrollBarPolicy() == JScrollPane.HORIZONTAL_SCROLLBAR_NEVER,
+                        "No horizontal scrolling in detail at " + size.width);
+                total.scrollRectToVisible(new Rectangle(0, 0, total.getWidth(), total.getHeight()));
+                layout(panel);
+                Rectangle totalBounds = relative(total, scroll.getViewport().getView());
+                check(scroll.getViewport().getViewRect().intersects(totalBounds), "Totals reachable by whole-page scrolling at " + size.width);
+                scroll.getVerticalScrollBar().setValue(0);
+                layout(panel);
                 for (int row : new int[] {0, 1}) for (int column : new int[] {2, 3}) {
                     Component renderer = table.prepareRenderer(table.getCellRenderer(row, column), row, column);
                     check(renderer.getPreferredSize().height <= table.getRowHeight(row), "Wrapped name fits row at " + size.width);
@@ -97,13 +122,44 @@ public final class QuoteDetailColumnsSmoke {
             check(table.getRowCount() == 10, "Pagination remains ten rows");
             set(panel, "trangDong", 2); call(panel, "veDong"); layout(panel);
             check(table.getRowCount() == 2 && table.getRowHeight(0) == 54, "Next page resets row heights for short items");
-            entity.BaoGia saved = new entity.BaoGia(); saved.setTrangThai("DA_CHOT");
+            check(table.getHeight() == table.getPreferredSize().height && table.getHeight() == 108,
+                    "Table shrinks to two rows on next page, no blank ten-row viewport");
+            rows.subList(5, rows.size()).clear(); set(panel, "trangDong", 1); call(panel, "veDong");
+            if (window != null) { panel.setPreferredSize(new Dimension(1280, 768)); window.pack(); }
+            else panel.setSize(1280, 768);
+            scroll.getVerticalScrollBar().setValue(0); layout(panel);
+            check(table.getRowCount() == 5 && table.getHeight() == table.getPreferredSize().height,
+                    "Five-item quotation displays every row without inner scrolling");
+            if (output != null) {
+                BufferedImage image = new BufferedImage(panel.getWidth(), panel.getHeight(), BufferedImage.TYPE_INT_RGB);
+                Graphics2D g = image.createGraphics(); try { panel.printAll(g); } finally { g.dispose(); }
+                ImageIO.write(image, "png", output.resolve("quote-detail-five-items.png").toFile());
+            }
+            rows.clear(); call(panel, "veDong"); layout(panel);
+            check(table.getRowCount() == 0 && table.getHeight() == 0 && table.getTableHeader().getHeight() > 0,
+                    "Empty quotation preserves header without blank scrolling area");
+            entity.BaoGia saved = new entity.BaoGia(); saved.setTrangThai("CHO_KHACH_DUYET");
             set(panel, "daDoc", saved);
             set(panel, "dangNhapGia", false); call(panel, "doiCheDo");
+            check(noConfirmationInput(panel, (JTextArea) get(panel, "txaKetQuaKiemTra")),
+                    "Pending approval has no required confirmation input");
+            check(((javax.swing.JButton) get(panel, "btnChot")).isVisible()
+                            && ((javax.swing.JButton) get(panel, "btnTuChoi")).isVisible(),
+                    "Approve/reject actions remain available");
+            saved.setTrangThai("DA_CHOT"); call(panel, "doiCheDo");
             check(!table.getModel().isCellEditable(0, 4), "Read-only mode preserved");
         } finally { if (window != null) window.dispose(); }
     }
+    private static boolean noConfirmationInput(Container parent, JTextArea inspection) {
+        for (Component child : parent.getComponents()) {
+            if (child instanceof JTextArea && child != inspection) return false;
+            if (child instanceof JLabel label && label.getText() != null && label.getText().contains("Khi chốt/từ chối")) return false;
+            if (child instanceof Container nested && !noConfirmationInput(nested, inspection)) return false;
+        }
+        return true;
+    }
     private static JTextArea text(Container c) { for (Component child : c.getComponents()) { if (child instanceof JTextArea t) return t; if (child instanceof Container nested) { JTextArea t = text(nested); if (t != null) return t; } } return null; }
+    private static Rectangle relative(Component child, Component ancestor) { return SwingUtilities.convertRectangle(child.getParent(), child.getBounds(), ancestor); }
     private static Object get(Object p, String n) throws Exception { Field f = BaoGiaPanel.class.getDeclaredField(n); f.setAccessible(true); return f.get(p); }
     private static void set(Object p, String n, Object v) throws Exception { Field f = BaoGiaPanel.class.getDeclaredField(n); f.setAccessible(true); f.set(p, v); }
     private static void call(Object p, String n) throws Exception { Method m = BaoGiaPanel.class.getDeclaredMethod(n); m.setAccessible(true); m.invoke(p); }

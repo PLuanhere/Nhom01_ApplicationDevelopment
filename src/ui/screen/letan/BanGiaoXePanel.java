@@ -202,11 +202,17 @@ public class BanGiaoXePanel extends JPanel {
         cauHinhBoLoc(cmbSapXep, 130);
         pnlLoc.add(txtTim);
         pnlLoc.add(cmbSapXep);
+        JButton btnLamMoi = ThemeFlatLaf.taoNutPhu("Làm mới");
+        btnLamMoi.setPreferredSize(new Dimension(btnLamMoi.getPreferredSize().width, 34));
+        btnLamMoi.setToolTipText("Tải lại dữ liệu, giữ nguyên bộ lọc và trang đang xem.");
+        btnLamMoi.addActionListener(e -> suKien.khiChuyenTrang(phanTrang.getTrangHienTai()));
+        pnlLoc.add(btnLamMoi);
         pnlKhung.add(pnlLoc, BorderLayout.NORTH);
         pnlKhung.add(pnlBang, BorderLayout.CENTER);
         phanTrang.datSuKienChuyenTrang(suKien);
         phanTrang.capNhatDuLieu(1, 0);
         pnlKhung.add(phanTrang, BorderLayout.SOUTH);
+        pnlBang.hienThongTinGiua("Chọn tab để tải danh sách bàn giao…");
         return pnlKhung;
     }
 
@@ -792,7 +798,7 @@ public class BanGiaoXePanel extends JPanel {
         int trang = trangCho;
         String tuKhoa = txtTimCho.getText().trim();
         SapXepBanGiao sapXep = laySapXep(cmbSapXepCho);
-        pnlBangCho.hienThongTin("Đang tải các hồ sơ đủ điều kiện bàn giao...");
+        pnlBangCho.hienThongTinGiua("Đang tải các hồ sơ đủ điều kiện bàn giao...");
         Thread luong = new Thread(() -> {
             try {
                 TrangBanGiao ketQua = banGiaoXeDAO.layTrangChoBanGiao(tuKhoa, trang, sapXep);
@@ -802,7 +808,7 @@ public class BanGiaoXePanel extends JPanel {
             } catch (SQLException ex) {
                 SwingUtilities.invokeLater(() -> {
                     if (lan == lanCho) {
-                        pnlBangCho.hienThongTin("Không tải được danh sách chờ bàn giao.");
+                        pnlBangCho.hienThongTinGiua("Không tải được danh sách chờ bàn giao.");
                         pnlBangCho.datLoi(ex.getMessage()); phanTrangCho.capNhatDuLieu(1, 0);
                     }
                     ketThucTaiCho(lan);
@@ -825,7 +831,7 @@ public class BanGiaoXePanel extends JPanel {
         for (int i = 0; i < ds.size(); i++)
             pnlBangCho.themDong(taoDongCho(ds.get(i), i < ds.size() - 1));
         if (ds.isEmpty())
-            pnlBangCho.hienThongTin("Không có hồ sơ nào đang chờ bàn giao.");
+            pnlBangCho.hienThongTinGiua("Không có hồ sơ nào đang chờ bàn giao.");
         phanTrangCho.capNhatDuLieu(trang.trang(), trang.tongBanGhi());
         pnlBangCho.capNhatHienThi();
     }
@@ -844,7 +850,7 @@ public class BanGiaoXePanel extends JPanel {
         int trang = trangDaGiao;
         String tuKhoa = txtTimDaGiao.getText().trim();
         SapXepBanGiao sapXep = laySapXep(cmbSapXepDaGiao);
-        pnlBangDaGiao.hienThongTin("Đang tải lịch sử bàn giao xe...");
+        pnlBangDaGiao.hienThongTinGiua("Đang tải lịch sử bàn giao xe...");
         Thread luong = new Thread(() -> {
             try {
                 TrangBanGiao ketQua = banGiaoXeDAO.layTrangDaBanGiao(tuKhoa, trang, sapXep);
@@ -854,7 +860,7 @@ public class BanGiaoXePanel extends JPanel {
             } catch (SQLException ex) {
                 SwingUtilities.invokeLater(() -> {
                     if (lan == lanDaGiao) {
-                        pnlBangDaGiao.hienThongTin("Không tải được lịch sử bàn giao.");
+                        pnlBangDaGiao.hienThongTinGiua("Không tải được lịch sử bàn giao.");
                         pnlBangDaGiao.datLoi(ex.getMessage()); phanTrangDaGiao.capNhatDuLieu(1, 0);
                     }
                     ketThucTaiDaGiao(lan);
@@ -877,7 +883,7 @@ public class BanGiaoXePanel extends JPanel {
         for (int i = 0; i < ds.size(); i++)
             pnlBangDaGiao.themDong(taoDongDaGiao(ds.get(i), i < ds.size() - 1));
         if (ds.isEmpty())
-            pnlBangDaGiao.hienThongTin("Chưa có phiếu bàn giao phù hợp.");
+            pnlBangDaGiao.hienThongTinGiua("Chưa có phiếu bàn giao phù hợp.");
         phanTrangDaGiao.capNhatDuLieu(trang.trang(), trang.tongBanGhi());
         pnlBangDaGiao.capNhatHienThi();
         focusBanGiao(ds);
