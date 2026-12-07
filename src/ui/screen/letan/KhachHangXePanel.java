@@ -15,10 +15,10 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
+import ui.component.BangTrangThaiTrong;
 import ui.component.PhanTrangPanel;
 import ui.component.ThemeFlatLaf;
 import ui.dialog.letan.ThemKhachHangDialog;
@@ -31,8 +31,8 @@ public class KhachHangXePanel extends JPanel {
     private final JTextField txtTimXe = ThemeFlatLaf.taoOTimKiem("Biển số / dòng xe của khách", 20);
     private final DefaultTableModel mauKhach = GiaoDienLeTan.mau("Mã", "Họ tên", "Điện thoại", "Email");
     private final DefaultTableModel mauXe = GiaoDienLeTan.mau("Biển số", "Hãng / dòng", "Năm", "Màu");
-    private final JTable tblKhach = GiaoDienLeTan.bang(mauKhach);
-    private final JTable tblXe = GiaoDienLeTan.bang(mauXe);
+    private final BangTrangThaiTrong tblKhach = GiaoDienLeTan.bangTrong(mauKhach);
+    private final BangTrangThaiTrong tblXe = GiaoDienLeTan.bangTrong(mauXe);
     private final PhanTrangPanel pnlTrangKhach = new PhanTrangPanel(true, "khách", true);
     private final PhanTrangPanel pnlTrangXe = new PhanTrangPanel(true, "xe", true);
     private final JLabel lblKhach = new JLabel("Chọn khách để xem xe.");
@@ -148,6 +148,8 @@ public class KhachHangXePanel extends JPanel {
         btnSuaXe.setEnabled(false);
         btnLichSu.setEnabled(false);
         btnNhan.setEnabled(false);
+        capNhatThongBaoTrongKhach();
+        tblXe.datThongBaoTrong("Chưa chọn khách hàng", "Chọn khách ở bảng bên trái để xem xe.");
     }
 
     private static void dongBoChieuCaoTimKiem(JTextField txt, JButton nut) {
@@ -163,6 +165,7 @@ public class KhachHangXePanel extends JPanel {
 
     private void taiKhach() {
         dangTai = true;
+        tblKhach.datThongBaoTrong("Đang tải khách hàng…", "");
         try {
             KhachHangDAO dao = new KhachHangDAO();
             int tong = dao.dem(txtTimKhach.getText());
@@ -174,12 +177,15 @@ public class KhachHangXePanel extends JPanel {
             }
             pnlTrangKhach.capNhatDuLieu(trangKhach, tong);
             lblKhach.setText(tong == 0 ? "Không tìm thấy khách phù hợp." : tong + " khách · 10 dòng/trang · Chọn khách để xem xe.");
+            lblKhach.setToolTipText(null);
+            capNhatThongBaoTrongKhach();
         } catch (SQLException | RuntimeException ex) {
             mauKhach.setRowCount(0);
             khach = new ArrayList<>();
             pnlTrangKhach.capNhatDuLieu(1, 0);
             lblKhach.setText("Không tải được khách. Bấm Làm mới.");
             lblKhach.setToolTipText(ex.getMessage());
+            tblKhach.datThongBaoTrong("Không tải được khách hàng", "Bấm Làm mới để thử lại.");
         } finally {
             dangTai = false;
             taiXe();
@@ -193,8 +199,11 @@ public class KhachHangXePanel extends JPanel {
         if (k == null) {
             pnlTrangXe.capNhatDuLieu(1, 0);
             lblXe.setText("Chọn khách hàng trước.");
+            lblXe.setToolTipText(null);
+            tblXe.datThongBaoTrong("Chưa chọn khách hàng", "Chọn khách ở bảng bên trái để xem xe.");
             return;
         }
+        tblXe.datThongBaoTrong("Đang tải xe…", "");
         try {
             XeDAO dao = new XeDAO();
             int tong = dao.dem(k, txtTimXe.getText());
@@ -205,9 +214,27 @@ public class KhachHangXePanel extends JPanel {
             }
             pnlTrangXe.capNhatDuLieu(trangXe, tong);
             lblXe.setText(tong == 0 ? "Không có xe phù hợp." : tong + " xe · 10 dòng/trang.");
+            lblXe.setToolTipText(null);
+            if (txtTimXe.getText().isBlank()) {
+                tblXe.datThongBaoTrong("Chưa có xe", "Khách hàng này chưa có xe được ghi nhận.");
+            } else {
+                tblXe.datThongBaoTrong("Không tìm thấy xe", "Hãy thử thay đổi từ khóa tìm kiếm.");
+            }
         } catch (SQLException | RuntimeException ex) {
+            mauXe.setRowCount(0);
+            xe = new ArrayList<>();
+            pnlTrangXe.capNhatDuLieu(1, 0);
             lblXe.setText("Không tải được xe.");
             lblXe.setToolTipText(ex.getMessage());
+            tblXe.datThongBaoTrong("Không tải được xe", "Bấm Làm mới để thử lại.");
+        }
+    }
+
+    private void capNhatThongBaoTrongKhach() {
+        if (txtTimKhach.getText().isBlank()) {
+            tblKhach.datThongBaoTrong("Chưa có khách hàng", "Nhấn + Thêm khách để tạo khách hàng mới.");
+        } else {
+            tblKhach.datThongBaoTrong("Không tìm thấy khách hàng", "Hãy thử thay đổi từ khóa tìm kiếm.");
         }
     }
 

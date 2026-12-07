@@ -499,9 +499,9 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
         luong.start();
     }
 
-    // Hiển thị trạng thái chờ tải, lỗi hoặc danh sách trống.
+    // Căn giữa vùng bảng cho trạng thái chờ tải, lỗi hoặc danh sách trống.
     private void themDongThongTin(String thongTin) {
-        pnlDong.hienThongTin(thongTin);
+        pnlDong.hienThongTinGiua(thongTin);
     }
 
     // Tạo cột bố cục dùng BoxLayout như các màn Swing của nhóm.

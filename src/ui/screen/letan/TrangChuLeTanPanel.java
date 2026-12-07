@@ -74,15 +74,6 @@ public class TrangChuLeTanPanel extends JPanel {
         });
         pnlBang.add(GiaoDienLeTan.hang(lblKetQua, btnXem), BorderLayout.SOUTH);
         add(GiaoDienLeTan.the("Việc ưu tiên · tối đa 10 hồ sơ · trễ hẹn → chờ thu/giao → hàng chờ", pnlBang), BorderLayout.CENTER);
-        JLabel lblHuongDan = new JLabel("Chọn hồ sơ để xem tiến độ. Xe quay lại phải tham chiếu hồ sơ cũ, không sửa đè chứng từ.");
-        lblHuongDan.setForeground(ThemeFlatLaf.MAU_XANH_HUONG_DAN_CHU);
-        JButton btnQuayLai = ThemeFlatLaf.taoNutPhu("Khách quay lại / bảo hành · Tra cứu lịch sử xe");
-        btnQuayLai.addActionListener(e -> moKhachXe.run());
-        JPanel pnlCuoi = new JPanel(new BorderLayout(0, 8));
-        pnlCuoi.setOpaque(false);
-        pnlCuoi.add(lblHuongDan, BorderLayout.NORTH);
-        pnlCuoi.add(btnQuayLai, BorderLayout.SOUTH);
-        add(pnlCuoi, BorderLayout.SOUTH);
     }
 
     public void lamMoi() {
