@@ -7,6 +7,7 @@ import entity.NhanVien;
 import entity.PhieuTiepNhan;
 import entity.TaiKhoan;
 import entity.Xe;
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
@@ -40,13 +41,14 @@ import ui.component.DongBangPanel;
 import ui.component.ThemeFlatLaf;
 import ui.screen.kiemtra.KiemTraXePanel;
 
-/** Real form with fake DAO: customer section, row actions, draft/reload and completion. No DB. */
+/** Real form with fake DAO: customer section, row actions, draft/return and completion. No DB. */
 public final class InspectionFormSmoke {
     private static int assertions;
     private static KiemTraXePanel panel;
     private static JFrame frame;
     private static final AtomicInteger navigation = new AtomicInteger();
     private static final AtomicInteger notifications = new AtomicInteger();
+    private static final AtomicInteger draftReturns = new AtomicInteger();
 
     public static void main(String[] args) throws Exception {
         boolean desktop = args.length > 0 && "--desktop".equals(args[0]);
@@ -57,7 +59,7 @@ public final class InspectionFormSmoke {
             edt(() -> {
                 ThemeFlatLaf.caiDat();
                 TaiKhoan account = new TaiKhoan(); account.setNhanVien(dao.report.getNguoiKiemTra());
-                panel = new KiemTraXePanel(account, dao.report.getPhieu(), () -> { }, navigation::incrementAndGet,
+                panel = new KiemTraXePanel(account, dao.report.getPhieu(), draftReturns::incrementAndGet, navigation::incrementAndGet,
                         notifications::incrementAndGet, dao);
                 if (desktop) { frame = new JFrame("Phiếu kiểm tra — dữ liệu giả lập, không DB"); frame.setContentPane(panel); frame.setSize(1280, 768); frame.setVisible(true); }
             });
@@ -66,30 +68,40 @@ public final class InspectionFormSmoke {
             edt(() -> {
                 check(!finish().isEnabled(), "Unchecked form cannot complete");
                 List<?> rows = rows();
-                Object customer = rows.get(0), general = rows.get(2);
-                text(customer).setText("Phanh trước mòn cần thay");
+                Object general = rows.get(0);
+                text(general).setText("Phanh trước mòn cần thay");
                 check(!finish().isEnabled(), "Typing result without inspection status is not completion");
-                choose(customer, TrangThai.CAN_THAY);
-                text(rows.get(1)).setText("Máy hoạt động bình thường"); choose(rows.get(1), TrangThai.BINH_THUONG);
-                check(!finish().isEnabled(), "Customer results alone cannot complete uninspected general item");
                 get(panel, "locChuaKiemTra", JCheckBox.class).doClick(0);
                 check(!finish().isEnabled(), "Filter does not bypass incomplete items");
+                text(general).setText("");
                 choose(general, TrangThai.BINH_THUONG);
                 check(!finish().isEnabled(), "Inspected item still requires result");
                 text(general).setText("Lốp, đèn và mức dầu bình thường");
-                check(finish().isEnabled(), "All customer/general items checked with results allow completion");
+                check(finish().isEnabled(), "Completed table items allow completion without customer status/result");
                 text(general).setText(" "); check(!finish().isEnabled(), "Whitespace is not result");
                 text(general).setText("x".repeat(1001)); check(!finish().isEnabled(), "Overlong result blocks completion");
                 text(general).setText("Tổng quát bình thường");
                 get(panel, "locChuaKiemTra", JCheckBox.class).doClick(0);
                 get(panel, "btnLuuTam", JButton.class).doClick(0);
             });
-            waitFor(() -> dao.saves.get() == 1 && dao.loads.get() >= 2, "draft save/reload");
+            waitFor(() -> draftReturns.get() == 1, "draft returns to list");
+            edt(() -> {
+                check(dao.loads.get() == 1, "Draft return does not reload detached form");
+                TaiKhoan account = new TaiKhoan(); account.setNhanVien(dao.report.getNguoiKiemTra());
+                panel = new KiemTraXePanel(account, dao.report.getPhieu(), draftReturns::incrementAndGet,
+                        navigation::incrementAndGet, notifications::incrementAndGet, dao);
+                if (frame != null) { frame.setContentPane(panel); frame.validate(); }
+            });
             waitLoaded(dao.report);
             edt(() -> {
                 check(dao.lastSaved.getHangMuc().size() == 3, "Draft preserves customer entries outside table");
                 check(dao.lastSaved.getHangMuc().get(0).isYeuCauKhach(), "Draft retains customer flag");
-                check("Phanh trước mòn cần thay".equals(text(rows().get(0)).getText()), "Draft reload preserves customer result");
+                check("Kết quả cũ cần giữ nguyên".equals(dao.lastSaved.getHangMuc().get(0).getGhiChu())
+                        && dao.lastSaved.getHangMuc().get(0).getTrangThai() == TrangThai.CAN_THAY,
+                        "Draft preserves historical customer result and status without hidden editors");
+                check(dao.lastSaved.getHangMuc().get(1).getTrangThai() == TrangThai.CHUA_KIEM_TRA
+                        && dao.lastSaved.getHangMuc().get(1).getGhiChu().isEmpty(), "No fabricated normal status/result for old unchecked customer entry");
+                check("Tổng quát bình thường".equals(text(rows().get(0)).getText()), "Draft reload preserves table result");
                 check(body().getComponentCount() == 1, "Reload does not duplicate customer rows in table");
                 check(finish().isEnabled(), "Complete draft remains eligible after reload");
                 dao.release = new CountDownLatch(1);
@@ -107,7 +119,9 @@ public final class InspectionFormSmoke {
                         25000, "Hiện trạng", true, dao.report.getHangMuc());
                 invoke(panel, "dungManHinh", new Class<?>[] {BaoCaoKiemTra.class}, readOnly);
                 check(!finish().isEnabled() && !get(panel, "btnThem", JButton.class).isEnabled(), "Historical form is read-only");
-                for (Object row : rows()) check(!text(row).isEditable() && !get(row, "nutTrangThai", JButton.class).isEnabled(), "Readonly covers customer and general controls");
+                for (Object row : rows()) check(!text(row).isEditable() && !get(row, "nutTrangThai", JButton.class).isEnabled(), "Readonly covers general controls");
+                check(count(named(panel, "yeuCauKhachHang", JPanel.class), JButton.class) == 0,
+                        "Historical customer card has no status buttons either");
                 verifyDomain(dao.report);
             });
             System.out.println("PASS InspectionFormSmoke: " + assertions + " assertions; desktop=" + desktop + "; fake DAO, no DB");
@@ -120,14 +134,13 @@ public final class InspectionFormSmoke {
         JTextArea source = named(panel, "noiDungYeuCauKhachHang", JTextArea.class);
         check(!source.isEditable() && source.getText().equals(get(panel, "phieu", PhieuTiepNhan.class).getYeuCauKhachHang()), "Reception text preserved verbatim and readonly");
         BangTuyBienPanel table = get(panel, "danhSach", BangTuyBienPanel.class);
-        check(body().getComponentCount() == 1 && rows().size() == 3, "Both historical customer entries are outside general table");
-        for (int i = 0; i < 2; i++) {
-            check(SwingUtilities.isDescendingFrom(text(rows().get(i)), request), "Customer result editor belongs to request card");
-            check(!SwingUtilities.isDescendingFrom(text(rows().get(i)), table), "Customer result editor not in table");
-        }
+        check(body().getComponentCount() == 1 && rows().size() == 1, "Only real inspection items create editable rows");
+        check(count(request, JButton.class) == 0 && count(request, JTextArea.class) == 1,
+                "Customer card contains only readonly source, no status or result controls");
+        check(!labels(request).contains("Kết quả"), "Customer card has no result label");
         check(labels(table).contains("KẾT QUẢ") && !labels(panel).contains("LÝ DO"), "Header only says result, no reason");
         get(panel, "btnThem", JButton.class).doClick(0);
-        Object added = rows().get(3);
+        Object added = rows().get(1);
         JButton delete = get(added, "nutXoa", JButton.class);
         DongBangPanel rowPanel = get(added, "panel", DongBangPanel.class);
         check(SwingUtilities.isDescendingFrom(delete, (Container) rowPanel.getComponent(3)), "Delete action belongs to last column");
@@ -137,9 +150,12 @@ public final class InspectionFormSmoke {
             if (frame != null) frame.pack(); else panel.setSize(size);
             layout(panel);
             check(relative(request).y < relative(table).y, "Request section appears before table");
-            check(text(rows().get(0)).getWidth() >= 250, "Long historical customer name cannot crush result at " + size
-                    + "; editor=" + text(rows().get(0)).getBounds() + "; card=" + request.getBounds()
-                    + "; editor parent=" + text(rows().get(0)).getParent().getBounds());
+            check(text(rows().get(0)).getWidth() >= 250, "Table result keeps useful width at " + size);
+            check(rowPanel.getComponent(3).getWidth() < rowPanel.getWidth() * 0.12,
+                    "Action column is narrower than old 15 percent at " + size);
+            DongBangPanel header = (DongBangPanel) ((BorderLayout) table.getLayout()).getLayoutComponent(BorderLayout.NORTH);
+            check(Math.abs(header.getComponent(3).getWidth() - rowPanel.getComponent(3).getWidth()) <= 1,
+                    "Action header and cells align at " + size);
             check(delete.getWidth() >= delete.getPreferredSize().width, "Delete button not truncated at " + size);
             JButton status = get(added, "nutTrangThai", JButton.class);
             check(status.getWidth() >= status.getPreferredSize().width, "Status button not truncated at " + size);
@@ -155,21 +171,32 @@ public final class InspectionFormSmoke {
             }
         }
         delete.doClick(0);
-        check(rows().size() == 3 && body().getComponentCount() == 1, "Blank new row deletion leaves customer requirements and default item intact");
+        check(rows().size() == 1 && body().getComponentCount() == 1, "Blank new row deletion leaves default inspection item intact");
         check(!finish().isEnabled(), "Deleting blank row does not bypass required checks");
     }
 
     private static void verifyDomain(BaoCaoKiemTra valid) throws Exception {
         KiemTraXeDAO realDAO = new KiemTraXeDAO();
         List<ChiTietKiemTra> incomplete = new ArrayList<>(valid.getHangMuc());
-        ChiTietKiemTra first = incomplete.get(0);
-        incomplete.set(0, new ChiTietKiemTra(first.getMa(), null, first.getKhuVuc(), first.getTen(), true, TrangThai.CHUA_KIEM_TRA, "Có ghi chú nhưng chưa kiểm tra"));
+        int index = incomplete.size() - 1;
+        ChiTietKiemTra first = incomplete.get(index);
+        incomplete.set(index, new ChiTietKiemTra(first.getMa(), null, first.getKhuVuc(), first.getTen(), false, TrangThai.CHUA_KIEM_TRA, "Có ghi chú nhưng chưa kiểm tra"));
         BaoCaoKiemTra invalid = new BaoCaoKiemTra("BKT-SMOKE", valid.getPhieu(), valid.getNguoiKiemTra(), 0, "", false, incomplete);
-        check(!invalid.duKetQuaDeHoanTat(), "Domain rejects unchecked customer result outside table");
+        check(!invalid.duKetQuaDeHoanTat(), "Domain rejects unchecked table item");
         Method validation = KiemTraXeDAO.class.getDeclaredMethod("kiemTraDuLieu", BaoCaoKiemTra.class, boolean.class); validation.setAccessible(true);
         validation.invoke(realDAO, invalid, false);
         try { validation.invoke(realDAO, invalid, true); throw new AssertionError("DAO accepted incomplete form"); }
         catch (InvocationTargetException ex) { check(ex.getCause() instanceof SQLException, "DAO independently rejects incomplete final save"); }
+        validation.invoke(realDAO, new BaoCaoKiemTra("BKT-SMOKE", valid.getPhieu(), valid.getNguoiKiemTra(),
+                0, "", false, valid.getHangMuc()), true);
+        check(valid.duKetQuaDeHoanTat(), "DAO and entity accept completed table with untouched legacy customer entries");
+        BaoCaoKiemTra onlyCustomer = new BaoCaoKiemTra(null, valid.getPhieu(), valid.getNguoiKiemTra(), 0, "", false,
+                valid.getHangMuc().stream().filter(ChiTietKiemTra::isYeuCauKhach).toList());
+        check(!onlyCustomer.duKetQuaDeHoanTat(), "Customer-only report cannot complete without a real inspection item");
+        BaoCaoKiemTra noCustomer = new BaoCaoKiemTra(null, valid.getPhieu(), valid.getNguoiKiemTra(), 0, "", false,
+                valid.getHangMuc().stream().filter(item -> !item.isYeuCauKhach()).toList());
+        check(noCustomer.duKetQuaDeHoanTat(), "New reports need no artificial customer detail");
+        validation.invoke(realDAO, noCustomer, true);
     }
 
     private static final class FakeDAO extends KiemTraXeDAO {
@@ -197,7 +224,7 @@ public final class InspectionFormSmoke {
                 "Kiểm tra phanh trước và động cơ rung khi tăng tốc.\nGhi nhận kết quả để tư vấn khách trước khi lập báo giá. ".repeat(5),
                 LocalDateTime.of(2026, 12, 7, 10, 0), null, null, false, false, false);
         return new BaoCaoKiemTra(null, receipt, new NhanVien("NV004", "Nhân viên kiểm thử"), 25000, "Xe trầy nhẹ", false,
-                List.of(new ChiTietKiemTra("CTKT-OLD-1", null, "Yêu cầu khách", "Kiểm tra ".repeat(20), true, TrangThai.CHUA_KIEM_TRA, ""),
+                List.of(new ChiTietKiemTra("CTKT-OLD-1", null, "Yêu cầu khách", "Kiểm tra ".repeat(20), true, TrangThai.CAN_THAY, "Kết quả cũ cần giữ nguyên"),
                         new ChiTietKiemTra("CTKT-OLD-2", null, "Động cơ", "Máy rung", true, TrangThai.CHUA_KIEM_TRA, ""),
                         new ChiTietKiemTra(null, null, "Tổng quát", "Kiểm tra tổng quát", false, TrangThai.CHUA_KIEM_TRA, "")));
     }
@@ -222,6 +249,7 @@ public final class InspectionFormSmoke {
     private static <T> T get(Object target, String name, Class<T> type) throws Exception { Field f = target.getClass().getDeclaredField(name); f.setAccessible(true); return type.cast(f.get(target)); }
     private static <T> T named(Container root, String name, Class<T> type) { for (Component c : root.getComponents()) { if (name.equals(c.getName()) && type.isInstance(c)) return type.cast(c); if (c instanceof Container child) { T found = named(child, name, type); if (found != null) return found; } } return null; }
     private static String labels(Container root) { StringBuilder s = new StringBuilder(); for (Component c : root.getComponents()) { if (c instanceof JLabel l) s.append(l.getText()); if (c instanceof Container child) s.append(labels(child)); } return s.toString(); }
+    private static int count(Container root, Class<?> type) { if (root instanceof javax.swing.JScrollBar) return 0; int total = 0; for (Component c : root.getComponents()) { if (type.isInstance(c)) total++; if (c instanceof Container child) total += count(child, type); } return total; }
     private static Rectangle relative(Component c) { return SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), panel); }
     private static void layout(Container root) { for (int i = 0; i < 5; i++) { invalidate(root); layoutOnce(root); } }
     private static void invalidate(Container root) { root.invalidate(); for (Component c : root.getComponents()) if (c instanceof Container child) invalidate(child); }
