@@ -46,7 +46,7 @@ import ui.dialog.kiemtra.ChonPhuTungDialog;
 /** Nhân viên kiểm tra lập phiên bản giá, ghi nhận khách duyệt và xem kết quả phân thợ. */
 public class BaoGiaPanel extends JPanel {
     private static final long serialVersionUID = 1L;
-    private final BaoGiaDAO dao = new BaoGiaDAO();
+    private final BaoGiaDAO dao;
     private final Runnable sauKhiLuu;
     private final CardLayout boThe = new CardLayout();
     private final JPanel pnlThe = new JPanel(boThe);
@@ -63,6 +63,7 @@ public class BaoGiaPanel extends JPanel {
     private final JTable tblBaoGia = bang(mauBaoGia);
     private final PhanTrangPanel pnlTrang = new PhanTrangPanel(13, "hồ sơ");
     private int trang = 1;
+    private boolean dangChuyenDanhSach;
     private List<BaoCaoKiemTra> canCu = new ArrayList<>();
     private List<BaoGia> baoGia = new ArrayList<>();
     private BaoCaoKiemTra baoCao;
@@ -134,6 +135,11 @@ public class BaoGiaPanel extends JPanel {
     }
 
     public BaoGiaPanel(Runnable sauKhiLuu) {
+        this(sauKhiLuu, new BaoGiaDAO());
+    }
+
+    public BaoGiaPanel(Runnable sauKhiLuu, BaoGiaDAO dao) {
+        this.dao = java.util.Objects.requireNonNull(dao);
         this.sauKhiLuu = sauKhiLuu;
         setLayout(new BorderLayout());
         setBackground(ThemeFlatLaf.MAU_NEN_APP);
@@ -313,7 +319,9 @@ public class BaoGiaPanel extends JPanel {
         });
         txtTim.addActionListener(e -> btnTim.doClick());
         tabDanhSach.addChangeListener(e -> {
-            trang = 1; lamMoi();
+            if (!dangChuyenDanhSach) {
+                trang = 1; lamMoi();
+            }
         });
         pnlTrang.datSuKienChuyenTrang(t -> {
             trang = t; lamMoi();
@@ -785,12 +793,7 @@ public class BaoGiaPanel extends JPanel {
             doiCheDo();
             lblHoSo.setText(b.getMaBaoGia() + " · " + b.getPhieuTiepNhan().getXe().getBienSo());
             sauKhiLuu.run();
-            txtTim.setText(b.getMaBaoGia());
-            trang = 1;
-            tabDanhSach.setSelectedIndex(1);
-            boThe.show(pnlThe, "DS");
-            lamMoi();
-            lblTrangThai.setText("Đã lưu " + b.getMaBaoGia() + ". Chọn báo giá để ghi nhận phản hồi của khách.");
+            veDanhSachSauLuu(b.getMaBaoGia());
         } catch (BaoGiaDAO.TonKhoThayDoiException ex) {
             try {
                 if (kiemTraTonTruocLuu()) {
@@ -805,6 +808,43 @@ public class BaoGiaPanel extends JPanel {
         finally {
             btnLuu.setEnabled(dangNhapGia);
         }
+    }
+
+    private void veDanhSachSauLuu(String maBaoGia) {
+        // Tìm theo mã vừa lưu để không bị bộ lọc/trang cũ che khuất.
+        txtTim.setText(maBaoGia);
+        trang = 1;
+        dangChuyenDanhSach = true;
+        try {
+            tabDanhSach.setSelectedIndex(1);
+        } finally {
+            dangChuyenDanhSach = false;
+        }
+        boThe.show(pnlThe, "DS");
+        lamMoi();
+        for (int dong = 0; dong < mauBaoGia.getRowCount(); dong++) {
+            if (!maBaoGia.equals(mauBaoGia.getValueAt(dong, 0))) {
+                continue;
+            }
+            int dongHienThi = tblBaoGia.convertRowIndexToView(dong);
+            if (dongHienThi < 0) {
+                return;
+            }
+            tblBaoGia.setRowSelectionInterval(dongHienThi, dongHienThi);
+            tblBaoGia.scrollRectToVisible(tblBaoGia.getCellRect(dongHienThi, 0, true));
+            lblTrangThai.setText("Đã lưu " + maBaoGia + ". Nhấn Enter hoặc nhấp đúp dòng đang chọn để mở báo giá.");
+            // Chờ CardLayout bố trí xong rồi mới cuộn và chuyển focus bàn phím.
+            SwingUtilities.invokeLater(() -> {
+                int chon = tblBaoGia.getSelectedRow();
+                if (tabDanhSach.getSelectedIndex() == 1 && tblBaoGia.isShowing() && chon >= 0
+                        && maBaoGia.equals(tblBaoGia.getValueAt(chon, 0))) {
+                    tblBaoGia.scrollRectToVisible(tblBaoGia.getCellRect(chon, 0, true));
+                    tblBaoGia.requestFocusInWindow();
+                }
+            });
+            return;
+        }
+        // Giữ thông báo lỗi tải dữ liệu của lamMoi(), không báo đã focus khi không có dòng.
     }
 
     private void chot(boolean tuChoi) {
