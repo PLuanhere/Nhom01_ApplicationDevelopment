@@ -24,13 +24,13 @@ import javax.swing.KeyStroke;
 /** Thêm xe cho khách đã chọn; chỉ đóng khi ghi SQL thành công. */
 public class ThemXeDialog extends JDialog {
     private static final long serialVersionUID = 1L;
-    private final JTextField txtBienSo = ThemeFlatLaf.taoOThongTin("", 24);
-    private final JTextField txtHangXe = ThemeFlatLaf.taoOThongTin("", 24);
-    private final JTextField txtModel = ThemeFlatLaf.taoOThongTin("", 24);
-    private final JTextField txtNamSX = ThemeFlatLaf.taoOThongTin("", 24);
-    private final JTextField txtMauXe = ThemeFlatLaf.taoOThongTin("", 24);
-    private final JTextField txtSoKhung = ThemeFlatLaf.taoOThongTin("", 24);
-    private final JTextField txtSoMay = ThemeFlatLaf.taoOThongTin("", 24);
+    private final JTextField txtBienSo = ThemeFlatLaf.taoOThongTin("VD: 51A-123.45", 24);
+    private final JTextField txtHangXe = ThemeFlatLaf.taoOThongTin("VD: Toyota", 24);
+    private final JTextField txtModel = ThemeFlatLaf.taoOThongTin("VD: Vios", 24);
+    private final JTextField txtNamSX = ThemeFlatLaf.taoOThongTin("VD: 2022", 24);
+    private final JTextField txtMauXe = ThemeFlatLaf.taoOThongTin("VD: Trắng", 24);
+    private final JTextField txtSoKhung = ThemeFlatLaf.taoOThongTin("VD: RL4BT9F33M0123456", 24);
+    private final JTextField txtSoMay = ThemeFlatLaf.taoOThongTin("VD: 1NZ1234567", 24);
     private Xe ketQua;
     private final KhachHang khach;
 
@@ -59,6 +59,15 @@ public class ThemXeDialog extends JDialog {
         themDong(pnl, 4, "Màu xe", txtMauXe);
         themDong(pnl, 5, "Số khung", txtSoKhung);
         themDong(pnl, 6, "Số máy", txtSoMay);
+        JLabel lblBatBuoc = new JLabel("Các trường có dấu * là bắt buộc.");
+        lblBatBuoc.setForeground(ThemeFlatLaf.MAU_DO_CHU);
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.gridx = 0;
+        gc.gridy = 7;
+        gc.gridwidth = 2;
+        gc.anchor = GridBagConstraints.WEST;
+        gc.insets = new Insets(8, 0, 0, 0);
+        pnl.add(lblBatBuoc, gc);
         JButton btnLuu = ThemeFlatLaf.taoNutChinh("Lưu và chọn");
         JButton btnHuy = ThemeFlatLaf.taoNutPhu("Hủy");
         JPanel pnlNut = new JPanel();

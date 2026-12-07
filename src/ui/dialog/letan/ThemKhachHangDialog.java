@@ -24,11 +24,11 @@ import javax.swing.KeyStroke;
 /** Thêm khách hàng; chỉ đóng khi ghi SQL thành công. */
 public class ThemKhachHangDialog extends JDialog {
     private static final long serialVersionUID = 1L;
-    private final JTextField txtHoTen = ThemeFlatLaf.taoOThongTin("", 24);
-    private final JTextField txtSoDienThoai = ThemeFlatLaf.taoOThongTin("", 24);
-    private final JTextField txtDiaChi = ThemeFlatLaf.taoOThongTin("", 24);
-    private final JTextField txtEmail = ThemeFlatLaf.taoOThongTin("", 24);
-    private final JTextField txtGhiChu = ThemeFlatLaf.taoOThongTin("", 24);
+    private final JTextField txtHoTen = ThemeFlatLaf.taoOThongTin("VD: Nguyễn Văn An", 24);
+    private final JTextField txtSoDienThoai = ThemeFlatLaf.taoOThongTin("VD: 0901234567", 24);
+    private final JTextField txtDiaChi = ThemeFlatLaf.taoOThongTin("VD: 12 Nguyễn Huệ, TP. Hồ Chí Minh", 24);
+    private final JTextField txtEmail = ThemeFlatLaf.taoOThongTin("VD: an.nguyen@example.com", 24);
+    private final JTextField txtGhiChu = ThemeFlatLaf.taoOThongTin("VD: Liên hệ trước khi giao xe", 24);
     private KhachHang ketQua;
 
 
@@ -53,6 +53,15 @@ public class ThemKhachHangDialog extends JDialog {
         themDong(pnl, 2, "Địa chỉ", txtDiaChi);
         themDong(pnl, 3, "Email", txtEmail);
         themDong(pnl, 4, "Ghi chú", txtGhiChu);
+        JLabel lblBatBuoc = new JLabel("Các trường có dấu * là bắt buộc.");
+        lblBatBuoc.setForeground(ThemeFlatLaf.MAU_DO_CHU);
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.gridx = 0;
+        gc.gridy = 5;
+        gc.gridwidth = 2;
+        gc.anchor = GridBagConstraints.WEST;
+        gc.insets = new Insets(8, 0, 0, 0);
+        pnl.add(lblBatBuoc, gc);
         JButton btnLuu = ThemeFlatLaf.taoNutChinh("Lưu và chọn");
         JButton btnHuy = ThemeFlatLaf.taoNutPhu("Hủy");
         JPanel pnlNut = new JPanel();

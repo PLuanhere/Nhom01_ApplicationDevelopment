@@ -69,7 +69,10 @@ public class PhieuTiepNhanPanel extends JPanel {
         JLabel lblTieuDe = new JLabel("Lập phiếu tiếp nhận xe");
         lblTieuDe.setFont(ThemeFlatLaf.FONT_TIEU_DE_LON);
         JButton btnQuayLai = ThemeFlatLaf.taoNutPhu("Quay lại hồ sơ");
-        btnQuayLai.addActionListener(e -> quayLai.run());
+        btnQuayLai.addActionListener(e -> {
+            datLaiForm();
+            quayLai.run();
+        });
         pnlDau.add(lblTieuDe, BorderLayout.WEST);
         pnlDau.add(btnQuayLai, BorderLayout.EAST);
         pnlDau.add(lblPhieuGoc, BorderLayout.SOUTH);
@@ -177,7 +180,8 @@ public class PhieuTiepNhanPanel extends JPanel {
         });
         addHierarchyListener(e -> {
             if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing()) {
-                henTraCuu.stop();
+                // CardLayout giữ lại panel: bỏ toàn bộ bản nháp ngay khi rời màn.
+                datLaiForm();
             }
         });
         cmbKhach.addActionListener(e -> {
@@ -550,10 +554,18 @@ public class PhieuTiepNhanPanel extends JPanel {
         if (!daLuu) {
             return;
         }
+        datLaiForm();
+    }
+
+    /** Trả về form trống cho cả phiếu chưa lưu, đã lưu và lượt xe quay lại. */
+    private void datLaiForm() {
         phieuGoc = null;
+        oNhapLoi = null;
         lblPhieuGoc.setText(" ");
         datChoPhep(pnlChon, true);
         henTraCuu.stop();
+        cmbKhach.hidePopup();
+        cmbXe.hidePopup();
         dangTai = true;
         txtTimKhach.setText("");
         cmbKhach.removeAllItems();
@@ -564,6 +576,8 @@ public class PhieuTiepNhanPanel extends JPanel {
         datGoiYChon(cmbXe, "Chọn khách trước khi chọn xe");
         dangTai = false;
         capNhatHoSo();
+        lblTraCuu.setToolTipText(null);
+        lblTraCuu.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
         lblTraCuu.setText("Nhập một phần tên, mã khách hoặc số điện thoại để xem gợi ý.");
         btnMoi.setVisible(false);
         daLuu = false;
@@ -578,6 +592,8 @@ public class PhieuTiepNhanPanel extends JPanel {
         btnLuu.setEnabled(false);
         lblKetQua.setText("Chưa lưu phiếu.");
         lblKetQua.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
+        revalidate();
+        repaint();
     }
 
     /** Mở màn hình tiếp nhận xe mới, tự đặt lại nếu trước đó đang mở luồng xe quay lại hoặc đã lưu. */
@@ -589,8 +605,7 @@ public class PhieuTiepNhanPanel extends JPanel {
                             "Phiếu đang nhập", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
                 return false;
             }
-            daLuu = true;
-            phieuMoi();
+            datLaiForm();
             return true;
         }
         if (daLuu) {
@@ -607,8 +622,7 @@ public class PhieuTiepNhanPanel extends JPanel {
                 JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
             return false;
         }
-        daLuu = true;
-        phieuMoi();
+        datLaiForm();
         phieuGoc = goc;
         if (xe != null) {
             dangTai = true;
