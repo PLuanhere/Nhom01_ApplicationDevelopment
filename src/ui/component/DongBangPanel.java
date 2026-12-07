@@ -31,6 +31,7 @@ public class DongBangPanel extends JPanel {
     private final boolean dauBang;
     private final boolean keDuoi;
     private final int chieuCaoToiThieu;
+    private final Color mauNenBanDau;
 
     public DongBangPanel(double[] doRongCot, Color mauNen, int chieuCao,
                          boolean dauBang, boolean keDuoi) {
@@ -42,6 +43,7 @@ public class DongBangPanel extends JPanel {
         this.dauBang = dauBang;
         this.keDuoi = keDuoi;
         this.chieuCaoToiThieu = chieuCao;
+        this.mauNenBanDau = mauNen;
         setLayout(new BoCucCotTheoTyLe(this.doRongCot));
         setBackground(mauNen);
         setOpaque(true);
@@ -159,7 +161,7 @@ public class DongBangPanel extends JPanel {
         if (dauBang) {
             return;
         }
-        setBackground(duocChon ? ThemeFlatLaf.MAU_CHINH_NHE : Color.WHITE);
+        setBackground(duocChon ? ThemeFlatLaf.MAU_CHINH_NHE : mauNenBanDau);
         capNhatVien(duocChon);
         repaint();
     }

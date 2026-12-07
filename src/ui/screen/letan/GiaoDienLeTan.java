@@ -13,6 +13,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
+import ui.component.BangTrangThaiTrong;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
 
@@ -58,7 +59,16 @@ final class GiaoDienLeTan {
     }
 
     static JTable bang(DefaultTableModel mau) {
-        JTable tbl = new JTable(mau);
+        return chuanHoaBang(new JTable(mau));
+    }
+
+    static BangTrangThaiTrong bangTrong(DefaultTableModel mau) {
+        BangTrangThaiTrong tbl = new BangTrangThaiTrong(mau);
+        chuanHoaBang(tbl);
+        return tbl;
+    }
+
+    private static JTable chuanHoaBang(JTable tbl) {
         ThemeFlatLaf.chuanHoaBang(tbl);
         tbl.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tbl.setAutoCreateRowSorter(true);
