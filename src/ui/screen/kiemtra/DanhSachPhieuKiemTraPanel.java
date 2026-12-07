@@ -25,7 +25,6 @@ import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
@@ -65,7 +64,7 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     private final CardLayout boCuc = new CardLayout();
     private final JPanel pnlCacTrang = new JPanel(boCuc);
     private final JPanel pnlChiTiet = new JPanel(new BorderLayout());
-    private final BangTuyBienPanel pnlDong = BangTuyBienPanel.taoTrongTrang(taoDauBang());
+    private final BangTuyBienPanel pnlDong = new BangTuyBienPanel(taoDauBang());
     private final PhanTrangPanel phanTrang = new PhanTrangPanel(DEM_VIEN_BANG + DEM_NGANG_DONG);
     private final JTextField txtTim = ThemeFlatLaf.taoOTimKiem("Tìm biển số hoặc mã phiếu...", 25);
     private final JToggleButton[] nutTab = new JToggleButton[BoLoc.values().length];
@@ -98,47 +97,30 @@ public class DanhSachPhieuKiemTraPanel extends JPanel {
     // Bố trí tiêu đề, bộ lọc, bảng và chân trang theo frame 02.2.
     private JPanel taoTrangDanhSach() {
         JPanel trang = new JPanel(new BorderLayout());
-        trang.setBackground(Color.WHITE);
+        trang.setBackground(ThemeFlatLaf.MAU_NEN_APP);
         trang.setBorder(BorderFactory.createEmptyBorder(15, 22, 16, 22));
 
-        JPanel noiDung = taoCotDoc();
-        themKhoi(noiDung, taoNhan("Danh sách phiếu kiểm tra được phân công", 19, Font.BOLD,
+        JPanel pnlTieuDe = taoCotDoc();
+        themKhoi(pnlTieuDe, taoNhan("Danh sách phiếu kiểm tra được phân công", 19, Font.BOLD,
                 ThemeFlatLaf.MAU_CHU_CHINH), 2);
-        themKhoi(noiDung, taoNhan("Phiếu mới có chấm đỏ. Phiếu quá giờ hẹn trả kết quả tự động đẩy lên đầu và tô nền đỏ nhạt.",
+        themKhoi(pnlTieuDe, taoNhan("Phiếu mới có chấm đỏ. Phiếu quá giờ hẹn trả kết quả tự động đẩy lên đầu và tô nền đỏ nhạt.",
                 12, Font.PLAIN, ThemeFlatLaf.MAU_CHU_PHU), 12);
 
-        TheBoGocPanel khung = new TheBoGocPanel(new BorderLayout(), 7, Color.WHITE, ThemeFlatLaf.MAU_VIEN) {
-            private static final long serialVersionUID = 1L;
-
-            // Cập nhật chiều cao khi số dòng trong trang thay đổi.
-            @Override
-            public Dimension getMaximumSize() {
-                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
-            }
-        };
-        khung.setBorder(BorderFactory.createEmptyBorder(14, 14, 12, 14));
-        JPanel benTrong = taoCotDoc();
-        themKhoi(benTrong, taoThanhTab(), 16);
-        themKhoi(benTrong, taoThanhTimKiem(), 14);
-
-        JPanel bang = new TheBoGocPanel(new BorderLayout(), 5, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
-        bang.setBorder(BorderFactory.createEmptyBorder(2, DEM_VIEN_BANG, 1, DEM_VIEN_BANG));
-        bang.add(pnlDong);
-        themKhoi(benTrong, bang, 12);
-        themKhoi(benTrong, phanTrang, 0);
+        trang.add(pnlTieuDe, BorderLayout.NORTH);
+        TheBoGocPanel khung = new TheBoGocPanel(new BorderLayout(), 8, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
+        khung.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
+        JPanel pnlBoLoc = taoCotDoc();
+        pnlBoLoc.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
+        themKhoi(pnlBoLoc, taoThanhTab(), 12);
+        themKhoi(pnlBoLoc, taoThanhTimKiem(), 0);
+        khung.add(pnlBoLoc, BorderLayout.NORTH);
+        khung.add(pnlDong, BorderLayout.CENTER);
+        khung.add(phanTrang, BorderLayout.SOUTH);
         phanTrang.datSuKienChuyenTrang(this::lamMoi);
         phanTrang.capNhatDuLieu(1, 0);
-        khung.add(benTrong);
-        themKhoi(noiDung, khung, 0);
-        noiDung.add(Box.createVerticalGlue());
         themDongThongTin("Đang tải phiếu kiểm tra…");
-
-        JScrollPane cuon = new JScrollPane(noiDung);
-        cuon.getViewport().setBackground(Color.WHITE);
-        cuon.setBorder(BorderFactory.createEmptyBorder());
-        cuon.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        cuon.getVerticalScrollBar().setUnitIncrement(16);
-        trang.add(cuon, BorderLayout.CENTER);
+        // Chỉ cuộn dữ liệu; khung bảng giãn hết vùng còn lại, phân trang luôn hiện.
+        trang.add(khung, BorderLayout.CENTER);
         return trang;
     }
 

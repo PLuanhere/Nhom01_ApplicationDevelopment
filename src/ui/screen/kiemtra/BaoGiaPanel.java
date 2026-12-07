@@ -9,6 +9,7 @@ import entity.DichVu;
 import entity.HoSoLeTan;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
@@ -37,6 +38,7 @@ import javax.swing.table.DefaultTableModel;
 import session.SessionNguoiDung;
 import ui.component.PhanTrangPanel;
 import ui.component.ThemeFlatLaf;
+import ui.component.TheBoGocPanel;
 import ui.dialog.kiemtra.ChonPhuTungDialog;
 
 /** Nhân viên kiểm tra lập phiên bản giá, ghi nhận khách duyệt và xem kết quả phân thợ. */
@@ -57,7 +59,7 @@ public class BaoGiaPanel extends JPanel {
     private List<entity.HoSoPhatSinh> phatSinh = new ArrayList<>();
     private final JTable tblCanCu = bang(mauCanCu);
     private final JTable tblBaoGia = bang(mauBaoGia);
-    private final PhanTrangPanel pnlTrang = new PhanTrangPanel(true, "hồ sơ", true);
+    private final PhanTrangPanel pnlTrang = new PhanTrangPanel(13, "hồ sơ");
     private int trang = 1;
     private List<BaoCaoKiemTra> canCu = new ArrayList<>();
     private List<BaoGia> baoGia = new ArrayList<>();
@@ -215,18 +217,24 @@ public class BaoGiaPanel extends JPanel {
         pnlDau.setOpaque(false);
         JLabel lblTen = new JLabel("Báo giá sửa chữa");
         lblTen.setFont(ThemeFlatLaf.FONT_TIEU_DE_LON);
-        pnlDau.add(lblTen, BorderLayout.NORTH);
-        pnlDau.add(GiaoDienBaoGia.hang(txtTim, btnTim), BorderLayout.CENTER);
+        pnlDau.add(lblTen, BorderLayout.CENTER);
         pnl.add(pnlDau, BorderLayout.NORTH);
         tabDanhSach.addTab("Kiểm tra hoàn tất · chưa lập giá", GiaoDienBaoGia.cuon(tblCanCu));
         tabDanhSach.addTab("Báo giá & lịch sử phiên bản", GiaoDienBaoGia.cuon(tblBaoGia));
-        pnl.add(tabDanhSach, BorderLayout.CENTER);
         tabDanhSach.addTab("Phát sinh trong sửa chữa", GiaoDienBaoGia.cuon(tblPhatSinh));
+        TheBoGocPanel pnlKhungBang = new TheBoGocPanel(new BorderLayout(), 8, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
+        pnlKhungBang.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
+        JPanel pnlLoc = GiaoDienBaoGia.hang(txtTim, btnTim);
+        pnlLoc.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+        pnlKhungBang.add(pnlLoc, BorderLayout.NORTH);
+        pnlKhungBang.add(tabDanhSach, BorderLayout.CENTER);
         JPanel pnlCuoi = new JPanel(new BorderLayout());
         pnlCuoi.setOpaque(false);
+        lblTrangThai.setBorder(BorderFactory.createEmptyBorder(8, 13, 8, 13));
         pnlCuoi.add(lblTrangThai, BorderLayout.NORTH);
         pnlCuoi.add(pnlTrang, BorderLayout.SOUTH);
-        pnl.add(pnlCuoi, BorderLayout.SOUTH);
+        pnlKhungBang.add(pnlCuoi, BorderLayout.SOUTH);
+        pnl.add(pnlKhungBang, BorderLayout.CENTER);
         btnTim.addActionListener(e -> {
             trang = 1; lamMoi();
         });
@@ -892,6 +900,7 @@ public class BaoGiaPanel extends JPanel {
     private JTable bang(DefaultTableModel mau) {
         JTable tbl = new JTable(mau);
         ThemeFlatLaf.chuanHoaBang(tbl);
+        tbl.setFillsViewportHeight(true);
         tbl.setAutoCreateRowSorter(true);
         tbl.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         return tbl;

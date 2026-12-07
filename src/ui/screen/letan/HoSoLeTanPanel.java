@@ -27,6 +27,7 @@ import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import ui.component.PhanTrangPanel;
+import ui.component.BangTrangThaiTrong;
 import ui.component.TheBoGocPanel;
 import ui.component.ThemeFlatLaf;
 
@@ -50,7 +51,7 @@ public class HoSoLeTanPanel extends JPanel {
             return cot == 3 || cot == 7 ? LocalDateTime.class : Object.class;
         }
     };
-    private final JTable tbl = GiaoDienLeTan.bang(mau);
+    private final BangTrangThaiTrong tbl = GiaoDienLeTan.bangTrong(mau);
     private final PhanTrangPanel pnlTrang = new PhanTrangPanel(13, "hồ sơ");
     private final JComboBox<String> cmbTrangThai = new JComboBox<>(new String[] {
             "Tất cả", "Chờ kiểm tra", "Đã hủy"
@@ -215,6 +216,7 @@ public class HoSoLeTanPanel extends JPanel {
         pnlKhung.add(pnlBang, BorderLayout.CENTER);
         pnlKhung.add(pnlChanBang, BorderLayout.SOUTH);
         add(pnlKhung, BorderLayout.CENTER);
+        capNhatThongBaoTrong();
     }
 
     public void moDanhSach(String tt) {
@@ -259,7 +261,8 @@ public class HoSoLeTanPanel extends JPanel {
 
     public void lamMoi() {
         try {
-            HoSoLeTanDAO dao = new HoSoLeTanDAO();
+            tbl.datThongBaoTrong("Đang tải dữ liệu…", "");
+            HoSoLeTanDAO dao = taoHoSoLeTanDAO();
             Map<String, Integer> dem = dao.demTheoTrangThai(txtTim.getText(), maXe);
             int tong = dao.demBoLoc(txtTim.getText(), trangThai, maXe);
             trang = Math.max(1, Math.min(trang, (tong + 9) / 10));
@@ -278,13 +281,29 @@ public class HoSoLeTanPanel extends JPanel {
             String loc = "HOM_NAY".equals(trangThai) ? "Tiếp nhận hôm nay · "
                     : "HANG_CHO".equals(trangThai) ? "Hàng chờ kiểm tra · " : maXe.isEmpty() ? "" : "Lịch sử xe · ";
             lblKetQua.setText(tong == 0 ? "Không tìm thấy hồ sơ phù hợp." : loc + tong + " hồ sơ phù hợp.");
+            lblKetQua.setToolTipText(null);
+            capNhatThongBaoTrong();
         } catch (SQLException | RuntimeException ex) {
             mau.setRowCount(0);
             danhSach = new ArrayList<>();
             pnlTrang.capNhatDuLieu(1, 0);
             lblKetQua.setText("Không tải được hồ sơ. Bấm Làm mới để thử lại.");
             lblKetQua.setToolTipText(ex.getMessage());
+            tbl.datThongBaoTrong("Không tải được dữ liệu", "Bấm Làm mới để thử lại.");
         }
+    }
+
+    private void capNhatThongBaoTrong() {
+        boolean coBoLoc = !txtTim.getText().isBlank() || !trangThai.isEmpty();
+        String huongDan = coBoLoc ? "Không tìm thấy hồ sơ phù hợp. Hãy thử thay đổi từ khóa hoặc bộ lọc."
+                : maXe.isEmpty() ? "Chưa có hồ sơ tiếp nhận."
+                : "Xe này chưa có lịch sử tiếp nhận / sửa chữa.";
+        tbl.datThongBaoTrong("Không có dữ liệu", huongDan);
+    }
+
+    /** Điểm tiêm DAO cho kiểm thử giao diện không kết nối dữ liệu thật. */
+    protected HoSoLeTanDAO taoHoSoLeTanDAO() {
+        return new HoSoLeTanDAO();
     }
 
     private SapXepNgayNhan laySapXepNgayNhan() {
