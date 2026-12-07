@@ -383,9 +383,10 @@ public class BaoGiaDAO {
     /** Chốt giá, giữ kho và phát hành đúng một lệnh trong cùng transaction. */
     public List<String> chot(BaoGia daDoc, Set<String> maDuocChon, String ghiChu, boolean tuChoi) throws SQLException {
         quyen();
-        if (daDoc == null || ghiChu == null || ghiChu.trim().isEmpty() || ghiChu.length() > 1000) {
-            throw new IllegalArgumentException("Ghi rõ người/kênh và nội dung khách xác nhận (tối đa 1000 ký tự).");
+        if (daDoc == null) {
+            throw new IllegalArgumentException("Chọn báo giá cần chốt.");
         }
+        ghiChu = chuanHoaGhiChuKhach(ghiChu);
         List<String> ketQua = new ArrayList<>();
         synchronized (ConnectDB.KHOA_GIAO_DICH) {
             Connection c = ConnectDB.getInstance().getConnection();
@@ -398,7 +399,7 @@ public class BaoGiaDAO {
                 Set<String> chon = maDuocChon == null ? Set.of() : maDuocChon;
                 if (tuChoi) {
                     ghi(c, "UPDATE dbo.BaoGia SET TrangThai='TU_CHOI',ThoiDiemChot=SYSDATETIME(),GhiChuKhach=? WHERE MaBaoGia=?",
-                            ghiChu.trim(), bg.getMaBaoGia());
+                            ghiChu, bg.getMaBaoGia());
                     ghi(c, "UPDATE dbo.ChiTietBaoGia SET DaChon=0 WHERE MaBaoGia=?", bg.getMaBaoGia());
                     ghi(c, "UPDATE dbo.PhieuTiepNhan SET TrangThaiHoSo='DA_HUY' WHERE MaPhieu=?",
                             bg.getPhieuTiepNhan().getMaPhieu());
@@ -449,7 +450,7 @@ public class BaoGiaDAO {
                     }
                     ghi(c, "UPDATE dbo.PhieuSuaChua SET HanHoanThanh=? WHERE MaPhieuSC=?", Timestamp.valueOf(han), sc);
                     ghi(c, "UPDATE dbo.BaoGia SET TrangThai=?,ThoiDiemChot=SYSDATETIME(),GhiChuKhach=? WHERE MaBaoGia=?",
-                            chon.size() == dong.size() ? "DA_DUYET_TOAN_PHAN" : "DA_DUYET_MOT_PHAN", ghiChu.trim(), bg.getMaBaoGia());
+                            chon.size() == dong.size() ? "DA_DUYET_TOAN_PHAN" : "DA_DUYET_MOT_PHAN", ghiChu, bg.getMaBaoGia());
                     ghi(c, "UPDATE dbo.PhieuTiepNhan SET TrangThaiHoSo='DANG_SUA_CHUA' WHERE MaPhieu=?", bg.getPhieuTiepNhan().getMaPhieu());
                     ketQua.add(0, "Đã phát hành " + sc + ". Vật tư đã được giữ chỗ và sẽ tự động ghi nhận cấp khi thợ bắt đầu từng hạng mục.");
                 }
@@ -463,6 +464,14 @@ public class BaoGiaDAO {
             }
         }
         return ketQua;
+    }
+
+    /** Ô xác nhận đã bỏ khỏi form; ghi chú cũ vẫn được giữ khi chốt/từ chối. */
+    private static String chuanHoaGhiChuKhach(String ghiChu) {
+        if (ghiChu != null && ghiChu.length() > 1000) {
+            throw new IllegalArgumentException("Ghi chú khách tối đa 1000 ký tự.");
+        }
+        return ghiChu == null ? "" : ghiChu.trim();
     }
 
     public static void kiemTraDong(List<ChiTietBaoGia> ds, int phut) {

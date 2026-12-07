@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -64,6 +65,7 @@ public final class QuoteRowQuantitySmoke {
         check(table.getRowSelectionAllowed() && !table.getColumnSelectionAllowed()
                 && !table.getCellSelectionEnabled(), "Select rows, not cells");
         check(Boolean.FALSE.equals(table.getClientProperty("Table.showCellFocusIndicator")), "No individual cell focus outline");
+        verifyQuantityLayout();
         for (int column = 0; column < table.getColumnCount(); column++) {
             table.changeSelection(2, column, false, false);
             for (int c = 0; c < table.getColumnCount(); c++) check(table.isCellSelected(2, c), "Every column in selected row is highlighted");
@@ -133,7 +135,47 @@ public final class QuoteRowQuantitySmoke {
         check(table.getRowCount() == 10, "Returning to page one retains ten-row pagination");
     }
 
+    private static void verifyQuantityLayout() {
+        int oldHeight = table.getRowHeight(0);
+        for (int height : new int[] {54, 96, 160}) {
+            table.setRowHeight(0, height);
+            Rectangle cell = table.getCellRect(0, 4, false);
+            Container renderer = (Container) table.prepareRenderer(table.getCellRenderer(0, 4), 0, 4);
+            renderer.setSize(cell.width, cell.height); layout(renderer);
+            checkQuantityButtons(renderer, "Renderer at row height " + height);
+            JLabel number = null;
+            for (Component child : renderer.getComponents()) if (child instanceof JLabel label) number = label;
+            check(number != null && number.getHorizontalAlignment() == JLabel.CENTER,
+                    "Displayed quantity is centered at row height " + height);
+            check(table.editCellAt(0, 4), "Can edit tall quantity row " + height);
+            Container editor = (Container) table.getEditorComponent();
+            editor.setSize(cell.width, cell.height); layout(editor);
+            checkQuantityButtons(editor, "Editor at row height " + height);
+            JTextField input = text(editor);
+            check(input.getHorizontalAlignment() == JTextField.CENTER && input.getHeight() == 28,
+                    "Quantity entry is centered and stays 28px high at row height " + height);
+            check(Math.abs(input.getY() * 2 + input.getHeight() - editor.getHeight()) <= 1,
+                    "Quantity input is vertically centered at row height " + height);
+            table.getCellEditor().cancelCellEditing();
+        }
+        table.setRowHeight(0, oldHeight);
+    }
+
+    private static void checkQuantityButtons(Container controls, String context) {
+        for (String label : new String[] {"−", "+"}) {
+            JButton button = button(controls, label);
+            check(button.getWidth() == 20 && button.getHeight() == 28, context + ": fixed 20x28 button " + label);
+            check(Math.abs(button.getY() * 2 + button.getHeight() - controls.getHeight()) <= 1,
+                    context + ": vertically centered button " + label);
+        }
+    }
+
     private static void verifyMouse() throws Exception {
+        edt(() -> {
+            window.toFront();
+            table.scrollRectToVisible(table.getCellRect(0, 2, true));
+            layout(panel);
+        });
         Robot robot = new Robot(); robot.setAutoDelay(90); robot.waitForIdle();
         AtomicReference<Point> target = new AtomicReference<>();
         edt(() -> {
