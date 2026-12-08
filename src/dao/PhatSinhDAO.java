@@ -28,8 +28,8 @@ public class PhatSinhDAO {
     private static final String SQL_DOC = """
             SELECT ps.MaPhatSinh,ps.MaPhieuSC,ps.MoTaHuHong,ps.DeXuatXuLy,ps.MaDichVu,ps.MaPhuTung,
                 ps.SoLuong,ps.GiaCongDuKien,ps.DonGiaVatTuDuKien,ps.ThoiGianThemPhut,ps.TrangThai,
-                ps.ThoiDiemBao,ps.DonGiaDuKien,sc.MaPhieuTiepNhan,dv.TenDichVu,dv.MaKyNang,dv.DonViTinh AS DonViDV,
-                pt.TenPhuTung, pt.DonViTinh AS DonViVT,dv.ThueSuatVAT AS VATDichVu,pt.ThueSuatVAT AS VATVatTu,
+                ps.ThoiDiemBao,ps.DonGiaDuKien,sc.MaPhieuTiepNhan,dv.TenDichVu,dv.NhomDichVu,dv.MaKyNang,dv.DonViTinh AS DonViDV,
+                pt.TenPhuTung,pt.LoaiSanPham,pt.HangSanXuat, pt.DonViTinh AS DonViVT,dv.ThueSuatVAT AS VATDichVu,pt.ThueSuatVAT AS VATVatTu,
                 CASE WHEN EXISTS(SELECT 1 FROM dbo.ChiTietSuaChua ct WHERE ct.MaPhatSinh=ps.MaPhatSinh) THEN 1 ELSE 0 END AS DaLienKet,
                 (SELECT TOP(1) tb.NoiDung FROM dbo.ThongBao tb WHERE tb.MaLienKet=ps.MaPhatSinh
                     AND tb.Loai='PHAT_SINH' AND tb.TieuDe=N'Phản hồi khách về phát sinh' ORDER BY tb.ThoiDiemTao DESC,tb.MaThongBao DESC) AS PhanHoi
@@ -116,6 +116,7 @@ public class PhatSinhDAO {
             dv = new DichVu();
             dv.setMaDichVu(r.getString("MaDichVu"));
             dv.setTenDichVu(r.getNString("TenDichVu"));
+            if (r.getNString("NhomDichVu") != null) dv.setNhomDichVu(r.getNString("NhomDichVu"));
             dv.setKyNang(kn);
             dv.setDonViTinh(r.getNString("DonViDV"));
             dv.setThueSuatVAT(DocThueSuatVAT.doc(r, "VATDichVu"));
@@ -125,6 +126,8 @@ public class PhatSinhDAO {
             vt = new PhuTung();
             vt.setMaPhuTung(r.getString("MaPhuTung"));
             vt.setTenPhuTung(r.getNString("TenPhuTung"));
+            if (r.getNString("LoaiSanPham") != null) vt.setLoaiSanPham(r.getNString("LoaiSanPham"));
+            vt.setHangSanXuat(r.getNString("HangSanXuat"));
             vt.setDonViTinh(r.getNString("DonViVT"));
             vt.setThueSuatVAT(DocThueSuatVAT.doc(r, "VATVatTu"));
         }
@@ -137,7 +140,7 @@ public class PhatSinhDAO {
     private HoSoPhatSinh ganVatTu(Connection c, HoSoPhatSinh ps) throws SQLException {
         List<VatTuPhatSinh> vatTu = new ArrayList<>();
         try (PreparedStatement p = c.prepareStatement("""
-                SELECT ct.MaPhuTung,pt.TenPhuTung,pt.DonViTinh,ct.SoLuong,ct.DonGia,pt.ThueSuatVAT
+                SELECT ct.MaPhuTung,pt.TenPhuTung,pt.LoaiSanPham,pt.HangSanXuat,pt.DonViTinh,ct.SoLuong,ct.DonGia,pt.ThueSuatVAT
                 FROM dbo.ChiTietVatTuPhatSinh ct JOIN dbo.PhuTung pt ON pt.MaPhuTung=ct.MaPhuTung
                 WHERE ct.MaPhatSinh=? ORDER BY ct.MaPhuTung
                 """)) {
@@ -147,6 +150,8 @@ public class PhatSinhDAO {
                     PhuTung pt = new PhuTung();
                     pt.setMaPhuTung(r.getString("MaPhuTung"));
                     pt.setTenPhuTung(r.getNString("TenPhuTung"));
+                    if (r.getNString("LoaiSanPham") != null) pt.setLoaiSanPham(r.getNString("LoaiSanPham"));
+                    pt.setHangSanXuat(r.getNString("HangSanXuat"));
                     pt.setDonViTinh(r.getNString("DonViTinh"));
                     pt.setThueSuatVAT(DocThueSuatVAT.doc(r, "ThueSuatVAT"));
                     vatTu.add(new VatTuPhatSinh(pt, r.getDouble("SoLuong"), r.getLong("DonGia")));
