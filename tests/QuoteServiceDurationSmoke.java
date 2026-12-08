@@ -67,7 +67,9 @@ public final class QuoteServiceDurationSmoke {
             verifyReferenceAndMoney();
             verifyMissingMetadata();
             verifyPreciseCatalogFallback();
-            verifyMutationsPreserveRawManual();
+            verifyMutationsAutoAndManualOverride();
+            verifyNoOpQuantityAndPrice();
+            verifyAutoGuards();
             verifyDefaultsAndSaved();
             verifyManualSave();
             verifySupplement();
@@ -101,8 +103,10 @@ public final class QuoteServiceDurationSmoke {
         check(manual(p).getText().equals("137"), "Rendering never replaces manual time with reference");
         check(label(p, "lblThoiGianQuyetDinh").getText().toLowerCase(java.util.Locale.ROOT)
                 .contains("kiểm tra viên quyết định"), "Input clearly identifies inspector's decision");
-        check(label(p, "lblGhiChuThoiGian").getText().contains("được lưu")
-                && label(p, "lblGhiChuThoiGian").getText().contains("độc lập"), "Explanation separates saved/manual and reference time");
+        String note = label(p, "lblGhiChuThoiGian").getText().toLowerCase(java.util.Locale.ROOT);
+        check(note.contains("lưu") && note.contains("sửa") && note.contains("thêm")
+                && note.contains("xóa") && (note.contains("số lượng") || note.contains("sl")) && !note.contains("độc lập"),
+                "Explanation describes auto add/delete/quantity, editable and saved manual time");
         List<Snapshot> before = snapshots(p); String money = money(p), ref = ref(p).getText();
         for (String filter : List.of("B", "no-matching-service", "")) {
             search(p).setText(filter);
@@ -139,30 +143,41 @@ public final class QuoteServiceDurationSmoke {
                 "Missing/null/nonpositive service duration has explicit unavailable cell " + i);
         reference(p, 38);
         check(manual(p).getText().equals("137"), "Missing metadata never changes manual duration");
+        call(p, "capNhatThoiGianTheoDichVu"); reference(p, 38);
+        preserved(p, "137", "zero/negative/null service metadata auto guard");
     }
 
-    private static void verifyMutationsPreserveRawManual() throws Exception {
+    private static void verifyMutationsAutoAndManualOverride() throws Exception {
         for (String raw : List.of("137", " 00137 ", "", "not minutes", "-9", "1,25")) {
             TestPanel p = fixture(); manual(p).setText(raw);
             DichVu a = service("ADD-A", 30), b = service("ADD-B", 47);
             p.nextBatch = List.of(a, b); add(p).doClick(0);
             check(rows(p).size() == 2, "Actual batch action adds services for raw manual '" + raw + "'");
-            reference(p, 77); preserved(p, raw, "batch add");
+            reference(p, 77); preserved(p, "77", "successful batch auto");
             search(p).setText("ADD-A");
             JTable t = table(p);
             check(t.editCellAt(0, t.convertColumnIndexToView(4)), "Real quantity editor available under filter");
             Container editor = (Container) t.getEditorComponent();
             button(editor, "+").doClick(0);
-            reference(p, 78); preserved(p, raw, "quantity plus");
+            reference(p, 78); preserved(p, "78", "changed quantity plus auto");
             check("31 phút".equals(t.getModel().getValueAt(0, 9)), "Liter +.01 refreshes same-row ceil reference cell");
             text(editor).setText("1,25");
             check(t.getCellEditor().stopCellEditing(), "Actual decimal quantity edit commits");
-            reference(p, 85); preserved(p, raw, "quantity commit");
+            reference(p, 85); preserved(p, "85", "changed quantity commit auto");
             check("38 phút".equals(t.getModel().getValueAt(0, 9)), "Committed fractional quantity refreshes reference cell");
+            manual(p).setText("137");
             List<Snapshot> before = snapshots(p); boolean dirty = (Boolean) get(p, "coThayDoi");
+            call(p, "veDong"); call(p, "doiCheDo");
             call(p, "tinhThoiGian");
             check(before.equals(snapshots(p)) && dirty == (Boolean) get(p, "coThayDoi"), "Recompute changes reference only");
-            preserved(p, raw, "direct recompute");
+            preserved(p, "137", "manual override after redraw/mode/display-only recompute");
+            search(p).setText("ADD-A");
+            check(t.editCellAt(0, t.convertColumnIndexToView(4)), "Reopen quantity editor after manual override");
+            text((Container) t.getEditorComponent()).setText("1.26");
+            check(t.getCellEditor().stopCellEditing(), "Next changed quantity commits even when rounded total is same");
+            reference(p, 85); preserved(p, "85", "next changed quantity resets manual override");
+            manual(p).setText("137"); p.nextBatch = List.of(service("ADD-C", 7)); add(p).doClick(0);
+            reference(p, 92); preserved(p, "92", "next successful add resets manual override");
 
             TestPanel ps = fixture();
             rows(ps).add(row("PS", a, null, 1, 100, 8250));
@@ -174,7 +189,7 @@ public final class QuoteServiceDurationSmoke {
                     "Actual replacement updates service and material parent");
             check(rows(ps).get(1).getDonGia() == old.get(1).price()
                     && rows(ps).get(1).getThueSuatVAT() == old.get(1).vat(), "Replacement retains material price/VAT snapshot");
-            reference(ps, 83); preserved(ps, raw, "supplement replacement");
+            reference(ps, 83); preserved(ps, "83", "supplement replacement auto");
         }
     }
 
@@ -189,13 +204,80 @@ public final class QuoteServiceDurationSmoke {
                 "Catalog fallback rounds exact decimal 50*1.1 to55, never binary-double ceil56");
         check(partial.getThoiGianDuKienPhut() == 0, "Fallback does not mutate partial service entity");
         preserved(p, "137", "catalog fallback");
+        call(p, "capNhatThoiGianTheoDichVu"); reference(p, 55);
+        preserved(p, "55", "auto uses exact catalog fallback");
+    }
+
+    private static void verifyNoOpQuantityAndPrice() throws Exception {
+        for (String raw : List.of("137", " 00137 ", "", "not minutes", "-9", "1,25")) {
+            TestPanel p = fixture(); DichVu service = service("NOOP", 30);
+            rows(p).add(row("NOOP", service, null, 1.25, 100, 8250));
+            call(p, "veDong"); manual(p).setText(raw); set(p, "coThayDoi", false);
+            List<Snapshot> before = snapshots(p); JTable t = table(p);
+            check(t.editCellAt(0, t.convertColumnIndexToView(4)), "Open real quantity editor for no-op");
+            text((Container) t.getEditorComponent()).setText("1,25");
+            check(t.getCellEditor().stopCellEditing(), "Equivalent quantity commits successfully");
+            preserved(p, raw, "no-op quantity commit");
+            check(before.equals(snapshots(p)) && !(Boolean) get(p, "coThayDoi"),
+                    "No-op quantity does not mutate snapshots or dirty state");
+            check(t.editCellAt(0, t.convertColumnIndexToView(4)), "Open pending unchanged editor before filter");
+            search(p).setText("no-visible-service");
+            check(!t.isEditing() && t.getRowCount() == 0, "Filter commits unchanged quantity");
+            preserved(p, raw, "filter commit of unchanged quantity");
+            p.nextBatch = null; add(p).doClick(0); preserved(p, raw, "add cancel");
+            p.nextBatch = List.of(service); add(p).doClick(0); preserved(p, raw, "rejected duplicate add");
+            check(before.equals(snapshots(p)) && !(Boolean) get(p, "coThayDoi"), "Cancelled/rejected adds are atomic");
+
+            TestPanel ps = fixture();
+            call(ps, "napPhatSinh", new Class<?>[] {HoSoPhatSinh.class}, supplement(service, 19, "CHO_KHACH_DUYET"));
+            manual(ps).setText(raw); JTable psTable = table(ps);
+            check(psTable.editCellAt(0, psTable.convertColumnIndexToView(6)), "Open actual PS labor-price editor");
+            text((Container) psTable.getEditorComponent()).setText("222222");
+            check(psTable.getCellEditor().stopCellEditing(), "PS price-only edit commits");
+            check(rows(ps).get(0).getDonGia() == 222222, "PS price-only edit changes price");
+            reference(ps, 30); preserved(ps, raw, "PS price-only edit");
+            ps.next = service; add(ps).doClick(0); preserved(ps, raw, "same PS service no-op");
+            ps.next = null; add(ps).doClick(0); preserved(ps, raw, "PS replacement cancel");
+
+            // Material-only changes redraw the panel, never trigger service-duration synchronization.
+            rows(p).add(row("NOOP-M", service, part("NOOP-M"), 2, 100, 10000));
+            call(p, "veDong"); preserved(p, raw, "material add/redraw");
+            rows(p).set(1, row("NOOP-M", service, part("NOOP-M"), 3, 200, 10000));
+            call(p, "veDong"); preserved(p, raw, "material quantity/price/redraw");
+            rows(p).remove(1); call(p, "veDong"); preserved(p, raw, "material removal/redraw");
+        }
+    }
+
+    private static void verifyAutoGuards() throws Exception {
+        TestPanel incomplete = fixture();
+        rows(incomplete).add(row("KNOWN", service("KNOWN", 30), null, 1, 0, 0));
+        DichVu unknown = new DichVu(); unknown.setMaDichVu("UNKNOWN"); unknown.setTenDichVu("Thiếu metadata");
+        rows(incomplete).add(row("UNKNOWN", unknown, null, 1, 0, 0));
+        for (String raw : List.of("137", " 00137 ", "", "invalid")) {
+            manual(incomplete).setText(raw); call(incomplete, "capNhatThoiGianTheoDichVu");
+            reference(incomplete, 30); preserved(incomplete, raw, "incomplete auto guard (never partial30)");
+            check(ref(incomplete).getText().contains("1 dịch vụ chưa có"), "Incomplete reference explicitly reports unknown count");
+        }
+        set(rows(incomplete).get(1), "dichVu", null);
+        call(incomplete, "capNhatThoiGianTheoDichVu"); preserved(incomplete, "invalid", "null service auto guard");
+
+        TestPanel bounded = fixture();
+        rows(bounded).add(row("MAX", service("MAX", 525600), null, 1, 0, 0));
+        call(bounded, "capNhatThoiGianTheoDichVu"); reference(bounded, 525600);
+        preserved(bounded, "525600", "inclusive maximum auto bound");
+        manual(bounded).setText(" 00137 ");
+        rows(bounded).add(row("ONE", service("ONE", 1), null, 1, 0, 0));
+        call(bounded, "capNhatThoiGianTheoDichVu"); reference(bounded, 525601);
+        preserved(bounded, " 00137 ", "overbound auto guard never clamps");
+        rows(bounded).clear(); call(bounded, "capNhatThoiGianTheoDichVu");
+        reference(bounded, 0); preserved(bounded, "0", "empty total auto bound");
     }
 
     private static void verifyDefaultsAndSaved() throws Exception {
         TestPanel p = fixture();
         set(p, "baoCao", report()); set(p, "daDoc", null);
         call(p, "hienChiTiet");
-        check(manual(p).getText().equals("60"), "New quotation initializes manual duration 60, not reference zero");
+        check(manual(p).getText().equals("0"), "Empty new quotation initializes auto duration zero");
         reference(p, 0);
         BaoGia saved = new BaoGia(); saved.setMaBaoGia("BG-DURATION"); saved.setTrangThai("DA_CHOT");
         saved.setThoiGianDuKienPhut(137); saved.themChiTiet(row("SAVED", service("SAVED", 30), null, 1.25, 1234, 8250));
@@ -242,7 +324,7 @@ public final class QuoteServiceDurationSmoke {
         for (int savedMinutes : new int[] {19, 0}) {
             TestPanel p = fixture(); call(p, "napPhatSinh", new Class<?>[] {HoSoPhatSinh.class},
                     supplement(service, savedMinutes, "CHO_KHACH_DUYET"));
-            check(manual(p).getText().equals(savedMinutes > 0 ? "19" : "30"), "Supplement keeps existing duration or fallback30");
+            check(manual(p).getText().equals(savedMinutes > 0 ? "19" : "83"), "Supplement preserves positive stored duration; missing duration defaults to service83");
             reference(p, 83); readOnlyReference(p, "editable supplement");
             manual(p).setText("137"); search(p).setText("nothing-visible"); call(p, "luu");
             check(p.supplements.saves == 1 && p.supplements.savedMinutes == 137
@@ -259,6 +341,16 @@ public final class QuoteServiceDurationSmoke {
                 supplement(service, 19, "DA_DONG_Y"));
         reference(saved, 83); readOnlyReference(saved, "saved supplement");
         check(manual(saved).getText().equals("19") && !manual(saved).isEditable(), "Read-only supplement duration remains saved19");
+        DichVu partial = new DichVu(); partial.setMaDichVu("PS-PARTIAL"); partial.setTenDichVu("Thiếu thời gian"); partial.setDonViTinh("lít");
+        TestPanel fromCatalog = fixture(); fromCatalog.quotes.catalog = List.of(service("PS-PARTIAL", 83));
+        call(fromCatalog, "napPhatSinh", new Class<?>[] {HoSoPhatSinh.class}, supplement(partial, 0, "CHO_KHACH_DUYET"));
+        reference(fromCatalog, 83); preserved(fromCatalog, "83", "missing stored PS duration defaults from loaded catalog");
+        TestPanel fallback = fixture();
+        call(fallback, "napPhatSinh", new Class<?>[] {HoSoPhatSinh.class}, supplement(partial, 0, "CHO_KHACH_DUYET"));
+        reference(fallback, 0); preserved(fallback, "30", "PS fallback30 when no usable service duration");
+        TestPanel noService = fixture();
+        call(noService, "napPhatSinh", new Class<?>[] {HoSoPhatSinh.class}, supplement(null, 0, "CHO_KHACH_DUYET"));
+        reference(noService, 0); preserved(noService, "30", "PS fallback30 when service is absent");
     }
 
     private static void verifyOverflow() throws Exception {
@@ -268,12 +360,15 @@ public final class QuoteServiceDurationSmoke {
         for (int i = 0; i < 42; i++) rows(p).add(row("HUGE-" + i, service("HUGE-" + i, Integer.MAX_VALUE),
                 null, 99999999.99, 0, 0));
         call(p, "veDong"); reference(p, Math.multiplyExact(perRow, 42));
+        call(p, "capNhatThoiGianTheoDichVu"); preserved(p, "137", "huge but long-safe total auto guard");
         check((perRow + " phút").equals(table(p).getModel().getValueAt(0, 9)), "Maximum valid quantity and catalog minutes preserve long precision");
         rows(p).add(row("HUGE-43", service("HUGE-43", Integer.MAX_VALUE), null, 99999999.99, 0, 0));
         call(p, "veDong");
         check(ref(p).getText().contains("vượt giới hạn") && ref(p).getText().contains("không lưu"),
                 "43 individually valid rows explicitly report checked long-sum overflow rather than wrapping");
         preserved(p, "137", "overflow display");
+        manual(p).setText(" 00137 "); call(p, "capNhatThoiGianTheoDichVu");
+        preserved(p, " 00137 ", "long-overflow auto guard");
         manual(p).setText("137"); search(p).setText("no rows visible"); call(p, "luu");
         check(p.quotes.saves == 1 && p.quotes.savedMinutes == 137, "Reference overflow does not block valid manual save");
     }
@@ -325,7 +420,8 @@ public final class QuoteServiceDurationSmoke {
     }
     private static final class FakeQuote extends BaoGiaDAO {
         int saves; int savedMinutes; List<Snapshot> savedRows;
-        @Override public List<DichVu> layDichVu() { return List.of(); }
+        List<DichVu> catalog = List.of();
+        @Override public List<DichVu> layDichVu() { return catalog; }
         @Override public Map<String, Double> layTonKhaDung(List<ChiTietBaoGia> rows) {
             Map<String, Double> stock = new HashMap<>();
             for (ChiTietBaoGia r : rows) if (r.getPhuTung() != null) stock.put(r.getPhuTung().getMaPhuTung(), 1_000_000d);
@@ -416,36 +512,54 @@ public final class QuoteServiceDurationSmoke {
 
     private static void verifyDelete(TestPanel p) throws Exception {
         for (String raw : List.of("", "invalid manual", " 00137 ")) {
-            manual(p).setText(raw); search(p).setText("LAYOUT-A");
+            search(p).setText("LAYOUT-A");
             if (table(p).getRowCount() == 0) { p.nextBatch = List.of(service("LAYOUT-A", 30)); add(p).doClick(0); search(p).setText("LAYOUT-A"); }
+            manual(p).setText(raw);
+            for (String rejected : List.of("Giữ lại", "close")) {
+                set(p, "coThayDoi", false); List<Snapshot> draft = snapshots(p); String time = ref(p).getText(), amount = money(p);
+                confirmDelete(p, rejected);
+                check(draft.equals(snapshots(p)) && time.equals(ref(p).getText()) && amount.equals(money(p))
+                        && !(Boolean) get(p, "coThayDoi"), "No/cancel deletion preserves complete draft, money, reference and dirty state");
+                preserved(p, raw, "No/cancel deletion");
+            }
             int count = rows(p).size(); long before = totalMinutes(p);
-            JTable t = table(p); int view = t.convertColumnIndexToView(3);
-            check(t.editCellAt(0, view), "Start actual service action editor for delete");
-            JButton delete = button((Container) t.getEditorComponent(), "Xóa dịch vụ");
-            if (delete == null) delete = button((Container) t.getEditorComponent(), "Xóa");
-            check(delete != null, "Delete action exposed by real row editor");
-            AtomicReference<Throwable> failure = new AtomicReference<>(); boolean[] answered = {false};
-            java.awt.SecondaryLoop loop = java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
-            Timer timer = new Timer(100, e -> {
-                try {
-                    for (Window w : Window.getWindows()) if (w instanceof JDialog dialog && dialog.isShowing()
-                            && "Xóa dịch vụ".equals(dialog.getTitle())) {
-                        JButton confirm = button(dialog, "Xóa dịch vụ"); check(confirm != null, "Actual delete confirmation option");
-                        answered[0] = true; confirm.doClick(0); SwingUtilities.invokeLater(loop::exit); return;
-                    }
-                    throw new AssertionError("Actual delete confirmation not shown");
-                } catch (Throwable ex) {
-                    failure.set(ex);
-                    for (Window w : Window.getWindows()) if (w instanceof JDialog) w.dispose();
-                    SwingUtilities.invokeLater(loop::exit);
-                }
-            });
-            timer.setRepeats(false);
-            try { timer.start(); delete.doClick(0); loop.enter(); } finally { timer.stop(); }
-            if (failure.get() != null) throw new AssertionError("Delete workflow", failure.get());
-            check(answered[0] && rows(p).size() < count, "Actual confirmation deletes service and attached materials");
-            reference(p, before - 30); preserved(p, raw, "actual delete");
+            confirmDelete(p, "Xóa dịch vụ");
+            check(rows(p).size() < count, "Actual confirmation deletes service and attached materials");
+            reference(p, before - 30); preserved(p, String.valueOf(before - 30), "actual delete auto");
         }
+        search(p).setText("LAYOUT-B"); manual(p).setText("137"); confirmDelete(p, "Xóa dịch vụ");
+        check(rows(p).isEmpty(), "Actual last service deletion leaves empty draft");
+        reference(p, 0); preserved(p, "0", "delete last service auto");
+    }
+
+    private static void confirmDelete(TestPanel p, String option) throws Exception {
+        JTable t = table(p); int view = t.convertColumnIndexToView(3);
+        check(t.editCellAt(0, view), "Start actual service action editor for delete");
+        JButton delete = button((Container) t.getEditorComponent(), "Xóa dịch vụ");
+        if (delete == null) delete = button((Container) t.getEditorComponent(), "Xóa");
+        check(delete != null, "Delete action exposed by real row editor");
+        AtomicReference<Throwable> failure = new AtomicReference<>(); boolean[] answered = {false};
+        java.awt.SecondaryLoop loop = java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+        Timer timer = new Timer(100, e -> {
+            try {
+                for (Window w : Window.getWindows()) if (w instanceof JDialog dialog && dialog.isShowing()
+                        && "Xóa dịch vụ".equals(dialog.getTitle())) {
+                    answered[0] = true;
+                    if ("close".equals(option)) dialog.dispatchEvent(new java.awt.event.WindowEvent(dialog, java.awt.event.WindowEvent.WINDOW_CLOSING));
+                    else { JButton confirm = button(dialog, option); check(confirm != null, "Actual delete option " + option); confirm.doClick(0); }
+                    SwingUtilities.invokeLater(loop::exit); return;
+                }
+                throw new AssertionError("Actual delete confirmation not shown");
+            } catch (Throwable ex) {
+                failure.set(ex);
+                for (Window w : Window.getWindows()) if (w instanceof JDialog) w.dispose();
+                SwingUtilities.invokeLater(loop::exit);
+            }
+        });
+        timer.setRepeats(false);
+        try { timer.start(); delete.doClick(0); loop.enter(); } finally { timer.stop(); }
+        if (failure.get() != null) throw new AssertionError("Delete workflow", failure.get());
+        check(answered[0], "Answered actual deletion confirmation: " + option);
     }
 
     private static long totalMinutes(TestPanel p) throws Exception {

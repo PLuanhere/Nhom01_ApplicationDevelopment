@@ -93,7 +93,7 @@ public class BaoGiaPanel extends JPanel {
     private final JTextField txtThoiGian = ThemeFlatLaf.taoOThongTin("Phút", 6);
     private final JLabel lblTongThoiGianDichVu = new JLabel();
     private final JLabel lblThoiGianQuyetDinh = new JLabel("<html>Thời gian kiểm tra viên quyết định <font color='#DC2626'>*</font> (phút)</html>");
-    private final JLabel lblGhiChuThoiGian = new JLabel("Giá trị được lưu vào báo giá; độc lập với tổng tham khảo.");
+    private final JLabel lblGhiChuThoiGian = new JLabel("Tự cập nhật khi thêm/xóa/đổi SL dịch vụ; có thể sửa tay. Giá trị trong ô được lưu.");
     private final JTextArea txaKetQuaKiemTra = new JTextArea(3, 40);
     private final JLabel lblHoSo = new JLabel("Chưa chọn hồ sơ");
     private final JLabel lblTong = new JLabel("Tổng tiền: 0 đ");
@@ -300,6 +300,9 @@ public class BaoGiaPanel extends JPanel {
                 int i = viTriDuLieu(dong);
                 if (i >= 0) {
                     ChiTietBaoGia cu = cacDong.get(i);
+                    boolean doiSoLuong = e.getColumn() == 4
+                            && Double.compare(cu.getSoLuong(), ((Number) mauDong.getValueAt(dong, 4)).doubleValue()) != 0;
+                    if (e.getColumn() == 4 && !doiSoLuong) return;
                     if (e.getColumn() == 4) {
                         double soLuong = ((Number) mauDong.getValueAt(dong, 4)).doubleValue();
                         cacDong.set(i, voiSoLuong(cu, soLuong));
@@ -312,7 +315,8 @@ public class BaoGiaPanel extends JPanel {
                     mauDong.setValueAt(thoiGianThamKhao(cacDong.get(i)), dong, 9);
                     dangVe = false;
                     coThayDoi = true;
-                    tinhThoiGian();
+                    if (doiSoLuong) capNhatThoiGianTheoDichVu();
+                    else tinhThoiGian();
                     capNhatTong();
                 }
             }
@@ -624,13 +628,13 @@ public class BaoGiaPanel extends JPanel {
         pnlTong.setBorder(BorderFactory.createEmptyBorder(6, 4, 0, 4));
         lblTongThoiGianDichVu.setFont(ThemeFlatLaf.FONT_CHU_DAM);
         lblTongThoiGianDichVu.setForeground(ThemeFlatLaf.MAU_CHINH);
-        lblTongThoiGianDichVu.setToolTipText("Cộng thời gian danh mục × số lượng của toàn bộ dịch vụ đã thêm, kể cả dòng bị lọc ẩn; làm tròn lên từng dòng. Không phải thời gian cam kết, không lưu và không tự điền ô quyết định.");
+        lblTongThoiGianDichVu.setToolTipText("Cộng thời gian danh mục × số lượng của toàn bộ dịch vụ đã thêm, kể cả dòng bị lọc ẩn; làm tròn lên từng dòng. Tổng không lưu riêng; dùng tự điền ô quyết định khi thêm/xóa/đổi số lượng dịch vụ.");
         pnlTong.add(lblTongThoiGianDichVu, BorderLayout.NORTH);
         JPanel pnlThoiGian = new JPanel(new BorderLayout(0, 2));
         pnlThoiGian.setOpaque(false);
         pnlThoiGian.add(GiaoDienBaoGia.hang(lblThoiGianQuyetDinh, txtThoiGian), BorderLayout.NORTH);
         txtThoiGian.setHorizontalAlignment(JTextField.RIGHT);
-        txtThoiGian.setToolTipText("Kiểm tra viên quyết định và nhập số phút nguyên dương. Chỉ giá trị này được lưu; không tự thay đổi theo tổng dịch vụ.");
+        txtThoiGian.setToolTipText("Tự điền lại theo tổng khi thêm/xóa/đổi số lượng dịch vụ. Kiểm tra viên có thể sửa tay (1–525600 phút); khi lưu lấy giá trị trong ô. Tổng thiếu thời gian hoặc vượt giới hạn sẽ không tự điền.");
         txtThoiGian.getAccessibleContext().setAccessibleName("Thời gian kiểm tra viên quyết định (phút)");
         lblThoiGianQuyetDinh.setLabelFor(txtThoiGian);
         lblGhiChuThoiGian.setFont(ThemeFlatLaf.FONT_CHU_NHO);
@@ -892,6 +896,7 @@ public class BaoGiaPanel extends JPanel {
                     .setText("Nội dung đề xuất phát sinh · chỉ đọc");
             coThayDoi = false;
             doiCheDo();
+            if (dangNhapGia && ps.soPhut() <= 0 && ps.dichVu() != null) capNhatThoiGianTheoDichVu();
             boThe.show(pnlThe, "CT");
         } finally {
             dangMo = false;
@@ -910,7 +915,7 @@ public class BaoGiaPanel extends JPanel {
             }
             }
         napDanhSachDichVu(dao.layDichVu());
-            txtThoiGian.setText(daDoc == null ? "60" : String.valueOf(daDoc.getThoiGianDuKienPhut()));
+            txtThoiGian.setText(daDoc == null ? "0" : String.valueOf(daDoc.getThoiGianDuKienPhut()));
             lblHoSo.setText(baoCao.getPhieu().getMaPhieu() + " · " + baoCao.getPhieu().getXe().getBienSo()
                     + " · " + baoCao.getPhieu().getKhachHang().getHoTen() + (daDoc == null ? " · Bản mới" : " · " + daDoc.getMaBaoGia()));
             StringBuilder noiDung = new StringBuilder(baoCao.getHienTrang());
@@ -1102,7 +1107,7 @@ public class BaoGiaPanel extends JPanel {
             GiaoDienBaoGia.tongTien(kiemTra); // Kiểm tra cả nhóm, gồm toàn bộ dòng đang bị bộ lọc ẩn.
             cacDong.addAll(dongMoi);
             coThayDoi = true;
-            tinhThoiGian();
+            capNhatThoiGianTheoDichVu();
             // Nếu bất kỳ dòng mới nào bị ẩn, bỏ bộ lọc để thấy toàn bộ nhóm vừa thêm.
             for (ChiTietBaoGia dong : dongMoi) {
                 if (!khopBoLocDichVu(dong)) {
@@ -1148,6 +1153,7 @@ public class BaoGiaPanel extends JPanel {
                         cacDong.clear();
                         cacDong.addAll(kiemTra);
                         coThayDoi = true;
+                        capNhatThoiGianTheoDichVu();
                         hienVaChonDong(moi);
                         return;
                     }
@@ -1167,7 +1173,7 @@ public class BaoGiaPanel extends JPanel {
             GiaoDienBaoGia.tongTien(kiemTra);
             cacDong.add(moi);
             coThayDoi = true;
-            tinhThoiGian();
+            capNhatThoiGianTheoDichVu();
             hienVaChonDong(moi);
         } catch (RuntimeException ex) {
             thongBao(ex.getMessage());
@@ -1326,12 +1332,21 @@ public class BaoGiaPanel extends JPanel {
         if (chon != 1 || !dangNhapGia || !cacDong.contains(dichVu)) return;
         cacDong.removeIf(ct -> dichVu.getDichVu().equals(ct.getDichVu()));
         coThayDoi = true;
-        tinhThoiGian();
+        capNhatThoiGianTheoDichVu();
         veDong();
     }
 
-    /** Tổng hiển thị độc lập; tuyệt đối không ghi vào thời gian kiểm tra viên nhập/lưu. */
+    /** Vẽ lại/tìm kiếm không được ghi đè thời gian kiểm tra viên vừa sửa. */
     private void tinhThoiGian() {
+        tinhThoiGian(false);
+    }
+
+    /** Chỉ gọi sau khi dịch vụ/số lượng thực sự thay đổi, không gọi khi chỉ vẽ lại. */
+    private void capNhatThoiGianTheoDichVu() {
+        tinhThoiGian(true);
+    }
+
+    private void tinhThoiGian(boolean tuDien) {
         long tong = 0;
         int chuaCo = 0;
         try {
@@ -1349,6 +1364,12 @@ public class BaoGiaPanel extends JPanel {
         }
         lblTongThoiGianDichVu.setText("Tổng theo dịch vụ: " + tong + " phút · Chỉ tham khảo · không lưu"
                 + (chuaCo == 0 ? "" : " · " + chuaCo + " dịch vụ chưa có thời gian"));
+        // Không lấy tổng thiếu dữ liệu hoặc ép giới hạn thành một thời gian có vẻ hợp lệ.
+        // Không còn dịch vụ => 0; khi lưu vẫn kiểm tra số phút nguyên dương như trước.
+        if (tuDien && dangNhapGia && chuaCo == 0 && tong <= 525600) {
+            String giaTri = String.valueOf(tong);
+            if (!giaTri.equals(txtThoiGian.getText())) txtThoiGian.setText(giaTri);
+        }
     }
 
     private long soPhutThamKhao(ChiTietBaoGia dong) {
