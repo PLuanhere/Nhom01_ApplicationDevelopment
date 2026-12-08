@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.BiConsumer;
+import session.SessionNguoiDung;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -65,6 +66,8 @@ public class HoSoLeTanPanel extends JPanel {
     private String maXe = "";
     private int trang = 1;
     private int lanTaiThongBao;
+    private String maPhieuChoIn;
+    private boolean daGo;
     private BiConsumer<HoSoLeTan, JButton> moPhieu = (h, nut) -> { };
 
     public void datSuKienInPhieu(BiConsumer<HoSoLeTan, JButton> moPhieu) {
@@ -223,6 +226,7 @@ public class HoSoLeTanPanel extends JPanel {
     }
 
     public void moDanhSach(String tt) {
+        maPhieuChoIn = null;
         trangThai = tt == null ? "" : tt;
         trang = 1;
         dongBoBoLoc(null);
@@ -241,6 +245,7 @@ public class HoSoLeTanPanel extends JPanel {
             SwingUtilities.invokeLater(() -> moTuThongBao(maPhieu));
             return;
         }
+        maPhieuChoIn = null;
         maXe = "";
         txtTim.setText(maPhieu == null ? "" : maPhieu.trim());
         tbl.getRowSorter().setSortKeys(null);
@@ -290,38 +295,76 @@ public class HoSoLeTanPanel extends JPanel {
 
     /** Bỏ bộ lọc cũ, chọn đúng phiếu vừa lưu rồi dùng lại luồng in từ danh sách. */
     public boolean moPhieuVuaTaoVaIn(String maPhieu) {
+        if (maPhieu == null || maPhieu.isBlank()) return false;
         maXe = "";
         txtTim.setText(maPhieu);
         tbl.getRowSorter().setSortKeys(null);
-        moDanhSach("");
-        for (int dong = 0; dong < danhSach.size(); dong++) {
-            HoSoLeTan hoSo = danhSach.get(dong);
-            if (!maPhieu.equals(hoSo.getPhieu().getMaPhieu())) continue;
-            int dongHienThi = tbl.convertRowIndexToView(dong);
-            if (dongHienThi < 0) break;
-            tbl.setRowSelectionInterval(dongHienThi, dongHienThi);
-            tbl.scrollRectToVisible(tbl.getCellRect(dongHienThi, 0, true));
-            tbl.requestFocusInWindow();
-            if (btnInPhieu.isEnabled()) moPhieu.accept(hoSo, btnInPhieu);
-            return true;
-        }
-        lblKetQua.setText("Phiếu " + maPhieu + " đã lưu. Chưa tải được dòng vừa tạo; bấm Làm mới để tìm và in lại.");
-        return false;
+        trangThai = "";
+        trang = 1;
+        dongBoBoLoc(null);
+        maPhieuChoIn = maPhieu;
+        lamMoi();
+        return true;
     }
 
     public void lamMoi() {
-        ++lanTaiThongBao; // Không để một thông báo tải chậm ghi đè bộ lọc vừa chọn.
-        try {
-            tbl.datThongBaoTrong("Đang tải dữ liệu…", "");
-            HoSoLeTanDAO dao = taoHoSoLeTanDAO();
-            Map<String, Integer> dem = dao.demTheoTrangThai(txtTim.getText(), maXe);
-            int tong = dao.demBoLoc(txtTim.getText(), trangThai, maXe);
-            trang = Math.max(1, Math.min(trang, (tong + 9) / 10));
-            List<HoSoLeTan> ds = dao.layTrang(txtTim.getText(), trangThai, maXe, trang, laySapXepNgayNhan());
-            hienDuLieu(ds, dem, tong);
-        } catch (SQLException | RuntimeException ex) {
-            hienLoiTai(ex);
+        if (!SwingUtilities.isEventDispatchThread()) { SwingUtilities.invokeLater(this::lamMoi); return; }
+        final int lan = ++lanTaiThongBao;
+        final String tuKhoa = txtTim.getText();
+        final String loc = trangThai;
+        final String xe = maXe;
+        final int trangCanTai = trang;
+        final SapXepNgayNhan sapXep = laySapXepNgayNhan();
+        final var phien = SessionNguoiDung.getTaiKhoanHienTai();
+        if (maPhieuChoIn != null && !maPhieuChoIn.equals(tuKhoa)) maPhieuChoIn = null;
+        tbl.datThongBaoTrong("Đang tải dữ liệu…", "");
+        lblKetQua.setText("Đang tải hồ sơ…");
+        mau.setRowCount(0);
+        danhSach = new ArrayList<>();
+        Thread luong = new Thread(() -> {
+            try {
+                HoSoLeTanDAO.TrangHoSo kq = taoHoSoLeTanDAO().taiTrang(tuKhoa, loc, xe, trangCanTai, sapXep);
+                SwingUtilities.invokeLater(() -> {
+                    if (daGo || lan != lanTaiThongBao || phien != SessionNguoiDung.getTaiKhoanHienTai()) return;
+                    trang = kq.trang();
+                    hienDuLieu(kq.danhSach(), kq.dem(), kq.tong());
+                    inPhieuVuaTao();
+                });
+            } catch (SQLException | RuntimeException ex) {
+                SwingUtilities.invokeLater(() -> {
+                    if (daGo || lan != lanTaiThongBao || phien != SessionNguoiDung.getTaiKhoanHienTai()) return;
+                    maPhieuChoIn = null;
+                    hienLoiTai(ex);
+                });
+            }
+        }, "garage-ho-so-le-tan");
+        luong.setDaemon(true);
+        luong.start();
+    }
+
+    private void inPhieuVuaTao() {
+        String ma = maPhieuChoIn;
+        maPhieuChoIn = null;
+        if (ma == null) return;
+        for (int i = 0; i < danhSach.size(); i++) {
+            HoSoLeTan hoSo = danhSach.get(i);
+            if (!ma.equals(hoSo.getPhieu().getMaPhieu())) continue;
+            int dong = tbl.convertRowIndexToView(i);
+            if (dong < 0) break;
+            tbl.setRowSelectionInterval(dong, dong);
+            tbl.scrollRectToVisible(tbl.getCellRect(dong, 0, true));
+            if (btnInPhieu.isEnabled() && isShowing()) moPhieu.accept(hoSo, btnInPhieu);
+            return;
         }
+        lblKetQua.setText("Phiếu " + ma + " đã lưu. Bấm Làm mới để tìm và in lại.");
+    }
+
+    @Override public void addNotify() { super.addNotify(); daGo = false; }
+    @Override public void removeNotify() {
+        daGo = true;
+        lanTaiThongBao++;
+        maPhieuChoIn = null;
+        super.removeNotify();
     }
 
     private void hienDuLieu(List<HoSoLeTan> ds, Map<String, Integer> dem, int tong) {

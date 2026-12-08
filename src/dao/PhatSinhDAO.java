@@ -16,15 +16,29 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import session.SessionNguoiDung;
 
 /** Định giá và quyết định phát sinh trong sửa chữa; không thay báo giá gốc. */
 public class PhatSinhDAO {
+    public record TrangPhatSinh(int tong, int trang, List<HoSoPhatSinh> danhSach) { }
+
+    public TrangPhatSinh taiTrang(String tuKhoa, int trang) throws SQLException {
+        quyen();
+        String maNhanVien = SessionNguoiDung.getMaNhanVien();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            int tong = dem(c, tuKhoa, maNhanVien);
+            int trangHopLe = Math.max(1, Math.min(trang, (tong + 9) / 10));
+            return new TrangPhatSinh(tong, trangHopLe, danhSach(c, tuKhoa, trangHopLe, maNhanVien));
+        }
+    }
     private static final String SQL_DOC = """
             SELECT ps.MaPhatSinh,ps.MaPhieuSC,ps.MoTaHuHong,ps.DeXuatXuLy,ps.MaDichVu,ps.MaPhuTung,
                 ps.SoLuong,ps.GiaCongDuKien,ps.DonGiaVatTuDuKien,ps.ThoiGianThemPhut,ps.TrangThai,
@@ -43,12 +57,18 @@ public class PhatSinhDAO {
 
     public List<HoSoPhatSinh> danhSach(String tuKhoa, int trang) throws SQLException {
         quyen();
+        String maNhanVien = SessionNguoiDung.getMaNhanVien();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return danhSach(c, tuKhoa, trang, maNhanVien);
+        }
+    }
+
+    private List<HoSoPhatSinh> danhSach(Connection c, String tuKhoa, int trang, String maNhanVien) throws SQLException {
         List<HoSoPhatSinh> ds = new ArrayList<>();
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan();
-             PreparedStatement p = c.prepareStatement(SQL_DOC + " AND (ps.MaPhatSinh LIKE ? OR tn.MaPhieu LIKE ?) "
+        try (PreparedStatement p = c.prepareStatement(SQL_DOC + " AND (ps.MaPhatSinh LIKE ? OR tn.MaPhieu LIKE ?) "
                      + "ORDER BY CASE WHEN ps.TrangThai='CHO_KHACH_DUYET' THEN 0 ELSE 1 END,ps.ThoiDiemBao DESC,ps.MaPhatSinh "
                      + "OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY")) {
-            p.setString(1, SessionNguoiDung.getMaNhanVien());
+            p.setString(1, maNhanVien);
             p.setString(2, "%" + tuKhoa.trim() + "%");
             p.setString(3, "%" + tuKhoa.trim() + "%");
             p.setInt(4, Math.max(0, trang - 1) * 10);
@@ -57,22 +77,27 @@ public class PhatSinhDAO {
                     ds.add(doc(r));
                 }
             }
-            for (int i = 0; i < ds.size(); i++) {
-                ds.set(i, ganVatTu(c, ds.get(i)));
-            }
+            ganVatTuTrang(c, ds);
         }
         return ds;
     }
 
     public int dem(String tuKhoa) throws SQLException {
         quyen();
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement p = c.prepareStatement("""
+        String maNhanVien = SessionNguoiDung.getMaNhanVien();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return dem(c, tuKhoa, maNhanVien);
+        }
+    }
+
+    private int dem(Connection c, String tuKhoa, String maNhanVien) throws SQLException {
+        try (PreparedStatement p = c.prepareStatement("""
                 SELECT COUNT(*) FROM dbo.DeXuatPhatSinh ps JOIN dbo.PhieuSuaChua sc ON sc.MaPhieuSC=ps.MaPhieuSC
                 JOIN dbo.PhieuTiepNhan tn ON tn.MaPhieu=sc.MaPhieuTiepNhan
                 WHERE ps.LoaiPhatSinh='TRONG_SUA_CHUA' AND tn.MaNhanVienKiemTra=?
                 AND (ps.MaPhatSinh LIKE ? OR tn.MaPhieu LIKE ?)
                 """)) {
-            p.setString(1, SessionNguoiDung.getMaNhanVien());
+            p.setString(1, maNhanVien);
             p.setString(2, "%" + tuKhoa.trim() + "%");
         p.setString(3, "%" + tuKhoa.trim() + "%");
             try (ResultSet r = p.executeQuery()) {
@@ -161,6 +186,44 @@ public class PhatSinhDAO {
         return new HoSoPhatSinh(ps.maPhatSinh(), ps.phieu(), ps.moTa(), ps.deXuat(), ps.dichVu(), ps.vatTu(),
                 ps.soLuong(), ps.giaCong(), ps.giaVatTu(), ps.soPhut(), ps.trangThai(), ps.lucBao(), ps.giaCu(),
                 ps.daLienKet(), ps.phanHoi(), vatTu);
+    }
+
+    // Một truy vấn vật tư cho cả trang, giữ nguyên thứ tự đề xuất và bản giá từng vật tư.
+    private void ganVatTuTrang(Connection c, List<HoSoPhatSinh> ds) throws SQLException {
+        if (ds.isEmpty()) return;
+        Map<String, List<VatTuPhatSinh>> theoDeXuat = new LinkedHashMap<>();
+        for (HoSoPhatSinh ps : ds) theoDeXuat.put(ps.maPhatSinh(), new ArrayList<>());
+        String dauHoi = String.join(",", Collections.nCopies(ds.size(), "?"));
+        String sql = """
+                SELECT ps.MaPhatSinh,ct.MaPhuTung,pt.TenPhuTung,pt.LoaiSanPham,pt.HangSanXuat,
+                       pt.DonViTinh,ct.SoLuong,ct.DonGia,pt.ThueSuatVAT
+                FROM dbo.ChiTietVatTuPhatSinh ct JOIN dbo.DeXuatPhatSinh ps ON ps.MaPhatSinh=ct.MaPhatSinh
+                JOIN dbo.PhuTung pt ON pt.MaPhuTung=ct.MaPhuTung
+                WHERE ps.MaPhatSinh IN (
+                """ + dauHoi + ") ORDER BY ps.MaPhatSinh,ct.MaPhuTung";
+        try (PreparedStatement p = c.prepareStatement(sql)) {
+            int i = 1;
+            for (String ma : theoDeXuat.keySet()) p.setString(i++, ma);
+            try (ResultSet r = p.executeQuery()) {
+                while (r.next()) {
+                    PhuTung pt = new PhuTung();
+                    pt.setMaPhuTung(r.getString("MaPhuTung"));
+                    pt.setTenPhuTung(r.getNString("TenPhuTung"));
+                    if (r.getNString("LoaiSanPham") != null) pt.setLoaiSanPham(r.getNString("LoaiSanPham"));
+                    pt.setHangSanXuat(r.getNString("HangSanXuat"));
+                    pt.setDonViTinh(r.getNString("DonViTinh"));
+                    pt.setThueSuatVAT(DocThueSuatVAT.doc(r, "ThueSuatVAT"));
+                    theoDeXuat.get(r.getString("MaPhatSinh")).add(
+                            new VatTuPhatSinh(pt, r.getDouble("SoLuong"), r.getLong("DonGia")));
+                }
+            }
+        }
+        for (int i = 0; i < ds.size(); i++) {
+            HoSoPhatSinh ps = ds.get(i);
+            ds.set(i, new HoSoPhatSinh(ps.maPhatSinh(), ps.phieu(), ps.moTa(), ps.deXuat(), ps.dichVu(), ps.vatTu(),
+                    ps.soLuong(), ps.giaCong(), ps.giaVatTu(), ps.soPhut(), ps.trangThai(), ps.lucBao(), ps.giaCu(),
+                    ps.daLienKet(), ps.phanHoi(), theoDeXuat.get(ps.maPhatSinh())));
+        }
     }
 
     public static void kiemTraGia(DichVu dv, PhuTung vt, double sl, long cong, long giaVT, int phut) {

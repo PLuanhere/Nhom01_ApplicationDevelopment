@@ -13,6 +13,8 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
+import session.SessionNguoiDung;
 import javax.swing.table.DefaultTableModel;
 import ui.component.PhanTrangPanel;
 import ui.component.ThemeFlatLaf;
@@ -32,6 +34,21 @@ public class ChiTietHoSoLeTanPanel extends JPanel {
     private final JButton btnInPhieu = ThemeFlatLaf.taoNutPhu("In phiếu tiếp nhận");
     private HoSoLeTan hoSo;
     private int trang = 1;
+    private String maDangMo;
+    private int lanTai;
+    private boolean dangTai;
+    private boolean daGo;
+
+    @Override public void addNotify() {
+        super.addNotify();
+        daGo = false;
+    }
+
+    @Override public void removeNotify() {
+        daGo = true;
+        lanTai++;
+        super.removeNotify();
+    }
     private BiConsumer<HoSoLeTan, JButton> moPhieu = (h, nut) -> { };
 
     public void datSuKienInPhieu(BiConsumer<HoSoLeTan, JButton> moPhieu) {
@@ -46,8 +63,8 @@ public class ChiTietHoSoLeTanPanel extends JPanel {
         btnVe.addActionListener(e -> quayVe.run());
         JButton btnMoi = ThemeFlatLaf.taoNutPhu("Làm mới");
         btnMoi.addActionListener(e -> {
-            if (hoSo != null) {
-                moHoSo(hoSo.getPhieu().getMaPhieu());
+            if (maDangMo != null) {
+                moHoSo(maDangMo);
             }
         });
         btnInPhieu.setEnabled(false);
@@ -85,8 +102,14 @@ public class ChiTietHoSoLeTanPanel extends JPanel {
     }
 
     public void moHoSo(String ma) {
-        try {
-            hoSo = new HoSoLeTanDAO().timTheoMa(ma);
+        maDangMo = ma;
+        hoSo = null;
+        trang = 1;
+        lblThongTin.setText("Đang tải thông tin tiếp nhận…");
+        taiChiTiet();
+    }
+
+    private void hienThongTin() {
             btnInPhieu.setEnabled(hoSo != null && !"DA_HUY".equals(hoSo.getTrangThai()));
             var p = hoSo.getPhieu();
             String nv = p.getNhanVienKiemTra() == null ? "Chưa phân công" : p.getNhanVienKiemTra().getHoTen();
@@ -103,22 +126,69 @@ public class ChiTietHoSoLeTanPanel extends JPanel {
             btnQuayLai.setEnabled(hoSo.isDuocQuayLai());
             btnQuayLai.setToolTipText(hoSo.isDuocQuayLai() ? "Mở phiếu mới có liên kết hồ sơ này"
                     : "Chỉ mở lượt quay lại khi đã bàn giao hoặc toàn bộ hóa đơn đã thanh toán/miễn thu.");
-            trang = 1;
-            taiChiTiet();
-        } catch (SQLException | RuntimeException ex) {
-            hoSo = null;
-            btnQuayLai.setEnabled(false);
-            btnInPhieu.setEnabled(false);
-            mau.setRowCount(0);
-            lblThongTin.setText("Không tải được hồ sơ. Quay lại danh sách và thử lại.");
-            lblTrangThai.setText(ex.getMessage());
-        }
     }
 
     private void taiChiTiet() {
-        if (hoSo == null) {
+        if (maDangMo == null) {
             return;
         }
+        lanTai++;
+        btnInPhieu.setEnabled(false);
+        btnQuayLai.setEnabled(false);
+        mau.setRowCount(0);
+        lblTrangThai.setText("Đang tải chi tiết hồ sơ…");
+        lblTrangThai.setToolTipText(null);
+        if (!dangTai) {
+            batDauTai();
+        }
+    }
+
+    private void batDauTai() {
+        dangTai = true;
+        int lan = lanTai;
+        String ma = maDangMo;
+        int loai = tab.getSelectedIndex();
+        int trangCanTai = trang;
+        var taiKhoan = SessionNguoiDung.getTaiKhoanHienTai();
+        Thread luong = new Thread(() -> {
+            HoSoLeTanDAO.TrangChiTiet ketQua = null;
+            String loi = null;
+            try {
+                ketQua = taoHoSoDAO().taiChiTiet(ma, LOAI[loai], trangCanTai);
+            } catch (SQLException | RuntimeException ex) {
+                loi = ex.getMessage();
+            }
+            var duLieu = ketQua;
+            String thongBao = loi;
+            SwingUtilities.invokeLater(() -> {
+                dangTai = false;
+                if (daGo || SessionNguoiDung.getTaiKhoanHienTai() != taiKhoan) {
+                    return;
+                }
+                if (lan != lanTai) {
+                    batDauTai();
+                    return;
+                }
+                if (duLieu != null) {
+                    hienChiTiet(duLieu, loai);
+                } else {
+                    hoSo = null;
+                    lblThongTin.setText("Không tải được hồ sơ. Bấm Làm mới để thử lại.");
+                    lblTrangThai.setText("Không tải được chi tiết.");
+                    lblTrangThai.setToolTipText(thongBao);
+                    pnlTrang.capNhatDuLieu(1, 0);
+                }
+            });
+        }, "garage-chi-tiet-ho-so");
+        luong.setDaemon(true);
+        luong.start();
+    }
+
+    protected HoSoLeTanDAO taoHoSoDAO() {
+        return new HoSoLeTanDAO();
+    }
+
+    private void hienChiTiet(HoSoLeTanDAO.TrangChiTiet duLieu, int loai) {
         String[][] cot = {
             { "Khu vực", "Hạng mục", "Kết quả", "Ghi chú / đề xuất" },
             { "Mã báo giá", "Phiên bản", "Trạng thái", "Ngày lập", "Tổng tiền (đ)" },
@@ -126,14 +196,13 @@ public class ChiTietHoSoLeTanPanel extends JPanel {
             { "Mã hóa đơn", "Loại", "Trạng thái", "Ngày lập", "Tổng tiền (đ)" },
             { "Mã bàn giao", "Người nhận", "Hiện trạng giao", "Tài sản trả", "Ngày giao" }
         };
-        try {
-            int loai = tab.getSelectedIndex();
-            HoSoLeTanDAO dao = new HoSoLeTanDAO();
-            int tong = dao.demChiTiet(hoSo.getPhieu().getMaPhieu(), LOAI[loai]);
-            trang = Math.max(1, Math.min(trang, (tong + 9) / 10));
+            hoSo = duLieu.hoSo();
+            hienThongTin();
+            int tong = duLieu.tong();
+            trang = duLieu.trang();
             mau.setColumnIdentifiers(cot[loai]);
             mau.setRowCount(0);
-            for (Object[] dong : dao.layChiTiet(hoSo.getPhieu().getMaPhieu(), LOAI[loai], trang)) {
+            for (Object[] dong : duLieu.danhSach()) {
                 for (int i = 0; i < dong.length; i++) {
                     if (dong[i] instanceof Timestamp t) {
                         dong[i] = GiaoDienLeTan.luc(t.toLocalDateTime());
@@ -147,11 +216,5 @@ public class ChiTietHoSoLeTanPanel extends JPanel {
             }
             pnlTrang.capNhatDuLieu(trang, tong);
             lblTrangThai.setText(tong == 0 ? "Chưa có dữ liệu ở bước này." : "Dữ liệu chỉ đọc · " + tong + " dòng.");
-        } catch (SQLException | RuntimeException ex) {
-            mau.setRowCount(0);
-            pnlTrang.capNhatDuLieu(1, 0);
-            lblTrangThai.setText("Không tải được chi tiết. Bấm Làm mới để thử lại.");
-            lblTrangThai.setToolTipText(ex.getMessage());
-        }
     }
 }

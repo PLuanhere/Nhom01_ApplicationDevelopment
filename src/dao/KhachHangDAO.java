@@ -115,9 +115,15 @@ public class KhachHangDAO {
 
     public int dem(String tuKhoa) throws SQLException {
         kiemTraQuyen();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return dem(c, tuKhoa);
+        }
+    }
+
+    private int dem(Connection c, String tuKhoa) throws SQLException {
         String sql = "SELECT COUNT(*) FROM dbo.KhachHang WHERE HoatDong=1 "
                 + "AND (MaKH LIKE ? OR HoTen LIKE ? OR SoDienThoai LIKE ?)";
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
             for (int i = 1; i <= 3; i++) {
                 ps.setNString(i, "%" + tuKhoa.trim() + "%");
             }
@@ -130,11 +136,28 @@ public class KhachHangDAO {
 
     public List<KhachHang> layTrang(String tuKhoa, int trang) throws SQLException {
         kiemTraQuyen();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return layTrang(c, tuKhoa, trang);
+        }
+    }
+
+    public record TrangKhach(List<KhachHang> danhSach, int tong, int trang) { }
+
+    public TrangKhach taiTrang(String tuKhoa, int trang) throws SQLException {
+        kiemTraQuyen();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            int tong = dem(c, tuKhoa);
+            int hopLe = Math.max(1, Math.min(trang, (tong + 9) / 10));
+            return new TrangKhach(layTrang(c, tuKhoa, hopLe), tong, hopLe);
+        }
+    }
+
+    private List<KhachHang> layTrang(Connection c, String tuKhoa, int trang) throws SQLException {
         List<KhachHang> ds = new ArrayList<>();
         String sql = "SELECT MaKH,HoTen,SoDienThoai,DiaChi,Email,GhiChu FROM dbo.KhachHang WHERE HoatDong=1 "
                 + "AND (MaKH LIKE ? OR HoTen LIKE ? OR SoDienThoai LIKE ?) "
                 + "ORDER BY HoTen,MaKH OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY";
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
             for (int i = 1; i <= 3; i++) {
                 ps.setNString(i, "%" + tuKhoa.trim() + "%");
             }

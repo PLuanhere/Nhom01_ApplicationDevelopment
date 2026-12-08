@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import session.SessionNguoiDung;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -49,6 +50,7 @@ public class ChonPhuTungDialog extends JDialog {
     private final Set<String> maDaCoTrongDichVu = new HashSet<>();
     // Phát sinh gộp theo mã: giữ snapshot thỏa thuận đầu tiên như phía cha.
     private final Map<String, ChiTietBaoGia> giaDaThoaThuan = new LinkedHashMap<>();
+    private final Map<String, javax.swing.ImageIcon> anhVatTu = new java.util.HashMap<>();
     private final JTextField txtTim = ThemeFlatLaf.taoOTimKiem("Tên / mã vật tư", 20);
     private final JComboBox<String> cmbLoai = new JComboBox<>(new String[] {
         "Tất cả loại", "Phụ tùng", "Dầu nhớt", "Nước làm mát", "Vật tư tiêu hao"
@@ -66,6 +68,8 @@ public class ChonPhuTungDialog extends JDialog {
     private int trang = 1;
     private boolean dangXacNhan;
     private boolean daDong;
+    private long lanTai;
+    private boolean dangDongBoHang;
     private List<ChiTietBaoGia> danhSachKetQua;
 
     private static final class LuaChon {
@@ -129,11 +133,6 @@ public class ChonPhuTungDialog extends JDialog {
         pnl.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
         JButton btnTim = ThemeFlatLaf.taoNutPhu("Tìm");
         cmbHang.addItem("Tất cả hãng");
-        try {
-            for (String hang : dao.layHangVatTu()) cmbHang.addItem(hang);
-        } catch (SQLException ex) {
-            baoLoi("Không tải được danh sách hãng: " + ex.getMessage());
-        }
         cmbLoai.setPreferredSize(new Dimension(175, 34));
         cmbHang.setPreferredSize(new Dimension(190, 34));
         // Hai hàng cố định để bộ lọc không bị FlowLayout giấu ở chiều rộng 820.
@@ -183,7 +182,7 @@ public class ChonPhuTungDialog extends JDialog {
         // Enter trong tìm kiếm chỉ tìm; Enter ở quantity/root xác nhận cả đợt.
         txtTim.addActionListener(e -> btnTim.doClick());
         cmbLoai.addActionListener(e -> { trang = 1; tai(); });
-        cmbHang.addActionListener(e -> { trang = 1; tai(); });
+        cmbHang.addActionListener(e -> { if (!dangDongBoHang) { trang = 1; tai(); } });
         chkConHang.addActionListener(e -> { trang = 1; tai(); });
         pnlTrang.datSuKienChuyenTrang(t -> { trang = t; tai(); });
         btnChon.addActionListener(e -> xacNhan());
@@ -200,6 +199,7 @@ public class ChonPhuTungDialog extends JDialog {
         setLocationRelativeTo(chu);
         capNhatLuaChon();
         tai();
+        taiHang();
     }
 
     /** Null nếu Hủy/Esc/X; toàn bộ snapshot chỉ xuất sau xác nhận thành công. */
@@ -212,37 +212,90 @@ public class ChonPhuTungDialog extends JDialog {
 
     @Override public void dispose() {
         daDong = true;
+        lanTai++;
         super.dispose();
     }
 
+    private void taiHang() {
+        var phien = SessionNguoiDung.getTaiKhoanHienTai();
+        Thread luong = new Thread(() -> {
+            try {
+                List<String> cacHang = dao.layHangVatTu();
+                SwingUtilities.invokeLater(() -> {
+                    if (daDong || phien != SessionNguoiDung.getTaiKhoanHienTai()) return;
+                    dangDongBoHang = true;
+                    try { for (String hang : cacHang) cmbHang.addItem(hang); }
+                    finally { dangDongBoHang = false; }
+                });
+            } catch (SQLException | RuntimeException ex) {
+                SwingUtilities.invokeLater(() -> {
+                    if (!daDong && phien == SessionNguoiDung.getTaiKhoanHienTai())
+                        baoLoi("Không tải được danh sách hãng: " + ex.getMessage());
+                });
+            }
+        }, "garage-tai-hang-vat-tu");
+        luong.setDaemon(true);
+        luong.start();
+    }
+
     private void tai() {
-        String loai = cmbLoai.getSelectedIndex() == 0 ? "" : (String) cmbLoai.getSelectedItem();
-        String hang = cmbHang.getSelectedIndex() == 0 ? "" : (String) cmbHang.getSelectedItem();
+        final long lan = ++lanTai;
+        final String loai = cmbLoai.getSelectedIndex() == 0 ? "" : (String) cmbLoai.getSelectedItem();
+        final String hang = cmbHang.getSelectedIndex() == 0 ? "" : (String) cmbHang.getSelectedItem();
+        final String tuKhoa = txtTim.getText();
+        final boolean conHang = chkConHang.isSelected();
+        final int trangCanTai = trang;
+        final Set<String> maLoaiTru = Set.copyOf(maDaCoTrongDichVu);
+        final Map<String, javax.swing.ImageIcon> anhDaCo = new java.util.HashMap<>(anhVatTu);
+        final var phien = SessionNguoiDung.getTaiKhoanHienTai();
         pnlDongLoi.removeAll();
         pnlDongLoi.setVisible(false);
-        try {
-            Set<String> maLoaiTru = Set.copyOf(maDaCoTrongDichVu);
-            int tong = dao.demVatTu(txtTim.getText(), loai, hang, chkConHang.isSelected(), maLoaiTru);
-            trang = Math.max(1, Math.min(trang, Math.max(1, (int) Math.ceil(tong / 10.0))));
-            List<BaoGiaDAO.VatTuGoiY> ds = dao.timVatTu(txtTim.getText(), loai, hang,
-                    chkConHang.isSelected(), dichVu.getMaDichVu(), trang, maLoaiTru);
-            pnlDanhSach.removeAll();
-            for (BaoGiaDAO.VatTuGoiY goiY : ds) {
-                PhuTung p = goiY.phuTung();
-                LuaChon muc = luaChon.computeIfAbsent(p.getMaPhuTung(), ma -> new LuaChon());
-                muc.phuTung = p;
-                muc.luongDaDung = goiY.luongDaDung();
-                pnlDanhSach.add(taoDong(muc));
-            }
-            thongBao(tong == 0 ? "Không tìm thấy vật tư phù hợp."
-                    : "Ẩn vật tư đã có trong dịch vụ · Chỉ lít cho phép số lẻ (tối đa 2 số).", false);
-            pnlTrang.capNhatDuLieu(trang, tong);
-        } catch (SQLException | RuntimeException ex) {
-            pnlDanhSach.removeAll();
-            baoLoi("Không tải được vật tư: " + ex.getMessage());
-        }
+        pnlDanhSach.removeAll();
         pnlDanhSach.revalidate();
         pnlDanhSach.repaint();
+        thongBao("Đang tải vật tư…", false);
+        Thread luong = new Thread(() -> {
+            try {
+                int tong = dao.demVatTu(tuKhoa, loai, hang, conHang, maLoaiTru);
+                int trangHopLe = Math.max(1, Math.min(trangCanTai, Math.max(1, (tong + 9) / 10)));
+                List<BaoGiaDAO.VatTuGoiY> ds = dao.timVatTu(tuKhoa, loai, hang,
+                        conHang, dichVu.getMaDichVu(), trangHopLe, maLoaiTru);
+                Map<String, javax.swing.ImageIcon> anhMoi = new java.util.HashMap<>();
+                for (BaoGiaDAO.VatTuGoiY goiY : ds) {
+                    String duongDan = goiY.phuTung().getDuongDanAnh();
+                    if (!anhDaCo.containsKey(duongDan))
+                        anhMoi.computeIfAbsent(duongDan, p -> HinhAnhUtil.taiAnhThuPhong(p, 52, 52));
+                }
+                SwingUtilities.invokeLater(() -> {
+                    if (daDong || lan != lanTai || phien != SessionNguoiDung.getTaiKhoanHienTai()) return;
+                    trang = trangHopLe;
+                    anhVatTu.putAll(anhMoi);
+                    pnlDanhSach.removeAll();
+                    for (BaoGiaDAO.VatTuGoiY goiY : ds) {
+                        PhuTung p = goiY.phuTung();
+                        LuaChon muc = luaChon.computeIfAbsent(p.getMaPhuTung(), ma -> new LuaChon());
+                        muc.phuTung = p;
+                        muc.luongDaDung = goiY.luongDaDung();
+                        pnlDanhSach.add(taoDong(muc));
+                    }
+                    thongBao(tong == 0 ? "Không tìm thấy vật tư phù hợp."
+                            : "Ẩn vật tư đã có trong dịch vụ · Chỉ lít cho phép số lẻ (tối đa 2 số).", false);
+                    pnlTrang.capNhatDuLieu(trang, tong);
+                    pnlDanhSach.revalidate();
+                    pnlDanhSach.repaint();
+                });
+            } catch (SQLException | RuntimeException ex) {
+                SwingUtilities.invokeLater(() -> {
+                    if (daDong || lan != lanTai || phien != SessionNguoiDung.getTaiKhoanHienTai()) return;
+                    pnlDanhSach.removeAll();
+                    baoLoi("Không tải được vật tư: " + ex.getMessage());
+                    pnlDanhSach.revalidate();
+                    pnlDanhSach.repaint();
+                });
+            }
+        }, "garage-tai-vat-tu-bao-gia");
+        luong.setDaemon(true);
+        luong.start();
     }
 
     private JPanel taoDong(LuaChon muc) {
@@ -252,7 +305,7 @@ public class ChonPhuTungDialog extends JDialog {
         JPanel pnl = new JPanel(new BorderLayout(10, 5));
         capNhatMauDong(pnl, muc.chon);
         pnl.setName("vatTu:" + p.getMaPhuTung());
-        pnl.add(new JLabel(HinhAnhUtil.taiAnhThuPhong(p.getDuongDanAnh(), 52, 52)), BorderLayout.WEST);
+        pnl.add(new JLabel(anhVatTu.get(p.getDuongDanAnh())), BorderLayout.WEST);
         JPanel pnlChu = new JPanel(new GridLayout(0, 1, 0, 2));
         pnlChu.setOpaque(false);
         pnlChu.setMinimumSize(new Dimension(0, 0));

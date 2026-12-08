@@ -6,6 +6,10 @@ import dao.PhieuTiepNhanDAO;
 import entity.KhachHang;
 import entity.Xe;
 import entity.PhieuTiepNhan;
+import entity.TaiKhoan;
+import session.SessionNguoiDung;
+import javax.swing.SwingUtilities;
+import java.util.List;
 import ui.component.ThemeFlatLaf;
 import ui.component.TheBoGocPanel;
 import java.awt.BorderLayout;
@@ -54,6 +58,17 @@ public class PhieuTiepNhanPanel extends JPanel {
     private final JLabel lblHoSo = new JLabel("<html>Chọn khách và xe để đối chiếu hồ sơ.</html>");
     private final Consumer<PhieuTiepNhan> sauKhiLuu;
     private boolean dangLuu;
+
+    public boolean coDangLuu() {
+        return dangLuu;
+    }
+    private long lanKhach;
+    private long lanXe;
+    private boolean dangTimKhach;
+    private boolean canTimKhach;
+    private boolean dangTimXe;
+    private boolean canTimXe;
+    private final java.util.Map<java.awt.Component, Boolean> trangThaiTruocLuu = new java.util.HashMap<>();
     private boolean dangTai;
     private boolean daLuu;
     private JComponent oNhapLoi;
@@ -76,8 +91,10 @@ public class PhieuTiepNhanPanel extends JPanel {
         lblTieuDe.setFont(ThemeFlatLaf.FONT_TIEU_DE_LON);
         JButton btnQuayLai = ThemeFlatLaf.taoNutPhu("Quay lại hồ sơ");
         btnQuayLai.addActionListener(e -> {
-            datLaiForm();
-            quayLai.run();
+            if (!dangLuu) {
+                datLaiForm();
+                quayLai.run();
+            }
         });
         pnlDau.add(lblTieuDe, BorderLayout.WEST);
         pnlDau.add(btnQuayLai, BorderLayout.EAST);
@@ -169,7 +186,7 @@ public class PhieuTiepNhanPanel extends JPanel {
         cmbXe.setMaximumRowCount(10);
         datGoiYChon(cmbKhach, "Tra cứu khách trước khi chọn");
         datGoiYChon(cmbXe, "Chọn khách trước khi chọn xe");
-        chkXacNhan.addActionListener(e -> btnLuu.setEnabled(chkXacNhan.isSelected() && !daLuu));
+        chkXacNhan.addActionListener(e -> btnLuu.setEnabled(chkXacNhan.isSelected() && !daLuu && !dangLuu));
         btnTim.addActionListener(e -> taiKhach());
         txtTimKhach.addActionListener(e -> taiKhach());
         henTraCuu.setRepeats(false);
@@ -378,67 +395,86 @@ public class PhieuTiepNhanPanel extends JPanel {
 
     private void taiKhach() {
         henTraCuu.stop();
-        if (daLuu) {
+        if (daLuu || dangLuu) {
             return;
         }
-        lblTraCuu.setToolTipText(null);
-        if (txtTimKhach.getText().isBlank()) {
-            dangTai = true;
-            cmbKhach.removeAllItems();
-            cmbXe.removeAllItems();
-            cmbKhach.setEnabled(false);
-            cmbXe.setEnabled(false);
-            datGoiYChon(cmbKhach, "Tra cứu khách trước khi chọn");
-            datGoiYChon(cmbXe, "Chọn khách trước khi chọn xe");
-            dangTai = false;
-            capNhatHoSo();
-            huyXacNhan();
-            lblTraCuu.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
+        long lan = ++lanKhach;
+        if (dangTimKhach) {
+            canTimKhach = true;
+            return;
+        }
+        String tuKhoa = txtTimKhach.getText();
+        if (tuKhoa.isBlank()) {
+            henTimKhach();
+            henTraCuu.stop();
             lblTraCuu.setText("Nhập một phần tên, mã khách hoặc số điện thoại để xem gợi ý.");
-            txtTimKhach.requestFocusInWindow();
             return;
         }
-        try {
-            java.util.List<KhachHang> ds = new KhachHangDAO().timKiem(txtTimKhach.getText());
-            dangTai = true;
-            cmbKhach.removeAllItems();
-            for (KhachHang khach : ds) {
-                cmbKhach.addItem(khach);
+        TaiKhoan taiKhoan = SessionNguoiDung.getTaiKhoanHienTai();
+        dangTimKhach = true;
+        canTimKhach = false;
+        Thread luong = new Thread(() -> {
+            List<KhachHang> ds = null;
+            Exception loi = null;
+            try {
+                if (taiKhoan != SessionNguoiDung.getTaiKhoanHienTai()) {
+                    throw new IllegalStateException("Phiên đăng nhập đã thay đổi.");
+                }
+                ds = taoKhachHangDAO().timKiem(tuKhoa);
+            } catch (SQLException | RuntimeException ex) {
+                loi = ex;
             }
-            cmbKhach.setSelectedIndex(-1);
-            cmbKhach.setEnabled(!ds.isEmpty());
-            datGoiYChon(cmbKhach, ds.isEmpty() ? "Không tìm thấy khách" : "Chọn khách trong kết quả tra cứu");
-            dangTai = false;
-            taiXe();
-            lblTraCuu.setForeground(ds.isEmpty() ? ThemeFlatLaf.MAU_CAM_CHU : ThemeFlatLaf.MAU_CHINH);
-            lblTraCuu.setText(ds.isEmpty() ? "Không tìm thấy khách. Thử từ khóa khác hoặc tạo hồ sơ tại trang Khách hàng & xe."
-                    : "Tìm thấy " + ds.size() + " khách (tối đa 30). Chọn trong danh sách Khách hàng; có thể nhập thêm để lọc.");
-            if (!ds.isEmpty() && cmbKhach.isShowing()) {
-                // Dùng chính popup của combo cho cả gợi ý và thao tác bấm mũi tên.
-                cmbKhach.requestFocusInWindow();
-                cmbKhach.showPopup();
-            }
-        } catch (SQLException | RuntimeException ex) {
-            dangTai = true;
-            cmbKhach.removeAllItems();
-            cmbXe.removeAllItems();
-            cmbKhach.setEnabled(false);
-            cmbXe.setEnabled(false);
-            capNhatHoSo();
-            huyXacNhan();
-            lblTraCuu.setForeground(ThemeFlatLaf.MAU_DO_CHU);
-            lblTraCuu.setText("Không thể tra cứu khách. Kiểm tra kết nối hoặc bấm Tra cứu để thử lại.");
-            lblTraCuu.setToolTipText(ex.getMessage());
-        }
-        finally {
-            dangTai = false;
-        }
+            List<KhachHang> ketQua = ds;
+            Exception loiTai = loi;
+            SwingUtilities.invokeLater(() -> {
+                dangTimKhach = false;
+                if (lan == lanKhach && taiKhoan == SessionNguoiDung.getTaiKhoanHienTai()
+                        && !daLuu && !dangLuu) {
+                    dangTai = true;
+                    cmbKhach.removeAllItems();
+                    cmbXe.removeAllItems();
+                    cmbXe.setEnabled(false);
+                    if (loiTai == null) {
+                        for (KhachHang khach : ketQua) {
+                            cmbKhach.addItem(khach);
+                        }
+                    }
+                    cmbKhach.setSelectedIndex(-1);
+                    cmbKhach.setEnabled(loiTai == null && !ketQua.isEmpty());
+                    dangTai = false;
+                    capNhatHoSo();
+                    huyXacNhan();
+                    lblTraCuu.setToolTipText(loiTai == null ? null : loiTai.getMessage());
+                    datGoiYChon(cmbKhach, cmbKhach.isEnabled()
+                            ? "Chọn khách trong kết quả tra cứu" : "Không tìm thấy khách");
+                    lblTraCuu.setForeground(loiTai != null ? ThemeFlatLaf.MAU_DO_CHU
+                            : ketQua.isEmpty() ? ThemeFlatLaf.MAU_CAM_CHU : ThemeFlatLaf.MAU_CHINH);
+                    lblTraCuu.setText(loiTai != null
+                            ? "Không thể tra cứu khách. Kiểm tra kết nối hoặc bấm Tra cứu để thử lại."
+                            : ketQua.isEmpty()
+                            ? "Không tìm thấy khách. Thử từ khóa khác hoặc tạo hồ sơ tại trang Khách hàng & xe."
+                            : "Tìm thấy " + ketQua.size() + " khách (tối đa 30). Chọn trong danh sách Khách hàng; có thể nhập thêm để lọc.");
+                    if (cmbKhach.isEnabled() && cmbKhach.isShowing()) {
+                        cmbKhach.requestFocusInWindow();
+                        cmbKhach.showPopup();
+                    }
+                }
+                if (canTimKhach && taiKhoan == SessionNguoiDung.getTaiKhoanHienTai() && !daLuu && !dangLuu) {
+                    canTimKhach = false;
+                    taiKhach();
+                }
+            });
+        }, "tra-cuu-khach-tiep-nhan");
+        luong.setDaemon(true);
+        luong.start();
     }
 
     private void henTimKhach() {
-        if (dangTai || daLuu) {
+        if (dangTai || daLuu || dangLuu) {
             return;
         }
+        lanKhach++;
+        lanXe++;
         cmbKhach.hidePopup();
         dangTai = true;
         cmbKhach.removeAllItems();
@@ -456,32 +492,75 @@ public class PhieuTiepNhanPanel extends JPanel {
     }
 
     private void taiXe() {
+        long lan = ++lanXe;
         cmbXe.removeAllItems();
         cmbXe.setEnabled(false);
         datGoiYChon(cmbXe, "Chọn khách trước khi chọn xe");
-        if (cmbKhach.getSelectedItem() == null) {
-            capNhatHoSo();
+        capNhatHoSo();
+        KhachHang khach = (KhachHang) cmbKhach.getSelectedItem();
+        if (khach == null || dangLuu || daLuu) {
+            canTimXe = false;
             return;
         }
-        try {
-            for (Xe xe : new XeDAO().timKiem((KhachHang) cmbKhach.getSelectedItem(), "")) {
-                cmbXe.addItem(xe);
-            }
-            cmbXe.setSelectedIndex(-1);
-            cmbXe.setEnabled(cmbXe.getItemCount() > 0);
-            datGoiYChon(cmbXe, cmbXe.getItemCount() > 0 ? "Chọn xe của khách" : "Chưa có xe · tạo tại trang Khách hàng & xe");
-            capNhatHoSo();
-        } catch (SQLException | RuntimeException ex) {
-            baoLoi(ex);
+        if (dangTimXe) {
+            canTimXe = true;
+            return;
         }
+        TaiKhoan taiKhoan = SessionNguoiDung.getTaiKhoanHienTai();
+        dangTimXe = true;
+        canTimXe = false;
+        Thread luong = new Thread(() -> {
+            List<Xe> ds = null;
+            Exception loi = null;
+            try {
+                if (taiKhoan != SessionNguoiDung.getTaiKhoanHienTai()) {
+                    throw new IllegalStateException("Phiên đăng nhập đã thay đổi.");
+                }
+                ds = taoXeDAO().timKiem(khach, "");
+            } catch (SQLException | RuntimeException ex) {
+                loi = ex;
+            }
+            List<Xe> ketQua = ds;
+            Exception loiTai = loi;
+            SwingUtilities.invokeLater(() -> {
+                dangTimXe = false;
+                if (lan == lanXe && khach == cmbKhach.getSelectedItem()
+                        && taiKhoan == SessionNguoiDung.getTaiKhoanHienTai() && !dangLuu && !daLuu) {
+                    if (loiTai == null) {
+                        for (Xe xe : ketQua) {
+                            cmbXe.addItem(xe);
+                        }
+                        cmbXe.setSelectedIndex(-1);
+                        cmbXe.setEnabled(!ketQua.isEmpty());
+                        datGoiYChon(cmbXe, ketQua.isEmpty()
+                                ? "Chưa có xe · tạo tại trang Khách hàng & xe" : "Chọn xe của khách");
+                        capNhatHoSo();
+                    } else {
+                        baoLoi(loiTai);
+                    }
+                }
+                if (canTimXe && taiKhoan == SessionNguoiDung.getTaiKhoanHienTai() && !dangLuu && !daLuu) {
+                    canTimXe = false;
+                    taiXe();
+                }
+            });
+        }, "tai-xe-tiep-nhan");
+        luong.setDaemon(true);
+        luong.start();
+    }
+
+    protected KhachHangDAO taoKhachHangDAO() {
+        return new KhachHangDAO();
+    }
+
+    protected XeDAO taoXeDAO() {
+        return new XeDAO();
     }
 
     private void luu() {
         if (daLuu || dangLuu) {
             return;
         }
-        dangLuu = true;
-        btnLuu.setEnabled(false);
         oNhapLoi = null;
         try {
             if (cmbKhach.getSelectedItem() == null) {
@@ -523,42 +602,107 @@ public class PhieuTiepNhanPanel extends JPanel {
             if (!chkXacNhan.isSelected()) {
                 throw loiNhap(chkXacNhan, "Khách chưa xác nhận thông tin tiếp nhận.");
             }
-            PhieuTiepNhan phieu = taoPhieuTiepNhanDAO().luu((Xe) cmbXe.getSelectedItem(), km,
-                    tinhTrang, txaTaiSan.getText(), txaYeuCau.getText(), chkXacNhan.isSelected(), phieuGoc);
-            daLuu = true;
+            Xe xe = (Xe) cmbXe.getSelectedItem();
+            String taiSan = txaTaiSan.getText();
+            String yeuCau = txaYeuCau.getText();
+            PhieuTiepNhan goc = phieuGoc;
+            TaiKhoan taiKhoan = SessionNguoiDung.getTaiKhoanHienTai();
+            dangLuu = true;
+            lanKhach++;
+            lanXe++;
+            canTimKhach = false;
+            canTimXe = false;
             henTraCuu.stop();
-            btnMoi.setVisible(true);
-            revalidate();
-            txtGioNhan.setText(phieu.getThoiGianNhan().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
-            boolean cho = "HANG_CHO".equals(phieu.getTrangThaiPhanCong());
-            lblKetQua.setForeground(cho ? ThemeFlatLaf.MAU_CAM_CHU : ThemeFlatLaf.MAU_CHINH);
-            lblKetQua.setText("<html><b>" + phieu.getMaPhieu() + " · " + anToan(phieu.getXe().getBienSo())
-                    + " · " + anToan(phieu.getKhachHang().getHoTen())
-                    + (cho ? " · Đang xếp hàng chờ kiểm tra</b><br>Dự kiến: "
-                    + phieu.getGioHen().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
-                    + ". Báo giờ ước lượng cho khách; hệ thống tự giao phiếu khi có người rảnh."
-                    : " · Đã giao: " + anToan(phieu.getNhanVienKiemTra().getHoTen())
-                    + "</b><br>Nhân viên kiểm tra đã nhận thông báo mới.") + "</html>");
-            try {
-                sauKhiLuu.accept(phieu);
-            } catch (RuntimeException ex) {
-                // Giao dịch đã thành công: lỗi điều hướng/in không được báo là lỗi lưu.
-                JOptionPane.showMessageDialog(this,
-                        "Phiếu " + phieu.getMaPhieu() + " đã lưu thành công nhưng chưa mở được danh sách/in: "
-                                + ex.getMessage() + ". Vào Hồ sơ tiếp nhận để tìm và in lại, không cần tạo phiếu mới.",
-                        "Phiếu đã lưu", JOptionPane.WARNING_MESSAGE);
-            }
-        } catch (SQLException | RuntimeException ex) {
+            khoaForm(this);
+            Thread luong = new Thread(() -> {
+                PhieuTiepNhan ketQua = null;
+                Exception loi = null;
+                try {
+                    if (taiKhoan != SessionNguoiDung.getTaiKhoanHienTai()) {
+                        throw new IllegalStateException("Phiên đăng nhập đã thay đổi.");
+                    }
+                    ketQua = taoPhieuTiepNhanDAO().luu(xe, km, tinhTrang, taiSan, yeuCau, true, goc);
+                } catch (SQLException | RuntimeException ex) {
+                    loi = ex;
+                }
+                PhieuTiepNhan phieu = ketQua;
+                Exception loiLuu = loi;
+                SwingUtilities.invokeLater(() -> {
+                    dangLuu = false;
+                    moKhoaForm();
+                    if (taiKhoan != SessionNguoiDung.getTaiKhoanHienTai()) {
+                        return;
+                    }
+                    if (loiLuu != null) {
+                        btnLuu.setEnabled(chkXacNhan.isSelected());
+                        baoLoi(loiLuu);
+                        return;
+                    }
+                    daLuu = true;
+                    btnLuu.setEnabled(false);
+                    try {
+                        hienThiDaLuu(phieu);
+                    } catch (RuntimeException ex) {
+                        JOptionPane.showMessageDialog(this, "Phiếu " + phieu.getMaPhieu()
+                                + " đã lưu nhưng chưa hiển thị được kết quả: " + ex.getMessage()
+                                + ". Vào Hồ sơ tiếp nhận để tìm lại, không cần tạo phiếu mới.",
+                                "Phiếu đã lưu", JOptionPane.WARNING_MESSAGE);
+                    }
+                });
+            }, "luu-phieu-tiep-nhan");
+            luong.setDaemon(true);
+            luong.start();
+        } catch (RuntimeException ex) {
             baoLoi(ex);
             if (oNhapLoi != null) {
                 oNhapLoi.scrollRectToVisible(new java.awt.Rectangle(0, 0, oNhapLoi.getWidth(), oNhapLoi.getHeight()));
                 oNhapLoi.requestFocusInWindow();
             }
         }
-        finally {
-            dangLuu = false;
-            btnLuu.setEnabled(!daLuu && chkXacNhan.isSelected());
+    }
+
+    private void hienThiDaLuu(PhieuTiepNhan phieu) {
+        daLuu = true;
+        henTraCuu.stop();
+        btnMoi.setVisible(true);
+        revalidate();
+        txtGioNhan.setText(phieu.getThoiGianNhan().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+        boolean cho = "HANG_CHO".equals(phieu.getTrangThaiPhanCong());
+        lblKetQua.setForeground(cho ? ThemeFlatLaf.MAU_CAM_CHU : ThemeFlatLaf.MAU_CHINH);
+        lblKetQua.setText("<html><b>" + phieu.getMaPhieu() + " · " + anToan(phieu.getXe().getBienSo())
+                + " · " + anToan(phieu.getKhachHang().getHoTen())
+                + (cho ? " · Đang xếp hàng chờ kiểm tra</b><br>Dự kiến: "
+                + phieu.getGioHen().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+                + ". Báo giờ ước lượng cho khách; hệ thống tự giao phiếu khi có người rảnh."
+                : " · Đã giao: " + anToan(phieu.getNhanVienKiemTra().getHoTen())
+                + "</b><br>Nhân viên kiểm tra đã nhận thông báo mới.") + "</html>");
+        try {
+            sauKhiLuu.accept(phieu);
+        } catch (RuntimeException ex) {
+            // Giao dịch đã thành công: lỗi điều hướng/in không được báo là lỗi lưu.
+            JOptionPane.showMessageDialog(this,
+                    "Phiếu " + phieu.getMaPhieu() + " đã lưu thành công nhưng chưa mở được danh sách/in: "
+                            + ex.getMessage() + ". Vào Hồ sơ tiếp nhận để tìm và in lại, không cần tạo phiếu mới.",
+                    "Phiếu đã lưu", JOptionPane.WARNING_MESSAGE);
         }
+        btnLuu.setEnabled(false);
+    }
+
+    private void khoaForm(java.awt.Container khung) {
+        for (java.awt.Component o : khung.getComponents()) {
+            trangThaiTruocLuu.put(o, o.isEnabled());
+            o.setEnabled(false);
+            if (o instanceof java.awt.Container con) {
+                khoaForm(con);
+            }
+        }
+    }
+
+    private void moKhoaForm() {
+        for (java.util.Map.Entry<java.awt.Component, Boolean> o : trangThaiTruocLuu.entrySet()) {
+            o.getKey().setEnabled(o.getValue());
+        }
+        trangThaiTruocLuu.clear();
     }
 
     /** Cho phép kiểm thử luồng lưu trên EDT bằng DAO giả, không ghi dữ liệu thật. */
@@ -572,7 +716,7 @@ public class PhieuTiepNhanPanel extends JPanel {
     }
 
     private void phieuMoi() {
-        if (!daLuu) {
+        if (!daLuu || dangLuu) {
             return;
         }
         datLaiForm();
@@ -580,6 +724,13 @@ public class PhieuTiepNhanPanel extends JPanel {
 
     /** Trả về form trống cho cả phiếu chưa lưu, đã lưu và lượt xe quay lại. */
     private void datLaiForm() {
+        if (dangLuu) {
+            return;
+        }
+        lanKhach++;
+        lanXe++;
+        canTimKhach = false;
+        canTimXe = false;
         phieuGoc = null;
         oNhapLoi = null;
         lblPhieuGoc.setText(" ");
@@ -619,6 +770,9 @@ public class PhieuTiepNhanPanel extends JPanel {
 
     /** Mở màn hình tiếp nhận xe mới, tự đặt lại nếu trước đó đang mở luồng xe quay lại hoặc đã lưu. */
     public boolean moTiepNhanMoi() {
+        if (dangLuu) {
+            return false;
+        }
         if (phieuGoc != null) {
             if (!daLuu && (!txtKm.getText().isBlank() || !txaYeuCau.getText().isBlank()
                     || !txaTaiSan.getText().isBlank() || !txaTinhTrang.getText().isBlank())
@@ -637,6 +791,9 @@ public class PhieuTiepNhanPanel extends JPanel {
 
     /** Mở lượt mới từ xe/lịch sử; hỏi trước khi thay một phiếu còn đang nhập. */
     public boolean moTiepNhan(Xe xe, PhieuTiepNhan goc) {
+        if (dangLuu) {
+            return false;
+        }
         if (!daLuu && (!txtKm.getText().isBlank() || !txaYeuCau.getText().isBlank()
                 || !txaTaiSan.getText().isBlank() || !txaTinhTrang.getText().isBlank() || cmbXe.getSelectedItem() != null)
                 && JOptionPane.showConfirmDialog(this, "Bỏ phiếu chưa lưu để mở lượt tiếp nhận khác?", "Phiếu đang nhập",
