@@ -419,6 +419,8 @@ public final class QuoteServiceDurationSmoke {
         @Override protected void thongBao(String message) { messages.add(message); }
     }
     private static final class FakeQuote extends BaoGiaDAO {
+        @Override public List<entity.PhanCongDichVu> layPhanCongBaoGia(String id) { return List.of(); }
+        @Override public List<entity.PhanCongDichVu> layPhanCongPhatSinh(String id) { return List.of(); }
         int saves; int savedMinutes; List<Snapshot> savedRows;
         List<DichVu> catalog = List.of();
         @Override public List<DichVu> layDichVu() { return catalog; }
@@ -578,7 +580,14 @@ public final class QuoteServiceDurationSmoke {
     private static JButton add(Object p) throws Exception { return (JButton) get(p, "btnThemDichVu"); }
     private static JLabel label(Object p, String name) throws Exception { return (JLabel) get(p, name); }
     private static JLabel ref(Object p) throws Exception { return label(p, "lblTongThoiGianDichVu"); }
-    private static String money(Object p) throws Exception { return label(p, "lblTong").getText(); }
+    private static String money(Object p) throws Exception {
+        StringBuilder text = new StringBuilder();
+        for (String name : List.of("lblPhamViTong", "lblTruocThue", "lblVAT", "lblTieuDeTong", "lblTong", "lblGhiChuTong")) {
+            JLabel label = label(p, name);
+            if (label.isVisible()) text.append(name).append('=').append(label.getText()).append('\n');
+        }
+        return text.toString();
+    }
     private static Object get(Object target, String name) throws Exception { return field(target, name).get(target); }
     private static void set(Object target, String name, Object value) throws Exception { field(target, name).set(target, value); }
     private static Field field(Object target, String name) throws Exception {

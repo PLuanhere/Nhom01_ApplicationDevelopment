@@ -9,6 +9,7 @@ import entity.ChiTietBaoGia;
 import entity.DichVu;
 import entity.HoSoLeTan;
 import entity.HoSoPhatSinh;
+import entity.PhanCongDichVu;
 import entity.VatTuPhatSinh;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -84,6 +85,8 @@ public class BaoGiaPanel extends JPanel {
     // Bảng chính chỉ chiếu các dòng dịch vụ; dữ liệu lưu vẫn gồm công và vật tư.
     private final List<Integer> chiSoDichVu = new ArrayList<>();
     private final List<DichVu> danhSachDichVu = new ArrayList<>();
+    private final List<PhanCongDichVu> phanCongDichVu = new ArrayList<>();
+    private boolean loiTaiPhanCong;
     private final JTextField txtTimDichVu = ThemeFlatLaf.taoOTimKiem("Tìm mã hoặc tên dịch vụ đã thêm…", 22);
     private final JComboBox<String> cmbNhomDichVu = new JComboBox<>(new String[] {"Tất cả nhóm"});
     private boolean dangNapNhomDichVu;
@@ -96,7 +99,14 @@ public class BaoGiaPanel extends JPanel {
     private final JLabel lblGhiChuThoiGian = new JLabel("Tự cập nhật khi thêm/xóa/đổi SL dịch vụ; có thể sửa tay. Giá trị trong ô được lưu.");
     private final JTextArea txaKetQuaKiemTra = new JTextArea(3, 40);
     private final JLabel lblHoSo = new JLabel("Chưa chọn hồ sơ");
-    private final JLabel lblTong = new JLabel("Tổng tiền: 0 đ");
+    private final JLabel lblTong = new JLabel("0 đ", JLabel.RIGHT);
+    private final JLabel lblPhamViTong = new JLabel("Báo giá");
+    private final JLabel lblTruocThue = new JLabel("Trước thuế: 0 đ");
+    private final JLabel lblVAT = new JLabel("Tiền VAT: 0 đ");
+    private final JLabel lblTieuDeTong = new JLabel("TỔNG CỘNG", JLabel.RIGHT);
+    private final JLabel lblGhiChuTong = new JLabel("Đã gồm VAT", JLabel.RIGHT);
+    private final TheBoGocPanel pnlTongTien = new TheBoGocPanel(new BorderLayout(20, 0), 8,
+            ThemeFlatLaf.MAU_CHINH_NHE, ThemeFlatLaf.MAU_CHINH_VIEN);
     private final JLabel lblBuoc = new JLabel();
     private final DefaultTableModel mauDong = new DefaultTableModel(new String[] { "Duyệt", "Mã dịch vụ", "Dịch vụ", "Thao tác", "SL", "ĐVT", "Giá công", "VAT công", "Tổng DV + VT", "TG tham khảo" }, 0) {
         private static final long serialVersionUID = 1L;
@@ -241,7 +251,7 @@ public class BaoGiaPanel extends JPanel {
         tblDong.putClientProperty("Table.showCellFocusIndicator", Boolean.FALSE);
         tblDong.setRowHeight(54);
         // Cột ngắn không giãn chiếm chỗ của tên hạng mục và dịch vụ đi kèm.
-        int[][] kichThuocCot = {{52, 52, 52}, {72, 90, 112}, {96, 240, Integer.MAX_VALUE},
+        int[][] kichThuocCot = {{52, 52, 52}, {72, 90, 112}, {176, 240, Integer.MAX_VALUE},
                 {184, 216, 244}, {88, 88, 88}, {36, 46, 50},
                 {92, 130, 180}, {66, 76, 86}, {104, 144, 190}, {96, 108, 128}};
         for (int i = 0; i < kichThuocCot.length; i++) {
@@ -269,6 +279,7 @@ public class BaoGiaPanel extends JPanel {
             }
         });
         tblDong.getColumnModel().getColumn(2).setCellRenderer(new NoiDungDongRenderer(true));
+        tblDong.getColumnModel().getColumn(2).setHeaderValue("Dịch vụ / Phụ trách");
         tblDong.getColumnModel().getColumn(3).setCellRenderer(new ThaoTacDongRenderer());
         tblDong.getColumnModel().getColumn(3).setCellEditor(new ThaoTacDongEditor());
         // Không hiển thị cột Duyệt; giữ trạng thái trong model để bảo toàn dữ liệu chứng từ.
@@ -440,6 +451,7 @@ public class BaoGiaPanel extends JPanel {
         private static final long serialVersionUID = 1L;
         private final JLabel lblAnh = new JLabel();
         private final JTextArea txaNoiDung = new JTextArea();
+        private final JTextArea txaPhanCong = new JTextArea();
         private final boolean hienAnh;
 
         NoiDungDongRenderer(boolean hienAnh) {
@@ -451,16 +463,25 @@ public class BaoGiaPanel extends JPanel {
             txaNoiDung.setEditable(false);
             txaNoiDung.setOpaque(false);
             txaNoiDung.setBorder(null);
+            txaPhanCong.setLineWrap(true);
+            txaPhanCong.setWrapStyleWord(true);
+            txaPhanCong.setEditable(false);
+            txaPhanCong.setOpaque(false);
+            txaPhanCong.setBorder(BorderFactory.createEmptyBorder(3, 0, 0, 0));
             add(lblAnh, BorderLayout.WEST);
             // Text giữ chiều cao theo nội dung, không bị kéo giãn và dính lên đầu ô.
             JPanel pnlChu = new JPanel(new GridBagLayout());
             pnlChu.setOpaque(false);
             GridBagConstraints gc = new GridBagConstraints();
+            gc.gridx = 0;
+            gc.gridy = 0;
             gc.weightx = 1;
             gc.weighty = 1;
             gc.fill = GridBagConstraints.HORIZONTAL;
             gc.anchor = GridBagConstraints.CENTER;
             pnlChu.add(txaNoiDung, gc);
+            gc.gridy = 1;
+            pnlChu.add(txaPhanCong, gc);
             add(pnlChu, BorderLayout.CENTER);
         }
 
@@ -471,8 +492,21 @@ public class BaoGiaPanel extends JPanel {
             txaNoiDung.setFont(table.getFont());
             txaNoiDung.setForeground(selected ? table.getSelectionForeground() : table.getForeground());
             setBackground(selected ? table.getSelectionBackground() : table.getBackground());
-            setToolTipText(noiDung);
             int i = viTriDuLieu(table.convertRowIndexToModel(row));
+            ChiTietBaoGia dichVu = i < 0 ? null : cacDong.get(i);
+            String phuTrach = dichVu == null ? "" : phuTrachDichVu(dichVu);
+            txaPhanCong.setText(phuTrach);
+            txaPhanCong.setFont(ThemeFlatLaf.FONT_CHU_NHO);
+            txaPhanCong.setForeground(selected ? table.getSelectionForeground() : ThemeFlatLaf.MAU_CHU_PHU);
+            txaPhanCong.getAccessibleContext().setAccessibleName(phuTrach);
+            getAccessibleContext().setAccessibleName(noiDung + " · " + phuTrach);
+            String goiY = noiDung + (dichVu == null ? "" : "\n" + chiTietPhanCong(dichVu));
+            // Tên dịch vụ/nhân viên là dữ liệu, không phải HTML thực thi trong tooltip.
+            String tooltip = "<html><body width='360'>" + goiY.replace("&", "&amp;").replace("<", "&lt;")
+                    .replace(">", "&gt;").replace("\n", "<br>") + "</body></html>";
+            setToolTipText(tooltip);
+            txaNoiDung.setToolTipText(tooltip);
+            txaPhanCong.setToolTipText(tooltip);
             boolean vatTu = i >= 0 && cacDong.get(i).getPhuTung() != null;
             setBorder(BorderFactory.createEmptyBorder(6, hienAnh && vatTu ? 26 : 8, 6, 8));
             if (hienAnh && !vatTu) txaNoiDung.setFont(table.getFont().deriveFont(java.awt.Font.BOLD));
@@ -485,7 +519,11 @@ public class BaoGiaPanel extends JPanel {
             txaNoiDung.setSize(rongChu, Integer.MAX_VALUE);
             int caoChu = txaNoiDung.getPreferredSize().height;
             txaNoiDung.setPreferredSize(new Dimension(rongChu, caoChu));
-            setPreferredSize(new Dimension(0, Math.max(p == null ? 0 : 40, caoChu) + 12));
+            txaPhanCong.setPreferredSize(null);
+            txaPhanCong.setSize(rongChu, Integer.MAX_VALUE);
+            int caoPhanCong = txaPhanCong.getPreferredSize().height;
+            txaPhanCong.setPreferredSize(new Dimension(rongChu, caoPhanCong));
+            setPreferredSize(new Dimension(0, Math.max(p == null ? 0 : 40, caoChu + caoPhanCong) + 12));
             return this;
         }
     }
@@ -642,10 +680,7 @@ public class BaoGiaPanel extends JPanel {
         lblGhiChuThoiGian.setBorder(BorderFactory.createEmptyBorder(0, 7, 4, 0));
         pnlThoiGian.add(lblGhiChuThoiGian, BorderLayout.SOUTH);
         pnlTong.add(pnlThoiGian, BorderLayout.CENTER);
-        lblTong.setFont(ThemeFlatLaf.FONT_CHU_DAM);
-        lblTong.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeFlatLaf.MAU_VIEN),
-                BorderFactory.createEmptyBorder(7, 0, 0, 0)));
-        pnlTong.add(lblTong, BorderLayout.SOUTH);
+        pnlTong.add(taoKhoiTongTien(), BorderLayout.SOUTH);
         pnlBang.add(pnlTong, BorderLayout.SOUTH);
         pnlNut.setOpaque(false);
         pnlNut.add(btnDieuChinh);
@@ -871,8 +906,8 @@ public class BaoGiaPanel extends JPanel {
         try {
             phatSinhDangMo = ps;
             dangNhapGia = "CHO_KHACH_DUYET".equals(ps.trangThai());
+            xoaDongKhiMoHoSo();
             napDanhSachDichVu(dichVu);
-            cacDong.clear();
             if (!("DA_DONG_Y".equals(ps.trangThai()) && !ps.daLienKet())) {
                 if (ps.dichVu() != null) {
                     cacDong.add(new ChiTietBaoGia("PS-DV", null, ps.dichVu(), null, ps.dichVu().getTenDichVu(),
@@ -895,6 +930,7 @@ public class BaoGiaPanel extends JPanel {
             ((JLabel) ((BorderLayout) pnlKetQuaKiemTra.getLayout()).getLayoutComponent(BorderLayout.NORTH))
                     .setText("Nội dung đề xuất phát sinh · chỉ đọc");
             coThayDoi = false;
+            napPhanCong();
             doiCheDo();
             if (dangNhapGia && ps.soPhut() <= 0 && ps.dichVu() != null) capNhatThoiGianTheoDichVu();
             boThe.show(pnlThe, "CT");
@@ -904,36 +940,135 @@ public class BaoGiaPanel extends JPanel {
     }
 
     private void hienChiTiet() throws SQLException {
-            cacDong.clear();
+        xoaDongKhiMoHoSo();
         duocChon.clear();
-            if (daDoc != null) {
-                cacDong.addAll(daDoc.getChiTiet());
-                for (ChiTietBaoGia d : cacDong) {
+        if (daDoc != null) {
+            cacDong.addAll(daDoc.getChiTiet());
+            for (ChiTietBaoGia d : cacDong) {
                 if (d.isDaChon()) {
                     duocChon.add(d.getMaChiTiet());
                 }
             }
-            }
+        }
         napDanhSachDichVu(dao.layDichVu());
-            txtThoiGian.setText(daDoc == null ? "0" : String.valueOf(daDoc.getThoiGianDuKienPhut()));
-            lblHoSo.setText(baoCao.getPhieu().getMaPhieu() + " · " + baoCao.getPhieu().getXe().getBienSo()
-                    + " · " + baoCao.getPhieu().getKhachHang().getHoTen() + (daDoc == null ? " · Bản mới" : " · " + daDoc.getMaBaoGia()));
-            StringBuilder noiDung = new StringBuilder(baoCao.getHienTrang());
-            if (!baoCao.getKetLuanChung().isBlank()) {
-                noiDung.append("\nKết luận kiểm tra: ").append(baoCao.getKetLuanChung());
-            }
-            for (entity.ChiTietKiemTra ct : baoCao.getHangMuc()) {
-                String tt = ct.getTrangThai() == entity.ChiTietKiemTra.TrangThai.CAN_THAY ? "Cần thay"
-                        : (ct.getTrangThai() == entity.ChiTietKiemTra.TrangThai.CAN_SUA ? "Cần sửa"
-                                : (ct.getTrangThai() == entity.ChiTietKiemTra.TrangThai.CHUA_KIEM_TRA ? "Chưa kiểm tra" : "Bình thường"));
-                noiDung.append("\n- ").append(ct.getTen()).append(" [").append(tt).append("]: ").append(ct.getGhiChu());
-            }
-            txaKetQuaKiemTra.setText(noiDung.toString());
+        napPhanCong();
+        txtThoiGian.setText(daDoc == null ? "0" : String.valueOf(daDoc.getThoiGianDuKienPhut()));
+        lblHoSo.setText(baoCao.getPhieu().getMaPhieu() + " · " + baoCao.getPhieu().getXe().getBienSo()
+                + " · " + baoCao.getPhieu().getKhachHang().getHoTen() + (daDoc == null ? " · Bản mới" : " · " + daDoc.getMaBaoGia()));
+        StringBuilder noiDung = new StringBuilder(baoCao.getHienTrang());
+        if (!baoCao.getKetLuanChung().isBlank()) {
+            noiDung.append("\nKết luận kiểm tra: ").append(baoCao.getKetLuanChung());
+        }
+        for (entity.ChiTietKiemTra ct : baoCao.getHangMuc()) {
+            String tt = ct.getTrangThai() == entity.ChiTietKiemTra.TrangThai.CAN_THAY ? "Cần thay"
+                    : (ct.getTrangThai() == entity.ChiTietKiemTra.TrangThai.CAN_SUA ? "Cần sửa"
+                            : (ct.getTrangThai() == entity.ChiTietKiemTra.TrangThai.CHUA_KIEM_TRA ? "Chưa kiểm tra" : "Bình thường"));
+            noiDung.append("\n- ").append(ct.getTen()).append(" [").append(tt).append("]: ").append(ct.getGhiChu());
+        }
+        txaKetQuaKiemTra.setText(noiDung.toString());
         txaKetQuaKiemTra.setCaretPosition(0);
-            coThayDoi = false;
+        coThayDoi = false;
         doiCheDo();
         veDong();
         boThe.show(pnlThe, "CT");
+    }
+
+    /** Xóa projection cũ trước khi bộ lọc phát sự kiện trong lúc mở hồ sơ ít dòng hơn. */
+    private void xoaDongKhiMoHoSo() {
+        dangVe = true;
+        try {
+            mauDong.setRowCount(0);
+            chiSoDichVu.clear();
+            cacDong.clear();
+        } finally {
+            dangVe = false;
+        }
+    }
+
+    /** Đọc phân công thật một lần khi mở/làm mới chứng từ, không truy vấn trong renderer. */
+    private void napPhanCong() {
+        phanCongDichVu.clear();
+        loiTaiPhanCong = false;
+        try {
+            if (phatSinhDangMo != null) {
+                if ("DA_DONG_Y".equals(phatSinhDangMo.trangThai()) && phatSinhDangMo.daLienKet()) {
+                    phanCongDichVu.addAll(dao.layPhanCongPhatSinh(phatSinhDangMo.maPhatSinh()));
+                }
+            } else if (baoGiaDaChot()) {
+                phanCongDichVu.addAll(dao.layPhanCongBaoGia(daDoc.getMaBaoGia()));
+            }
+        } catch (SQLException | RuntimeException ex) {
+            phanCongDichVu.clear();
+            loiTaiPhanCong = true;
+        }
+    }
+
+    private boolean daChotPhanCong() {
+        return phatSinhDangMo != null ? "DA_DONG_Y".equals(phatSinhDangMo.trangThai())
+                : baoGiaDaChot();
+    }
+
+    private boolean baoGiaDaChot() {
+        if (daDoc == null) return false;
+        return "DA_DUYET_TOAN_PHAN".equals(daDoc.getTrangThai())
+                || "DA_DUYET_MOT_PHAN".equals(daDoc.getTrangThai())
+                || "DA_CHOT".equals(daDoc.getTrangThai());
+    }
+
+    private boolean khongThucHien(ChiTietBaoGia dong) {
+        if (phatSinhDangMo != null) return "TU_CHOI".equals(phatSinhDangMo.trangThai());
+        return daDoc != null && ("TU_CHOI".equals(daDoc.getTrangThai())
+                || baoGiaDaChot() && !dong.isDaChon());
+    }
+
+    private List<PhanCongDichVu> phanCongCua(ChiTietBaoGia dong) {
+        List<PhanCongDichVu> ketQua = new ArrayList<>();
+        if (dong.getDichVu() == null) return ketQua;
+        for (PhanCongDichVu pc : phanCongDichVu) {
+            if (dong.getDichVu().equals(pc.dichVu())) ketQua.add(pc);
+        }
+        return ketQua;
+    }
+
+    private String tenTrangThaiPhanCong(PhanCongDichVu pc) {
+        String trangThaiSua = pc.trangThaiSua() == null ? "" : pc.trangThaiSua();
+        return switch (trangThaiSua) {
+            case "HOAN_THANH" -> "Hoàn thành";
+            case "DANG_SUA" -> "Đang sửa";
+            case "CAN_SUA_LAI" -> "Cần sửa lại";
+            default -> "HANG_CHO".equals(pc.trangThaiPhanCong()) ? "Hàng chờ"
+                    : "DA_GIAO".equals(pc.trangThaiPhanCong()) ? "Đã giao" : "Chưa rõ trạng thái";
+        };
+    }
+
+    private String phuTrachDichVu(ChiTietBaoGia dong) {
+        if (!dangNhapGia && khongThucHien(dong)) return "Phụ trách: Không thực hiện";
+        if (dangNhapGia || !daChotPhanCong()) return "Phụ trách: Tự phân sau khi chốt";
+        if (loiTaiPhanCong) return "Phụ trách: Không tải được phân công";
+        List<String> ketQua = new ArrayList<>();
+        for (PhanCongDichVu pc : phanCongCua(dong)) {
+            String tho = pc.thoThucHien() == null ? "Chưa có thợ"
+                    : pc.thoThucHien().getHoTen() + " (" + pc.thoThucHien().getMaNhanVien() + ")";
+            ketQua.add("Phụ trách: " + tho + " · " + tenTrangThaiPhanCong(pc));
+        }
+        return ketQua.isEmpty() ? "Phụ trách: Chưa có dữ liệu phân công" : String.join("\n", ketQua);
+    }
+
+    private String chiTietPhanCong(ChiTietBaoGia dong) {
+        StringBuilder noiDung = new StringBuilder(phuTrachDichVu(dong));
+        if (dong.getDichVu() != null && dong.getDichVu().getKyNang() != null) {
+            noiDung.append("\nKỹ năng yêu cầu: ").append(dong.getDichVu().getKyNang().getTenKyNang());
+        }
+        if (!dangNhapGia && daChotPhanCong() && !khongThucHien(dong) && !loiTaiPhanCong) {
+            java.time.format.DateTimeFormatter dinhDang = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+            for (PhanCongDichVu pc : phanCongCua(dong)) {
+                noiDung.append("\nHạng mục: ").append(pc.maChiTietSC());
+                if (pc.kyNangYeuCau() != null) noiDung.append(" · Kỹ năng: ").append(pc.kyNangYeuCau().getTenKyNang());
+                if (pc.batDau() != null) noiDung.append("\nBắt đầu dự kiến: ").append(dinhDang.format(pc.batDau()));
+                if (pc.xong() != null) noiDung.append("\nHoàn tất dự kiến: ").append(dinhDang.format(pc.xong()));
+            }
+        }
+        return noiDung.toString();
     }
 
     private void doiCheDo() {
@@ -1429,11 +1564,46 @@ public class BaoGiaPanel extends JPanel {
         capNhatTong();
     }
 
+    private JPanel taoKhoiTongTien() {
+        pnlTongTien.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+        JPanel pnlChiTietTien = new JPanel(new java.awt.GridLayout(3, 1, 0, 3));
+        pnlChiTietTien.setOpaque(false);
+        lblPhamViTong.setFont(ThemeFlatLaf.FONT_CHU_DAM);
+        lblPhamViTong.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
+        for (JLabel lbl : List.of(lblTruocThue, lblVAT)) {
+            lbl.setFont(ThemeFlatLaf.FONT_CHU_THUONG.deriveFont(13f));
+            lbl.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
+        }
+        pnlChiTietTien.add(lblPhamViTong);
+        pnlChiTietTien.add(lblTruocThue);
+        pnlChiTietTien.add(lblVAT);
+        JPanel pnlThanhTien = new JPanel(new BorderLayout(0, 3));
+        pnlThanhTien.setOpaque(false);
+        lblTieuDeTong.setFont(ThemeFlatLaf.FONT_CHU_DAM);
+        lblTieuDeTong.setForeground(ThemeFlatLaf.MAU_CHINH);
+        lblTong.setFont(ThemeFlatLaf.FONT_CHU_DAM.deriveFont(24f));
+        lblTong.setForeground(ThemeFlatLaf.MAU_CHINH);
+        lblTong.getAccessibleContext().setAccessibleName("Tổng cộng báo giá");
+        lblGhiChuTong.setFont(ThemeFlatLaf.FONT_CHU_NHO);
+        lblGhiChuTong.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
+        pnlThanhTien.add(lblTieuDeTong, BorderLayout.NORTH);
+        pnlThanhTien.add(lblTong, BorderLayout.CENTER);
+        pnlThanhTien.add(lblGhiChuTong, BorderLayout.SOUTH);
+        pnlTongTien.add(pnlChiTietTien, BorderLayout.CENTER);
+        pnlTongTien.add(pnlThanhTien, BorderLayout.EAST);
+        return pnlTongTien;
+    }
+
     private void capNhatTong() {
-        if (phatSinhDangMo != null) {
-            lblTong.setText(dangNhapGia ? "Dự tính theo VAT danh mục hiện tại · " + GiaoDienBaoGia.tongTien(cacDong)
-                    : "Giá đã lưu chưa VAT: " + GiaoDienBaoGia.tien(phatSinhDangMo.tongTien())
-                            + " · Không có snapshot VAT; hóa đơn chốt VAT độc lập.");
+        if (phatSinhDangMo != null && !dangNhapGia) {
+            // Phát sinh cũ không có snapshot VAT: không suy ra thuế từ danh mục hiện tại.
+            lblTong.setText(GiaoDienBaoGia.tien(phatSinhDangMo.tongTien()));
+            lblPhamViTong.setText("Phát sinh đã lưu");
+            lblTieuDeTong.setText("TỔNG ĐÃ LƯU (CHƯA VAT)");
+            lblGhiChuTong.setText("<html><div style='text-align:right'>Không có snapshot VAT;<br>hóa đơn chốt VAT độc lập.</div></html>");
+            lblTruocThue.setVisible(false);
+            lblVAT.setVisible(false);
+            lblTong.getAccessibleContext().setAccessibleName("Tổng phát sinh đã lưu chưa VAT: " + lblTong.getText());
             return;
         }
         List<ChiTietBaoGia> dongChon = new ArrayList<>();
@@ -1442,7 +1612,19 @@ public class BaoGiaPanel extends JPanel {
                 dongChon.add(d);
             }
         }
-        lblTong.setText((dangNhapGia ? "Báo giá · " : "Khách duyệt · ") + GiaoDienBaoGia.tongTien(dongChon));
+        GiaoDienBaoGia.TongTien tien = GiaoDienBaoGia.tinhTongTien(dongChon);
+        lblTruocThue.setText("Trước thuế: " + GiaoDienBaoGia.tien(tien.truocThue()));
+        lblVAT.setText("Tiền VAT: " + GiaoDienBaoGia.tien(tien.vat()));
+        lblTong.setText(GiaoDienBaoGia.tien(tien.tong()));
+        lblTruocThue.setVisible(true);
+        lblVAT.setVisible(true);
+        boolean phatSinh = phatSinhDangMo != null;
+        lblPhamViTong.setText(phatSinh ? "Dự tính phát sinh" : dangNhapGia ? "Báo giá" : "Khách duyệt");
+        lblTieuDeTong.setText(dangNhapGia ? "TỔNG CỘNG" : "TỔNG KHÁCH DUYỆT");
+        lblGhiChuTong.setText(phatSinh ? "VAT theo danh mục hiện tại" : "Đã gồm VAT");
+        String moTaTong = phatSinh ? "Tổng dự tính phát sinh theo VAT danh mục hiện tại"
+                : dangNhapGia ? "Tổng cộng báo giá đã gồm VAT" : "Tổng khách duyệt đã gồm VAT";
+        lblTong.getAccessibleContext().setAccessibleName(moTaTong + ": " + lblTong.getText());
     }
 
     private void luu() {
@@ -1476,6 +1658,7 @@ public class BaoGiaPanel extends JPanel {
             }
             dangNhapGia = false;
             coThayDoi = false;
+            napPhanCong();
             doiCheDo();
             lblHoSo.setText(b.getMaBaoGia() + " · " + b.getPhieuTiepNhan().getXe().getBienSo());
             sauKhiLuu.run();
@@ -1561,6 +1744,7 @@ public class BaoGiaPanel extends JPanel {
             }
             dangNhapGia = false;
             coThayDoi = false;
+            napPhanCong();
             doiCheDo();
             sauKhiLuu.run();
             JTextArea txa = new JTextArea(String.join("\n\n", ketQua), Math.min(12, ketQua.size() * 2), 65);
@@ -1637,7 +1821,8 @@ public class BaoGiaPanel extends JPanel {
             }
             String cauHoi = tuChoi ? "Ghi nhận khách từ chối toàn bộ phát sinh?"
                     : "Khách đồng ý giá phát sinh đã lưu chưa VAT: " + GiaoDienBaoGia.tien(phatSinhDangMo.tongTien())
-                            + "\n" + lblTong.getText() + "\nVAT hóa đơn được rà soát độc lập khi lập."
+                            + "\nDự tính theo VAT danh mục hiện tại · " + GiaoDienBaoGia.tongTien(cacDong)
+                            + "\nVAT hóa đơn được rà soát độc lập khi lập."
                             + "\nHệ thống sẽ giữ vật tư và tự phân thợ. Báo giá gốc được giữ nguyên. Tiếp tục?";
             if (!xacNhanPhatSinh(cauHoi)) return;
             String ketQua = phatSinhDAO.quyetDinh(phatSinhDangMo, !tuChoi, "");

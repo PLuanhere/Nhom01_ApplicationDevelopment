@@ -476,7 +476,9 @@ public final class QuoteServiceSearchSmoke {
                         && table(p).getValueAt(table(p).getSelectedRow(), 0).equals("BATCH-A"),
                 "Batch clears restrictive filters and selects first added service");
         check(referenceMinutes(p) == 14 * 30 + 60 && minutes(p).equals("480") && dirty(p)
-                        && total(p).equals("Báo giá · " + GiaoDienBaoGia.tongTien(rows(p))),
+                        && ((JLabel) get(p, "lblTong")).getText().equals(GiaoDienBaoGia.tien(
+                                GiaoDienBaoGia.tinhTongTien(rows(p)).tong()))
+                        && ((JLabel) get(p, "lblPhamViTong")).getText().equals("Báo giá"),
                 "Batch recomputes full money/reference and auto duration including hidden rows");
         ((JTextField) get(p, "txtThoiGian")).setText("137");
         call(p, "luu");
@@ -550,6 +552,8 @@ public final class QuoteServiceSearchSmoke {
     }
 
     private static final class FakeDAO extends BaoGiaDAO {
+        @Override public List<entity.PhanCongDichVu> layPhanCongBaoGia(String id) { return List.of(); }
+        @Override public List<entity.PhanCongDichVu> layPhanCongPhatSinh(String id) { return List.of(); }
         int stockChecks;
         int saves;
         int savedMinutes;
@@ -895,7 +899,14 @@ public final class QuoteServiceSearchSmoke {
     private static JTable table(Object p) throws Exception { return (JTable) get(p, "tblDong"); }
     private static JTextField search(Object p) throws Exception { return (JTextField) get(p, "txtTimDichVu"); }
     private static JButton add(Object p) throws Exception { return (JButton) get(p, "btnThemDichVu"); }
-    private static String total(Object p) throws Exception { return ((JLabel) get(p, "lblTong")).getText(); }
+    private static String total(Object p) throws Exception {
+        StringBuilder text = new StringBuilder();
+        for (String name : List.of("lblPhamViTong", "lblTruocThue", "lblVAT", "lblTieuDeTong", "lblTong", "lblGhiChuTong")) {
+            JLabel label = (JLabel) get(p, name);
+            if (label.isVisible()) text.append(name).append('=').append(label.getText()).append('\n');
+        }
+        return text.toString();
+    }
     private static String result(Object p) throws Exception { return ((JLabel) get(p, "lblKetQuaDichVu")).getText(); }
     private static String minutes(Object p) throws Exception { return ((JTextField) get(p, "txtThoiGian")).getText(); }
     private static JLabel reference(Object p) throws Exception { return (JLabel) get(p, "lblTongThoiGianDichVu"); }

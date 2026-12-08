@@ -43,8 +43,10 @@ public final class GiaoDienBaoGia {
     public static String tien(long so) {
         return String.format(java.util.Locale.forLanguageTag("vi-VN"), "%,d đ", so);
     }
-    /** Chỉ định dạng tổng từ tiền từng dòng đã được entity làm tròn. */
-    public static String tongTien(java.util.List<entity.ChiTietBaoGia> cacDong) {
+    public record TongTien(long truocThue, long vat, long tong) { }
+
+    /** Chỉ cộng tiền từng dòng đã được entity làm tròn, dùng chung cho các cách hiển thị. */
+    public static TongTien tinhTongTien(java.util.List<entity.ChiTietBaoGia> cacDong) {
         long truocThue = 0;
         long vat = 0;
         long tong = 0;
@@ -53,7 +55,12 @@ public final class GiaoDienBaoGia {
             vat = Math.addExact(vat, d.getTienVAT());
             tong = Math.addExact(tong, d.getThanhTien());
         }
-        return "Trước thuế: " + tien(truocThue) + " · VAT: " + tien(vat) + " · Tổng: " + tien(tong);
+        return new TongTien(truocThue, vat, tong);
+    }
+
+    public static String tongTien(java.util.List<entity.ChiTietBaoGia> cacDong) {
+        TongTien tien = tinhTongTien(cacDong);
+        return "Trước thuế: " + tien(tien.truocThue()) + " · VAT: " + tien(tien.vat()) + " · Tổng: " + tien(tien.tong());
     }
 
     public static String thueSuat(long so) {

@@ -8,6 +8,7 @@ import entity.DichVu;
 import entity.KhachHang;
 import entity.KyNang;
 import entity.NhanVien;
+import entity.PhanCongDichVu;
 import entity.PhieuTiepNhan;
 import entity.PhuTung;
 import entity.Xe;
@@ -213,6 +214,79 @@ public class BaoGiaDAO {
         try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
             return docBaoGia(c, ma);
         }
+    }
+
+    private static final String SELECT_PHAN_CONG = "SELECT ct.MaChiTietSC,ct.MaDichVu,d.TenDichVu,"
+            + "ct.MaKyNangYeuCau,k.TenKyNang,ct.MaThoThucHien,n.HoTen AS TenTho,"
+            + "ct.TrangThaiPhanCong,ct.TrangThaiSua,ct.ThoiDiemDuKienBatDau,ct.ThoiDiemDuKienXong "
+            + "FROM dbo.ChiTietSuaChua ct JOIN dbo.PhieuSuaChua sc ON sc.MaPhieuSC=ct.MaPhieuSC "
+            + "JOIN dbo.PhieuTiepNhan t ON t.MaPhieu=sc.MaPhieuTiepNhan "
+            + "LEFT JOIN dbo.DichVu d ON d.MaDichVu=ct.MaDichVu "
+            + "LEFT JOIN dbo.KyNang k ON k.MaKyNang=ct.MaKyNangYeuCau "
+            + "LEFT JOIN dbo.NhanVien n ON n.MaNhanVien=ct.MaThoThucHien ";
+
+    /** Chỉ công chính của đúng phiên bản đã phát hành lệnh; bản chưa chốt trả danh sách rỗng. */
+    public List<PhanCongDichVu> layPhanCongBaoGia(String maBaoGia) throws SQLException {
+        quyen();
+        String ma = maPhanCongBatBuoc(maBaoGia);
+        return docPhanCong(SELECT_PHAN_CONG
+                + "WHERE sc.MaBaoGia=? AND ct.LaPhatSinh=0 AND ct.MaPhatSinh IS NULL "
+                + "AND t.MaNhanVienKiemTra=? ORDER BY ct.MaDichVu,ct.MaChiTietSC", ma);
+    }
+
+    /** Không lẫn công chính hoặc đề xuất khác dù cùng dịch vụ; đối chiếu cả lệnh sở hữu. */
+    public List<PhanCongDichVu> layPhanCongPhatSinh(String maPhatSinh) throws SQLException {
+        quyen();
+        String ma = maPhanCongBatBuoc(maPhatSinh);
+        return docPhanCong(SELECT_PHAN_CONG
+                + "JOIN dbo.DeXuatPhatSinh p ON p.MaPhatSinh=ct.MaPhatSinh AND p.MaPhieuSC=ct.MaPhieuSC "
+                + "WHERE ct.MaPhatSinh=? AND ct.LaPhatSinh=1 AND t.MaNhanVienKiemTra=? "
+                + "ORDER BY ct.MaDichVu,ct.MaChiTietSC", ma);
+    }
+
+    private String maPhanCongBatBuoc(String ma) {
+        if (ma == null || ma.isBlank()) {
+            throw new IllegalArgumentException("Mã báo giá hoặc phát sinh không được để trống.");
+        }
+        return ma.trim();
+    }
+
+    /** Quan hệ là projection mã/tên thật; giữ null nếu chưa có kỹ năng hoặc thợ. */
+    private List<PhanCongDichVu> docPhanCong(String sql, String ma) throws SQLException {
+        List<PhanCongDichVu> ds = new ArrayList<>();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan();
+                PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, ma);
+            ps.setString(2, SessionNguoiDung.getMaNhanVien());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    DichVu dv = null;
+                    if (rs.getString("MaDichVu") != null) {
+                        dv = new DichVu();
+                        dv.setMaDichVu(rs.getString("MaDichVu"));
+                        if (rs.getString("TenDichVu") != null) dv.setTenDichVu(rs.getString("TenDichVu"));
+                    }
+                    KyNang kyNang = null;
+                    if (rs.getString("MaKyNangYeuCau") != null) {
+                        kyNang = new KyNang();
+                        kyNang.setMaKyNang(rs.getString("MaKyNangYeuCau"));
+                        if (rs.getString("TenKyNang") != null) kyNang.setTenKyNang(rs.getString("TenKyNang"));
+                    }
+                    NhanVien tho = null;
+                    if (rs.getString("MaThoThucHien") != null) {
+                        tho = new NhanVien();
+                        tho.setMaNhanVien(rs.getString("MaThoThucHien"));
+                        if (rs.getString("TenTho") != null) tho.setHoTen(rs.getString("TenTho"));
+                    }
+                    Timestamp batDau = rs.getTimestamp("ThoiDiemDuKienBatDau");
+                    Timestamp xong = rs.getTimestamp("ThoiDiemDuKienXong");
+                    ds.add(new PhanCongDichVu(rs.getString("MaChiTietSC"), dv, kyNang, tho,
+                            rs.getString("TrangThaiPhanCong"), rs.getString("TrangThaiSua"),
+                            batDau == null ? null : batDau.toLocalDateTime(), xong == null ? null : xong.toLocalDateTime()));
+                }
+            }
+        }
+        return ds;
     }
 
     /** Mở đúng phiên bản gần nhất của hồ sơ thuộc người kiểm tra đang đăng nhập. */
