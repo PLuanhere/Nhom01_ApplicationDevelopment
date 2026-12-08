@@ -70,13 +70,10 @@ public class ManHinhKhoiDongFrame extends JFrame {
         pnlNoiDungThe.setLayout(new BoxLayout(pnlNoiDungThe, BoxLayout.Y_AXIS));
         pnlNoiDungThe.setOpaque(false);
 
-        // Logo DD xanh chanh
         JPanel pnlLogo = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         pnlLogo.setOpaque(false);
         pnlLogo.setAlignmentX(CENTER_ALIGNMENT);
-        NhanBoGocLabel lblLogo = new NhanBoGocLabel("DD", 12,
-                ThemeFlatLaf.MAU_LOGO_LIME, ThemeFlatLaf.MAU_SIDEBAR, null, 14, 18);
-        lblLogo.setFont(new Font(ThemeFlatLaf.TEN_FONT, Font.BOLD, 24));
+        JLabel lblLogo = AnhThuongHieu.taoNhanLogo(64);
         pnlLogo.add(lblLogo);
 
         JLabel lblTenHeThong = new JLabel("GARAGE Ô TÔ ĐỨC DŨNG", SwingConstants.CENTER);
