@@ -120,6 +120,7 @@ public class ThemeFlatLaf {
         if (frame != null && frame.getRootPane() != null) {
             frame.getRootPane().putClientProperty("JRootPane.titleBarBackground", MAU_TITLE_BAR);
             frame.getRootPane().putClientProperty("JRootPane.titleBarForeground", MAU_SIDEBAR_CHU);
+            AnhThuongHieu.ganBieuTuongCuaSo(frame);
         }
     }
 

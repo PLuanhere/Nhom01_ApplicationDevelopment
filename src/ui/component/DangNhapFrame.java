@@ -10,12 +10,17 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.LinearGradientPaint;
+import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
 import java.sql.SQLException;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -63,7 +68,7 @@ public class DangNhapFrame extends JFrame {
         // ============================================================
         // TRAI: Thuong hieu va mo ta ngan, khong hien thi danh sach vai tro.
         // ============================================================
-        JPanel pnlTrai = new JPanel(new BorderLayout());
+        JPanel pnlTrai = new NenDangNhapPanel();
         pnlTrai.setPreferredSize(new Dimension(500, 0));
         pnlTrai.setBackground(ThemeFlatLaf.MAU_SIDEBAR);
         pnlTrai.setBorder(BorderFactory.createEmptyBorder(40, 40, 32, 40));
@@ -71,9 +76,7 @@ public class DangNhapFrame extends JFrame {
         JPanel pnlLogo = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         pnlLogo.setOpaque(false);
 
-        NhanBoGocLabel lblDD = new NhanBoGocLabel("DD", 8, ThemeFlatLaf.MAU_LOGO_LIME,
-                ThemeFlatLaf.MAU_SIDEBAR, null, 8, 10);
-        lblDD.setFont(new Font(ThemeFlatLaf.TEN_FONT, Font.BOLD, 16));
+        JLabel lblLogo = AnhThuongHieu.taoNhanLogo(48);
 
         JPanel pnlTenLogo = new JPanel();
         pnlTenLogo.setLayout(new BoxLayout(pnlTenLogo, BoxLayout.Y_AXIS));
@@ -85,11 +88,11 @@ public class DangNhapFrame extends JFrame {
 
         JLabel lblBrandSub = new JLabel("QUẢN LÝ XƯỞNG SỬA CHỮA Ô TÔ");
         lblBrandSub.setFont(new Font(ThemeFlatLaf.TEN_FONT, Font.BOLD, 10));
-        lblBrandSub.setForeground(ThemeFlatLaf.MAU_SIDEBAR_PHU);
+        lblBrandSub.setForeground(ThemeFlatLaf.MAU_SIDEBAR_CHU);
 
         pnlTenLogo.add(lblBrand);
         pnlTenLogo.add(lblBrandSub);
-        pnlLogo.add(lblDD);
+        pnlLogo.add(lblLogo);
         pnlLogo.add(pnlTenLogo);
         pnlTrai.add(pnlLogo, BorderLayout.NORTH);
 
@@ -119,6 +122,7 @@ public class DangNhapFrame extends JFrame {
         GridBagConstraints gbcTrai = new GridBagConstraints();
         gbcTrai.weightx = 1.0;
         gbcTrai.fill = GridBagConstraints.HORIZONTAL;
+        gbcTrai.insets = new Insets(0, 0, 72, 0);
         pnlNoiDungTrai.add(pnlGiuaTrai, gbcTrai);
         pnlTrai.add(pnlNoiDungTrai, BorderLayout.CENTER);
 
@@ -342,5 +346,47 @@ public class DangNhapFrame extends JFrame {
         }, "garage-login-auth");
         luong.setDaemon(true);
         luong.start();
+    }
+
+    private static final class NenDangNhapPanel extends JPanel {
+        private static final long serialVersionUID = 1L;
+        private static final BufferedImage ANH_NEN = AnhThuongHieu.docAnh("/images/thuong_hieu/nen-dang-nhap.jpg");
+        private static final float[] VI_TRI_LOP_TOI = {0.0f, 0.58f, 1.0f};
+        private static final Color[] MAU_LOP_TOI = {
+            new Color(13, 30, 31, 167),
+            new Color(13, 30, 31, 118),
+            new Color(13, 30, 31, 46)
+        };
+
+        NenDangNhapPanel() {
+            super(new BorderLayout());
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            int rong = getWidth();
+            int cao = getHeight();
+            if (ANH_NEN == null || rong <= 0 || cao <= 0) {
+                return;
+            }
+
+            // Giữ tỷ lệ ảnh và cắt phần thừa theo khung khi cửa sổ đổi kích thước.
+            double tyLe = Math.max((double) rong / ANH_NEN.getWidth(), (double) cao / ANH_NEN.getHeight());
+            int rongAnh = (int) Math.ceil(ANH_NEN.getWidth() * tyLe);
+            int caoAnh = (int) Math.ceil(ANH_NEN.getHeight() * tyLe);
+            int x = (rong - rongAnh) / 2;
+            int y = (cao - caoAnh) / 2;
+
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g2.drawImage(ANH_NEN, x, y, rongAnh, caoAnh, null);
+                g2.setPaint(new LinearGradientPaint(0, 0, rong, cao, VI_TRI_LOP_TOI, MAU_LOP_TOI));
+                g2.fillRect(0, 0, rong, cao);
+            } finally {
+                g2.dispose();
+            }
+        }
     }
 }

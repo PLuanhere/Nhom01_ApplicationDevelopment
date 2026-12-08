@@ -70,14 +70,12 @@ public class SidebarPanel extends JPanel {
         pnlTren.setLayout(new BoxLayout(pnlTren, BoxLayout.Y_AXIS));
         pnlTren.setOpaque(false);
 
-        // Logo block bo goc (DD lime #D8F38B + DUC DUNG + QUAN LY XUONG)
+        // Logo và tên garage dùng chung cho thanh bên của mọi vai trò.
         JPanel pnlLogo = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         pnlLogo.setOpaque(false);
         pnlLogo.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        NhanBoGocLabel lblDD = new NhanBoGocLabel("DD", 6, ThemeFlatLaf.MAU_LOGO_LIME,
-                ThemeFlatLaf.MAU_SIDEBAR, null, 6, 8);
-        lblDD.setFont(new Font(ThemeFlatLaf.TEN_FONT, Font.BOLD, 13));
+        JLabel lblLogo = AnhThuongHieu.taoNhanLogo(36);
 
         JPanel pnlChuLogo = new JPanel();
         pnlChuLogo.setLayout(new BoxLayout(pnlChuLogo, BoxLayout.Y_AXIS));
@@ -93,7 +91,7 @@ public class SidebarPanel extends JPanel {
 
         pnlChuLogo.add(lblTenGarage);
         pnlChuLogo.add(lblSubGarage);
-        pnlLogo.add(lblDD);
+        pnlLogo.add(lblLogo);
         pnlLogo.add(pnlChuLogo);
 
         pnlTren.add(pnlLogo);
