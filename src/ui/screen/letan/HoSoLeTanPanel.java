@@ -24,6 +24,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import ui.component.PhanTrangPanel;
@@ -63,6 +64,7 @@ public class HoSoLeTanPanel extends JPanel {
     private String trangThai = "";
     private String maXe = "";
     private int trang = 1;
+    private int lanTaiThongBao;
     private BiConsumer<HoSoLeTan, JButton> moPhieu = (h, nut) -> { };
 
     public void datSuKienInPhieu(BiConsumer<HoSoLeTan, JButton> moPhieu) {
@@ -233,6 +235,48 @@ public class HoSoLeTanPanel extends JPanel {
         moDanhSach(tt);
     }
 
+    /** Bỏ ngữ cảnh xe/trạng thái cũ để hồ sơ từ thông báo không bị bộ lọc che mất. */
+    public void moTuThongBao(String maPhieu) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> moTuThongBao(maPhieu));
+            return;
+        }
+        maXe = "";
+        txtTim.setText(maPhieu == null ? "" : maPhieu.trim());
+        tbl.getRowSorter().setSortKeys(null);
+        trangThai = "";
+        trang = 1;
+        dongBoBoLoc(null);
+        int lan = ++lanTaiThongBao;
+        String tuKhoa = txtTim.getText();
+        SapXepNgayNhan sapXep = laySapXepNgayNhan();
+        tbl.datThongBaoTrong("Đang tải dữ liệu…", "");
+        mau.setRowCount(0);
+        danhSach = new ArrayList<>();
+        lblKetQua.setText("Đang mở hồ sơ từ thông báo…");
+        Thread luong = new Thread(() -> {
+            try {
+                HoSoLeTanDAO dao = taoHoSoLeTanDAO();
+                Map<String, Integer> dem = dao.demTheoTrangThai(tuKhoa, "");
+                int tong = dao.demBoLoc(tuKhoa, "", "");
+                List<HoSoLeTan> ds = dao.layTrang(tuKhoa, "", "", 1, sapXep);
+                SwingUtilities.invokeLater(() -> {
+                    if (lan == lanTaiThongBao) {
+                        hienDuLieu(ds, dem, tong);
+                    }
+                });
+            } catch (SQLException | RuntimeException ex) {
+                SwingUtilities.invokeLater(() -> {
+                    if (lan == lanTaiThongBao) {
+                        hienLoiTai(ex);
+                    }
+                });
+            }
+        }, "garage-ho-so-tu-thong-bao");
+        luong.setDaemon(true);
+        luong.start();
+    }
+
     public void moLichSu(String xe) {
         moLichSu(xe, "");
     }
@@ -266,37 +310,47 @@ public class HoSoLeTanPanel extends JPanel {
     }
 
     public void lamMoi() {
+        ++lanTaiThongBao; // Không để một thông báo tải chậm ghi đè bộ lọc vừa chọn.
         try {
             tbl.datThongBaoTrong("Đang tải dữ liệu…", "");
             HoSoLeTanDAO dao = taoHoSoLeTanDAO();
             Map<String, Integer> dem = dao.demTheoTrangThai(txtTim.getText(), maXe);
             int tong = dao.demBoLoc(txtTim.getText(), trangThai, maXe);
             trang = Math.max(1, Math.min(trang, (tong + 9) / 10));
-            danhSach = dao.layTrang(txtTim.getText(), trangThai, maXe, trang, laySapXepNgayNhan());
-            mau.setRowCount(0);
-            for (HoSoLeTan h : danhSach) {
-                var p = h.getPhieu();
-                mau.addRow(new Object[] { p.getMaPhieu(), p.getXe().getBienSo(), p.getKhachHang().getHoTen(),
-                        p.getThoiGianNhan(), HoSoLeTan.tenTrangThai(h.getTrangThai()),
-                        p.getNhanVienKiemTra() == null ? "Chưa phân công" : p.getNhanVienKiemTra().getHoTen(),
-                        h.getHangMucXong() + "/" + h.getTongHangMuc(),
-                        h.getHanHoanThanh() == null ? p.getGioHen() : h.getHanHoanThanh() });
-            }
-            dongBoBoLoc(dem);
-            pnlTrang.capNhatDuLieu(trang, tong);
-            String loc = "HOM_NAY".equals(trangThai) ? "Tiếp nhận hôm nay · "
-                    : "HANG_CHO".equals(trangThai) ? "Hàng chờ kiểm tra · " : maXe.isEmpty() ? "" : "Lịch sử xe · ";
-            lblKetQua.setText(tong == 0 ? "Không tìm thấy hồ sơ phù hợp." : loc + tong + " hồ sơ phù hợp.");
-            lblKetQua.setToolTipText(null);
-            capNhatThongBaoTrong();
+            List<HoSoLeTan> ds = dao.layTrang(txtTim.getText(), trangThai, maXe, trang, laySapXepNgayNhan());
+            hienDuLieu(ds, dem, tong);
         } catch (SQLException | RuntimeException ex) {
-            mau.setRowCount(0);
-            danhSach = new ArrayList<>();
-            pnlTrang.capNhatDuLieu(1, 0);
-            lblKetQua.setText("Không tải được hồ sơ. Bấm Làm mới để thử lại.");
-            lblKetQua.setToolTipText(ex.getMessage());
-            tbl.datThongBaoTrong("Không tải được dữ liệu", "Bấm Làm mới để thử lại.");
+            hienLoiTai(ex);
         }
+    }
+
+    private void hienDuLieu(List<HoSoLeTan> ds, Map<String, Integer> dem, int tong) {
+        danhSach = ds;
+        mau.setRowCount(0);
+        for (HoSoLeTan h : danhSach) {
+            var p = h.getPhieu();
+            mau.addRow(new Object[] { p.getMaPhieu(), p.getXe().getBienSo(), p.getKhachHang().getHoTen(),
+                    p.getThoiGianNhan(), HoSoLeTan.tenTrangThai(h.getTrangThai()),
+                    p.getNhanVienKiemTra() == null ? "Chưa phân công" : p.getNhanVienKiemTra().getHoTen(),
+                    h.getHangMucXong() + "/" + h.getTongHangMuc(),
+                    h.getHanHoanThanh() == null ? p.getGioHen() : h.getHanHoanThanh() });
+        }
+        dongBoBoLoc(dem);
+        pnlTrang.capNhatDuLieu(trang, tong);
+        String loc = "HOM_NAY".equals(trangThai) ? "Tiếp nhận hôm nay · "
+                : "HANG_CHO".equals(trangThai) ? "Hàng chờ kiểm tra · " : maXe.isEmpty() ? "" : "Lịch sử xe · ";
+        lblKetQua.setText(tong == 0 ? "Không tìm thấy hồ sơ phù hợp." : loc + tong + " hồ sơ phù hợp.");
+        lblKetQua.setToolTipText(null);
+        capNhatThongBaoTrong();
+    }
+
+    private void hienLoiTai(Exception ex) {
+        mau.setRowCount(0);
+        danhSach = new ArrayList<>();
+        pnlTrang.capNhatDuLieu(1, 0);
+        lblKetQua.setText("Không tải được hồ sơ. Bấm Làm mới để thử lại.");
+        lblKetQua.setToolTipText(ex.getMessage());
+        tbl.datThongBaoTrong("Không tải được dữ liệu", "Bấm Làm mới để thử lại.");
     }
 
     private void capNhatThongBaoTrong() {

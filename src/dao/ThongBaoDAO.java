@@ -55,6 +55,28 @@ public class ThongBaoDAO {
         return ketQua;
     }
 
+    /** Cùng đích mở với Lễ tân: ngoại lệ PTN thuộc hồ sơ, không phải hóa đơn. */
+    public Map<String, Integer> demChuaDocTheoManHinhLeTan(String maNhanVien) throws SQLException {
+        Map<String, Integer> ketQua = new HashMap<>();
+        String sql = "SELECT CASE WHEN Loai = 'THANH_TOAN' "
+                + "OR (Loai = 'NGOAI_LE' AND ISNULL(MaLienKet, '') NOT LIKE 'PTN-%') "
+                + "THEN 'LT_HOA_DON' ELSE 'LT_HO_SO' END AS ManHinh, COUNT(*) AS SoLuong "
+                + "FROM dbo.ThongBao WHERE NguoiNhan = ? AND DaDoc = 0 "
+                + "GROUP BY CASE WHEN Loai = 'THANH_TOAN' "
+                + "OR (Loai = 'NGOAI_LE' AND ISNULL(MaLienKet, '') NOT LIKE 'PTN-%') "
+                + "THEN 'LT_HOA_DON' ELSE 'LT_HO_SO' END";
+        try (Connection conn = ConnectDB.getInstance().moKetNoiDocNganHan();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maNhanVien);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ketQua.put(rs.getString("ManHinh"), rs.getInt("SoLuong"));
+                }
+            }
+        }
+        return ketQua;
+    }
+
     /**
      * Lay danh sach thong bao gan day (chua doc xep truoc, kem da doc gan day giong Figma 05.4).
      */
@@ -143,6 +165,20 @@ public class ThongBaoDAO {
             Connection conn = ConnectDB.getInstance().getConnection();
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, maThongBao);
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    /** Đánh dấu một thông báo chỉ trong hộp thư của người nhận đang mở. */
+    public void danhDauDaDoc(String maThongBao, String maNhanVien) throws SQLException {
+        String sql = "UPDATE dbo.ThongBao SET DaDoc = 1 "
+                + "WHERE MaThongBao = ? AND NguoiNhan = ? AND DaDoc = 0";
+        synchronized (ConnectDB.KHOA_GIAO_DICH) {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, maThongBao);
+                ps.setString(2, maNhanVien);
                 ps.executeUpdate();
             }
         }

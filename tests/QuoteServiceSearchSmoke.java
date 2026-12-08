@@ -130,29 +130,32 @@ public final class QuoteServiceSearchSmoke {
         check(before.get(37).equals(state(rows(p).get(37))) && before.get(38).equals(state(rows(p).get(38)))
                         && rows(p).get(36).getThueSuatVAT() == 8250,
                 "Plus leaves associated material quantities and VAT snapshots intact");
-        check(!total.equals(total(p)) && !reference.equals(reference(p).getText()) && minutes.equals(minutes(p)),
-                "Plus updates money/reference immediately without overwriting manual duration");
+        check(!total.equals(total(p)) && !reference.equals(reference(p).getText()) && minutes(p).equals("450"),
+                "Plus updates money/reference and synchronizes manual duration to all fourteen services");
         long groupTotal = rows(p).get(36).getThanhTien() + rows(p).get(37).getThanhTien() + rows(p).get(38).getThanhTien();
         check(GiaoDienBaoGia.tien(groupTotal).equals(table.getValueAt(0, table.convertColumnIndexToView(8))),
                 "Filtered service gross includes its own materials, not first service's materials");
         button(editor, "−").doClick(0);
         check(rows(p).get(36).getSoLuong() == 1 && total.equals(total(p)) && !button(editor, "−").isEnabled(),
                 "Minus restores full total and disables at discrete minimum");
+        check(minutes(p).equals("420"), "Minus auto time includes hidden services");
         text(editor).setText("3");
         search.setText("dv-00");
         check(!table.isEditing() && rows(p).get(36).getSoLuong() == 3
                         && table.getRowCount() == 1 && table.convertRowIndexToModel(0) == 0,
                 "Changing search commits valid pending edit to original filtered model row before hiding it");
+        check(minutes(p).equals("480"), "Changed pending quantity synchronizes before filter");
 
         editor = edit(table, 0, 4);
         text(editor).setText("0");
         List<RowState> invalidBefore = states(rows(p));
-        String invalidTotal = total(p);
+        String invalidTotal = total(p), invalidTime = minutes(p);
         search.setText("dv-13");
         check(table.isEditing() && table.getEditorComponent() == editor && "0".equals(text(editor).getText())
                         && table.getRowCount() == 1 && table.convertRowIndexToModel(0) == 0,
                 "Invalid edit retains editor/input and OLD filter instead of hiding erroneous row");
-        check(result(p).contains("Enter") && invalidBefore.equals(states(rows(p))) && invalidTotal.equals(total(p)),
+        check(result(p).contains("Enter") && invalidBefore.equals(states(rows(p))) && invalidTotal.equals(total(p))
+                        && invalidTime.equals(minutes(p)),
                 "Blocked filtering explains Enter retry and preserves complete draft/total");
         p.next = service("DV-BLOCKED", "Không được thêm", "Nhóm A");
         add(p).doClick(0);
@@ -163,6 +166,7 @@ public final class QuoteServiceSearchSmoke {
         check(!table.isEditing() && rows(p).get(0).getSoLuong() == 2 && rows(p).get(36).getSoLuong() == 3
                         && table.convertRowIndexToModel(0) == 13 && p.pickerCalls == 0,
                 "Enter retry commits repaired value and applies waiting filter without adding service");
+        check(minutes(p).equals("510"), "Repaired changed quantity auto total includes full draft");
     }
 
     private static void verifyPickerActions() throws Exception {
@@ -196,8 +200,8 @@ public final class QuoteServiceSearchSmoke {
                         && newRow.getDonViTinh().equals(added.getDonViTinh()) && newRow.getSoLuong() == 1
                         && newRow.getDonGia() == 234567 && newRow.getThueSuatVAT() == 10000 && dirty(p),
                 "New service snapshots catalog name/unit/pre-VAT price/VAT");
-        check(referenceMinutes(p) == 14 * 30 + 47 && minutes(p).equals(time),
-                "New service adds catalog reference duration while preserving manual minutes");
+        check(referenceMinutes(p) == 14 * 30 + 47 && minutes(p).equals("467"),
+                "New service synchronizes manual duration to full catalog total including hidden rows");
 
         // Use a different catalog object with the SAME code and deliberately different price/VAT/name.
         DichVu duplicate = service("DV-12", "Tên danh mục thay đổi lần nữa", "Nhóm B");
@@ -252,6 +256,7 @@ public final class QuoteServiceSearchSmoke {
         text(editor).setText("222222"); search(p).setText("không khớp");
         check(!table(p).isEditing() && rows(p).get(0).getDonGia() == 222222 && table(p).getRowCount() == 0,
                 "Supplement price edit commits before service filter hides row");
+        check(minutes(p).equals("137"), "PS price-only commit/filter preserves manual duration");
         search(p).setText("dv-00"); editor = edit(table(p), 0, 6);
         text(editor).setText("invalid"); search(p).setText("đợi sửa giá");
         check(table(p).isEditing() && table(p).getRowCount() == 1 && "invalid".equals(text(editor).getText()),
@@ -259,6 +264,7 @@ public final class QuoteServiceSearchSmoke {
         text(editor).setText("333333"); search(p).postActionEvent();
         check(!table(p).isEditing() && table(p).getRowCount() == 0 && rows(p).get(0).getDonGia() == 333333,
                 "Search Enter retries repaired supplement price without adding");
+        check(minutes(p).equals("137"), "Repaired PS price-only commit preserves manual duration");
         List<RowState> before = states(rows(p));
         DichVu replacement = service("DV-REPLACE", "Thay dịch vụ mới", "Nhóm B");
         replacement.setDonGia(345678); replacement.setThueSuatVAT(10000); replacement.setThoiGianDuKienPhut(83);
@@ -269,8 +275,8 @@ public final class QuoteServiceSearchSmoke {
         check(service.getDichVu() == replacement && service.getTenHangMuc().equals(replacement.getTenDichVu())
                         && service.getDonViTinh().equals(replacement.getDonViTinh()) && service.getSoLuong() == 1
                         && service.getDonGia() == 345678 && service.getThueSuatVAT() == 10000
-                        && referenceMinutes(p) == 83 && minutes(p).equals("137"),
-                "Replacement uses catalog snapshot/reference, preserves manually decided duration");
+                        && referenceMinutes(p) == 83 && minutes(p).equals("83"),
+                "Replacement uses catalog snapshot/reference and auto duration83");
         for (int i = 1; i < before.size(); i++) {
             check(rows(p).get(i).getDichVu() == replacement
                             && before.get(i).withService("DV-REPLACE").equals(state(rows(p).get(i))),
@@ -279,9 +285,10 @@ public final class QuoteServiceSearchSmoke {
         check(search(p).getText().isEmpty() && table(p).getSelectedRow() == 0 && dirty(p),
                 "Replacement reveals/selects new service under nonmatching filter");
         List<RowState> replaced = states(rows(p));
+        ((JTextField) get(p, "txtThoiGian")).setText(" 00137 ");
         set(p, "coThayDoi", false); p.next = replacement; add(p).doClick(0);
-        check(replaced.equals(states(rows(p))) && !dirty(p) && referenceMinutes(p) == 83 && minutes(p).equals("137"),
-                "Selecting same supplement service does not reset service/material snapshots");
+        check(replaced.equals(states(rows(p))) && !dirty(p) && referenceMinutes(p) == 83 && minutes(p).equals(" 00137 "),
+                "Selecting same supplement service preserves raw manual override and service/material snapshots");
         set(p, "dangNhapGia", false);
         set(p, "phatSinhDangMo", new HoSoPhatSinh("PS-READ", null, "Kiểm thử", "", replacement, null,
                 1, 345678, 0, 83, "DA_DONG_Y", LocalDateTime.of(2026, 1, 2, 3, 4), 0, true, ""));
@@ -347,6 +354,7 @@ public final class QuoteServiceSearchSmoke {
         ((JComboBox<?>) get(p, "cmbNhomDichVu")).setSelectedItem("Nhóm A");
         for (String keyword : List.of("dv-12", "không có dòng nào")) {
             search(p).setText(keyword);
+            ((JTextField) get(p, "txtThoiGian")).setText("137"); // Explicit inspector override, not the service total420.
             int visible = table(p).getRowCount();
             call(p, "luu");
             check(expected.equals(dao.stockRows) && expected.equals(dao.savedRows),
@@ -445,7 +453,6 @@ public final class QuoteServiceSearchSmoke {
         TestPanel p = fixture(14);
         List<RowState> before = states(rows(p));
         List<ChiTietBaoGia> identities = List.copyOf(rows(p));
-        String time = minutes(p);
         JComboBox<?> group = (JComboBox<?>) get(p, "cmbNhomDichVu");
         group.setSelectedItem("Nhóm A"); search(p).setText("dv-12");
         DichVu a = service("BATCH-A", "Nhóm mới A", "Nhóm A");
@@ -468,11 +475,15 @@ public final class QuoteServiceSearchSmoke {
         check(group.getSelectedIndex() == 0 && search(p).getText().isEmpty() && table(p).getRowCount() == 16
                         && table(p).getValueAt(table(p).getSelectedRow(), 0).equals("BATCH-A"),
                 "Batch clears restrictive filters and selects first added service");
-        check(referenceMinutes(p) == 14 * 30 + 60 && minutes(p).equals(time) && dirty(p)
-                        && total(p).equals("Báo giá · " + GiaoDienBaoGia.tongTien(rows(p))),
-                "Batch recomputes full money/reference including hidden rows, preserves manual duration");
+        check(referenceMinutes(p) == 14 * 30 + 60 && minutes(p).equals("480") && dirty(p)
+                        && ((JLabel) get(p, "lblTong")).getText().equals(GiaoDienBaoGia.tien(
+                                GiaoDienBaoGia.tinhTongTien(rows(p)).tong()))
+                        && ((JLabel) get(p, "lblPhamViTong")).getText().equals("Báo giá"),
+                "Batch recomputes full money/reference and auto duration including hidden rows");
+        ((JTextField) get(p, "txtThoiGian")).setText("137");
         call(p, "luu");
-        check(states(rows(p)).equals(p.fake.savedRows), "Batch save includes complete old draft and both new snapshots");
+        check(states(rows(p)).equals(p.fake.savedRows) && p.fake.savedMinutes == 137,
+                "Batch save includes complete old draft/new snapshots and explicit manual override");
 
         // A matching first addition must not leave a different-group second addition hidden.
         TestPanel mixed = fixture(1);
@@ -541,6 +552,8 @@ public final class QuoteServiceSearchSmoke {
     }
 
     private static final class FakeDAO extends BaoGiaDAO {
+        @Override public List<entity.PhanCongDichVu> layPhanCongBaoGia(String id) { return List.of(); }
+        @Override public List<entity.PhanCongDichVu> layPhanCongPhatSinh(String id) { return List.of(); }
         int stockChecks;
         int saves;
         int savedMinutes;
@@ -620,6 +633,7 @@ public final class QuoteServiceSearchSmoke {
         source.add(service("DV-CATALOG-TWO", "Chọn thêm lần hai", "Nhóm C"));
         for (boolean cancel : new boolean[] {true, false}) {
             search(p).setText("dv-12"); table(p).setRowSelectionInterval(0, 0);
+            ((JTextField) get(p, "txtThoiGian")).setText(" 00137 ");
             List<RowState> before = states(rows(p));
             AtomicReference<Throwable> failure = new AtomicReference<>();
             Timer timer = new Timer(100, e -> {
@@ -646,10 +660,12 @@ public final class QuoteServiceSearchSmoke {
             if (failure.get() != null) throw new AssertionError("Panel modal workflow", failure.get());
             if (cancel) {
                 check(before.equals(states(rows(p))) && search(p).getText().equals("dv-12")
+                                && minutes(p).equals(" 00137 ")
                                 && table(p).getSelectedRow() == 0 && table(p).convertRowIndexToModel(0) == 12,
                         "Real panel modal cancel also preserves full draft/filter/selection");
             } else {
                 check(rows(p).size() == before.size() + 2 && search(p).getText().isEmpty()
+                                && minutes(p).equals("480") && referenceMinutes(p) == 480
                                 && table(p).getModel().getValueAt(table(p).convertRowIndexToModel(table(p).getSelectedRow()), 1)
                                         .equals("DV-CATALOG-ONLY"),
                         "Real panel modal confirms whole batch through private add flow and selects first service");
@@ -883,7 +899,14 @@ public final class QuoteServiceSearchSmoke {
     private static JTable table(Object p) throws Exception { return (JTable) get(p, "tblDong"); }
     private static JTextField search(Object p) throws Exception { return (JTextField) get(p, "txtTimDichVu"); }
     private static JButton add(Object p) throws Exception { return (JButton) get(p, "btnThemDichVu"); }
-    private static String total(Object p) throws Exception { return ((JLabel) get(p, "lblTong")).getText(); }
+    private static String total(Object p) throws Exception {
+        StringBuilder text = new StringBuilder();
+        for (String name : List.of("lblPhamViTong", "lblTruocThue", "lblVAT", "lblTieuDeTong", "lblTong", "lblGhiChuTong")) {
+            JLabel label = (JLabel) get(p, name);
+            if (label.isVisible()) text.append(name).append('=').append(label.getText()).append('\n');
+        }
+        return text.toString();
+    }
     private static String result(Object p) throws Exception { return ((JLabel) get(p, "lblKetQuaDichVu")).getText(); }
     private static String minutes(Object p) throws Exception { return ((JTextField) get(p, "txtThoiGian")).getText(); }
     private static JLabel reference(Object p) throws Exception { return (JLabel) get(p, "lblTongThoiGianDichVu"); }

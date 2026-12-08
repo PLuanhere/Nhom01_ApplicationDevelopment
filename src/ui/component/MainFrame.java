@@ -72,6 +72,8 @@ public class MainFrame extends JFrame {
     private final transient TaiKhoan taiKhoan;
     private final transient ThongBaoDAO thongBaoDAO = new ThongBaoDAO();
     private final transient AtomicBoolean dangCapNhatNen = new AtomicBoolean(false);
+    // Chỉ truy cập trên EDT; không làm mất yêu cầu sau khi vừa đánh dấu đã đọc.
+    private boolean choCapNhatThongBaoNen;
 
     private final SidebarPanel sidebarPanel;
     private final TopbarPanel topbarPanel;
@@ -200,6 +202,9 @@ public class MainFrame extends JFrame {
                 lamMoiThongBaoVaTrangThaiSql();
                 if (tongQuanKiemTraPanel != null && tongQuanKiemTraPanel.isShowing()) {
                     tongQuanKiemTraPanel.lamMoi();
+                }
+                if (trangChuLeTanPanel != null && trangChuLeTanPanel.isShowing()) {
+                    trangChuLeTanPanel.lamMoi();
                 }
                 if (viecCuaToiPanel != null && viecCuaToiPanel.isShowing()) {
                     viecCuaToiPanel.lamMoi();
@@ -350,13 +355,23 @@ public class MainFrame extends JFrame {
 
     // Từ thông báo chờ nghiệm thu, mở đúng phiếu thay vì chỉ mở hàng chờ.
     private boolean moManHinhTuThongBao(ThongBao thongBao) {
+        if (thongBao == null || thongBao.getNguoiNhan() == null
+                || !taiKhoan.getNhanVien().getMaNhanVien().equals(thongBao.getNguoiNhan().getMaNhanVien())) {
+            return false;
+        }
         String maManHinh = anhXaManHinhTuThongBao(thongBao);
         String maPhieu = "KT_NGHIEM_THU".equals(maManHinh) ? thongBao.getMaLienKet() : null;
         boolean coDichQuanLy = ("KT_BAO_GIA".equals(maManHinh) && ("BAO_GIA".equals(thongBao.getLoai()) || "PHAT_SINH".equals(thongBao.getLoai())))
                 || ("QL_KHO".equals(maManHinh) && "KHO".equals(thongBao.getLoai()))
                 || ("QL_QUAY_LAI".equals(maManHinh) && thongBao.getMaLienKet() != null && !thongBao.getMaLienKet().isBlank())
-                || ("QL_XE_XUONG".equals(maManHinh) && "SUA_CHUA".equals(thongBao.getLoai()));
+                || ("QL_XE_XUONG".equals(maManHinh) && "SUA_CHUA".equals(thongBao.getLoai()))
+                || "LE_TAN".equals(taiKhoan.getVaiTro());
         boolean daChuyen = chuyenManHinhNoiBo(maManHinh, maPhieu, null, coDichQuanLy);
+        if (daChuyen && "LT_HOA_DON".equals(maManHinh) && hoaDonPanel != null) {
+            hoaDonPanel.moTuThongBao(thongBao.getMaLienKet());
+        } else if (daChuyen && "LT_HO_SO".equals(maManHinh) && hoSoLeTanPanel != null) {
+            hoSoLeTanPanel.moTuThongBao(thongBao.getMaLienKet());
+        }
         if (daChuyen && "KT_BAO_GIA".equals(maManHinh) && "PHAT_SINH".equals(thongBao.getLoai()) && baoGiaPanel != null) {
             return baoGiaPanel.moPhatSinh(thongBao.getMaLienKet());
         }
@@ -394,7 +409,15 @@ public class MainFrame extends JFrame {
     }
 
     public void lamMoiThongBaoVaTrangThaiSql() {
-        if (taiKhoan == null || !dangCapNhatNen.compareAndSet(false, true)) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::lamMoiThongBaoVaTrangThaiSql);
+            return;
+        }
+        if (taiKhoan == null) {
+            return;
+        }
+        if (!dangCapNhatNen.compareAndSet(false, true)) {
+            choCapNhatThongBaoNen = true;
             return;
         }
         Thread luong = new Thread(new Runnable() {
@@ -405,12 +428,12 @@ public class MainFrame extends JFrame {
                 try {
                     daKetNoi = ConnectDB.getInstance().kiemTraKetNoi();
                     if (daKetNoi) {
-                        demTheoLoai = thongBaoDAO.demChuaDocTheoLoai(taiKhoan.getNhanVien().getMaNhanVien());
+                        demTheoLoai = "LE_TAN".equals(taiKhoan.getVaiTro())
+                                ? thongBaoDAO.demChuaDocTheoManHinhLeTan(taiKhoan.getNhanVien().getMaNhanVien())
+                                : thongBaoDAO.demChuaDocTheoLoai(taiKhoan.getNhanVien().getMaNhanVien());
                     }
                 } catch (SQLException ex) {
                     daKetNoi = false;
-                } finally {
-                    dangCapNhatNen.set(false);
                 }
 
                 final boolean ketQuaSql = daKetNoi;
@@ -418,8 +441,15 @@ public class MainFrame extends JFrame {
                 SwingUtilities.invokeLater(new Runnable() {
                     @Override
                     public void run() {
+                        dangCapNhatNen.set(false);
                         if (!isDisplayable()) {
+                            choCapNhatThongBaoNen = false;
                             return;
+                        }
+                        if (choCapNhatThongBaoNen) {
+                            choCapNhatThongBaoNen = false;
+                            lamMoiThongBaoVaTrangThaiSql();
+                            return; // Bỏ kết quả có thể đã cũ trước thao tác đánh dấu đã đọc.
                         }
                         statusBarPanel.capNhatTrangThaiSql(ketQuaSql, taiKhoan);
                         if (ketQuaSql) {
@@ -442,8 +472,8 @@ public class MainFrame extends JFrame {
 
         String vaiTro = taiKhoan.getVaiTro();
         if ("LE_TAN".equals(vaiTro)) {
-            int hoSo = layDem(mapDem, "TIEP_NHAN") + layDem(mapDem, "HANG_CHO");
-            int hoaDon = layDem(mapDem, "THANH_TOAN") + layDem(mapDem, "NGOAI_LE");
+            int hoSo = layDem(mapDem, "LT_HO_SO");
+            int hoaDon = layDem(mapDem, "LT_HOA_DON");
             sidebarPanel.capNhatChamDo("LT_HO_SO", hoSo);
             sidebarPanel.capNhatChamDo("LT_HOA_DON", hoaDon);
         } else if ("NHAN_VIEN_KIEM_TRA".equals(vaiTro)) {
@@ -587,9 +617,7 @@ public class MainFrame extends JFrame {
                                     new ThongBaoPopover.SuKienThongBao() {
                                         @Override
                                         public void khiChonThongBao(final ThongBao tb) {
-                                            if (moManHinhTuThongBao(tb) && !tb.isDaDoc()) {
-                                                danhDauThongBaoTrenLuongNen(tb.getMaThongBao(), false);
-                                            }
+                                            moVaDanhDauThongBao(tb);
                                         }
 
                                         @Override
@@ -629,9 +657,14 @@ public class MainFrame extends JFrame {
                     if (tatCa) {
                         thongBaoDAO.danhDauTatCaDaDoc(taiKhoan.getNhanVien().getMaNhanVien());
                     } else if (maThongBao != null) {
-                        thongBaoDAO.danhDauDaDoc(maThongBao);
+                        thongBaoDAO.danhDauDaDoc(maThongBao, taiKhoan.getNhanVien().getMaNhanVien());
                     }
                     lamMoiThongBaoVaTrangThaiSql();
+                    SwingUtilities.invokeLater(() -> {
+                        if (isDisplayable() && trangChuLeTanPanel != null) {
+                            trangChuLeTanPanel.lamMoiThongBao();
+                        }
+                    });
                 } catch (final SQLException ex) {
                     SwingUtilities.invokeLater(new Runnable() {
                         @Override
@@ -645,6 +678,13 @@ public class MainFrame extends JFrame {
         }, "garage-mark-read");
         luong.setDaemon(true);
         luong.start();
+    }
+
+    // Dashboard và chuông dùng chung: chỉ đánh dấu khi đã chuyển được tới màn xử lý.
+    private void moVaDanhDauThongBao(ThongBao thongBao) {
+        if (moManHinhTuThongBao(thongBao) && !thongBao.isDaDoc()) {
+            danhDauThongBaoTrenLuongNen(thongBao.getMaThongBao(), false);
+        }
     }
 
     private void moPopoverTaiKhoan(JPanel nutTaiKhoan) {
@@ -849,7 +889,8 @@ public class MainFrame extends JFrame {
                         chuyenManHinh("LT_HO_SO");
                         hoSoLeTanPanel.moToanBo(tt);
                     },
-                    this::moChiTietLeTan, () -> chuyenManHinh("LT_KHACH_XE"));
+                    this::moChiTietLeTan, () -> chuyenManHinh("LT_KHACH_XE"),
+                    taiKhoan, this::moVaDanhDauThongBao, this::lamMoiThongBaoVaTrangThaiSql);
             dangKyManHinh(ma, trangChuLeTanPanel);
         } else if ("LT_HO_SO".equals(ma)) {
             hoSoLeTanPanel = new HoSoLeTanPanel(this::moTiepNhanMoi, this::moChiTietLeTan);

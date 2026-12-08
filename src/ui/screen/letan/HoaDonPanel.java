@@ -433,6 +433,17 @@ public class HoaDonPanel extends JPanel {
         lamMoiTabDangChon();
     }
 
+    /** Mở đúng hàng chờ từ thông báo nghiệm thu/miễn thu, không tự lập hóa đơn. */
+    public void moTuThongBao(String maPhieuSC) {
+        theTruocKhiXem = THE_DANH_SACH;
+        maHoaDonCanFocus = null;
+        boCucThe.show(this, THE_DANH_SACH);
+        txtTimChoLap.setText(maPhieuSC == null ? "" : maPhieuSC.trim());
+        tabHoaDon.setSelectedIndex(TAB_CHO_LAP);
+        henTimHoaDon.stop();
+        lamMoiChoLap(1);
+    }
+
     private void moDanhSachHoaDonVaFocus() {
         boCucThe.show(this, THE_DANH_SACH);
         tabHoaDon.setSelectedIndex(TAB_DA_LAP);
