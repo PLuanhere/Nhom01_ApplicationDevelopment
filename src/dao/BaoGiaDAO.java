@@ -21,7 +21,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import session.SessionNguoiDung;
@@ -30,6 +32,28 @@ import utils.SinhMaUtil;
 /** Báo giá và phân công được ghi cùng giao dịch, chỉ cho người kiểm tra phụ trách. */
 public class BaoGiaDAO {
     public record VatTuGoiY(PhuTung phuTung, double luongDaDung) { }
+    public record TrangCanCu(int tong, int trang, List<BaoCaoKiemTra> danhSach) { }
+    public record TrangBaoGia(int tong, int trang, List<BaoGia> danhSach) { }
+
+    public TrangCanCu taiTrangCanCu(String tuKhoa, int trang) throws SQLException {
+        quyen();
+        String maNhanVien = SessionNguoiDung.getMaNhanVien();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            int tong = demCanCu(c, tuKhoa, maNhanVien);
+            int trangHopLe = Math.max(1, Math.min(trang, (tong + 9) / 10));
+            return new TrangCanCu(tong, trangHopLe, layCanCu(c, tuKhoa, trangHopLe, maNhanVien));
+        }
+    }
+
+    public TrangBaoGia taiTrangBaoGia(String tuKhoa, int trang) throws SQLException {
+        quyen();
+        String maNhanVien = SessionNguoiDung.getMaNhanVien();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            int tong = demBaoGia(c, tuKhoa, maNhanVien);
+            int trangHopLe = Math.max(1, Math.min(trang, (tong + 9) / 10));
+            return new TrangBaoGia(tong, trangHopLe, timKiem(c, tuKhoa, trangHopLe, maNhanVien));
+        }
+    }
     private static final String LOC_VAT_TU = " WHERE p.HoatDong=1 AND (p.TenPhuTung LIKE ? OR p.MaPhuTung LIKE ?) "
             + "AND (?='' OR p.LoaiSanPham=?) AND (?='' OR p.HangSanXuat=?) "
             + "AND (?=0 OR p.TonKhaDung>0) ";
@@ -126,6 +150,13 @@ public class BaoGiaDAO {
 
     public List<BaoCaoKiemTra> layCanCu(String tuKhoa, int trang) throws SQLException {
         quyen();
+        String maNhanVien = SessionNguoiDung.getMaNhanVien();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return layCanCu(c, tuKhoa, trang, maNhanVien);
+        }
+    }
+
+    private List<BaoCaoKiemTra> layCanCu(Connection c, String tuKhoa, int trang, String maNhanVien) throws SQLException {
         String sql = "SELECT " + COT_PHIEU + "b.MaBaoCao,b.NguoiKiemTra,b.KetLuanChung "
                 + "FROM dbo.BaoCaoKiemTra b" + JOIN_PHIEU
                 + "WHERE p.MaNhanVienKiemTra=? AND b.TrangThai='HOAN_TAT' "
@@ -133,8 +164,8 @@ public class BaoGiaDAO {
                 + "AND (p.MaPhieu LIKE ? OR x.BienSo LIKE ? OR k.HoTen LIKE ?) "
                 + "ORDER BY p.ThoiGianNhan,p.MaPhieu OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY";
         List<BaoCaoKiemTra> ds = new ArrayList<>();
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, SessionNguoiDung.getMaNhanVien());
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, maNhanVien);
             for (int i = 2; i <= 4; i++) {
                 ps.setNString(i, "%" + tuKhoa.trim() + "%");
             }
@@ -150,12 +181,19 @@ public class BaoGiaDAO {
 
     public int demCanCu(String khoa) throws SQLException {
         quyen();
+        String maNhanVien = SessionNguoiDung.getMaNhanVien();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return demCanCu(c, khoa, maNhanVien);
+        }
+    }
+
+    private int demCanCu(Connection c, String khoa, String maNhanVien) throws SQLException {
         String sql = "SELECT COUNT(*) FROM dbo.BaoCaoKiemTra b" + JOIN_PHIEU
                 + "WHERE p.MaNhanVienKiemTra=? AND b.TrangThai='HOAN_TAT' AND p.TrangThaiHoSo='CHO_BAO_GIA' "
                 + "AND NOT EXISTS(SELECT 1 FROM dbo.BaoGia g WHERE g.MaBaoCao=b.MaBaoCao) "
                 + "AND (p.MaPhieu LIKE ? OR x.BienSo LIKE ? OR k.HoTen LIKE ?)";
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, SessionNguoiDung.getMaNhanVien());
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, maNhanVien);
             for (int i = 2; i <= 4; i++) {
                 ps.setNString(i, "%" + khoa.trim() + "%");
             }
@@ -168,37 +206,73 @@ public class BaoGiaDAO {
 
     public List<BaoGia> timKiem(String khoa, int trang) throws SQLException {
         quyen();
-        String sql = "SELECT g.MaBaoGia FROM dbo.BaoGia g JOIN dbo.PhieuTiepNhan p ON p.MaPhieu=g.MaPhieuTiepNhan "
-                + "JOIN dbo.Xe x ON x.MaXe=p.MaXe WHERE p.MaNhanVienKiemTra=? "
+        String maNhanVien = SessionNguoiDung.getMaNhanVien();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return timKiem(c, khoa, trang, maNhanVien);
+        }
+    }
+
+    private List<BaoGia> timKiem(Connection c, String khoa, int trang, String maNhanVien) throws SQLException {
+        String sql = "SELECT " + COT_PHIEU + "b.MaBaoCao,b.NguoiKiemTra,b.KetLuanChung,g.MaBaoGia,g.MaBaoGiaGoc,"
+                + "g.PhienBan,g.NguoiLap,g.ThoiGianDuKienPhut,g.NgayLap,g.TrangThai,g.ThoiDiemChot,g.GhiChuKhach "
+                + "FROM dbo.BaoGia g JOIN dbo.BaoCaoKiemTra b ON b.MaBaoCao=g.MaBaoCao" + JOIN_PHIEU
+                + "WHERE p.MaNhanVienKiemTra=? "
                 + "AND (g.MaBaoGia LIKE ? OR p.MaPhieu LIKE ? OR x.BienSo LIKE ?) "
                 + "ORDER BY g.NgayLap DESC,g.MaBaoGia DESC OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY";
-        List<BaoGia> ds = new ArrayList<>();
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, SessionNguoiDung.getMaNhanVien());
+        Map<String, BaoGia> ds = new LinkedHashMap<>();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, maNhanVien);
             for (int i = 2; i <= 4; i++) {
                 ps.setNString(i, "%" + khoa.trim() + "%");
             }
             ps.setInt(5, Math.max(0, trang - 1) * 10);
-            List<String> ma = new ArrayList<>();
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    ma.add(rs.getString(1));
+                    BaoGia baoGia = docDauBaoGia(rs);
+                    ds.put(baoGia.getMaBaoGia(), baoGia);
                 }
             }
-            for (String m : ma) {
-                ds.add(docBaoGia(c, m));
+            ganChiTietTrang(c, ds);
+        }
+        return new ArrayList<>(ds.values());
+    }
+
+    // Đọc chi tiết của cả trang một lần; tổng và VAT vẫn do entity tính theo từng dòng.
+    private void ganChiTietTrang(Connection c, Map<String, BaoGia> ds) throws SQLException {
+        if (ds.isEmpty()) return;
+        String dauHoi = String.join(",", Collections.nCopies(ds.size(), "?"));
+        String sql = "SELECT g.MaBaoGia,ct.MaChiTietBG,ct.MaDichVu,ct.MaPhuTung,ct.MaKyNangYeuCau,ct.TenHangMuc,ct.DonViTinh,"
+                + "ct.SoLuong,ct.DonGia,ct.DaChon,ct.ThueSuatVAT,d.TenDichVu,d.ThoiGianDuKienPhut,p.DuongDanAnh "
+                + "FROM dbo.ChiTietBaoGia ct JOIN dbo.BaoGia g ON g.MaBaoGia=ct.MaBaoGia "
+                + "LEFT JOIN dbo.DichVu d ON d.MaDichVu=ct.MaDichVu "
+                + "LEFT JOIN dbo.PhuTung p ON p.MaPhuTung=ct.MaPhuTung "
+                + "WHERE g.MaBaoGia IN (" + dauHoi + ") ORDER BY g.MaBaoGia,ct.MaChiTietBG";
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            int i = 1;
+            for (String ma : ds.keySet()) ps.setString(i++, ma);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    BaoGia baoGia = ds.get(rs.getString("MaBaoGia"));
+                    baoGia.themChiTiet(docDongBaoGia(rs, baoGia));
+                }
             }
         }
-        return ds;
     }
 
     public int demBaoGia(String khoa) throws SQLException {
         quyen();
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(
+        String maNhanVien = SessionNguoiDung.getMaNhanVien();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return demBaoGia(c, khoa, maNhanVien);
+        }
+    }
+
+    private int demBaoGia(Connection c, String khoa, String maNhanVien) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
                 "SELECT COUNT(*) FROM dbo.BaoGia g JOIN dbo.PhieuTiepNhan p ON p.MaPhieu=g.MaPhieuTiepNhan "
                 + "JOIN dbo.Xe x ON x.MaXe=p.MaXe WHERE p.MaNhanVienKiemTra=? "
                 + "AND (g.MaBaoGia LIKE ? OR p.MaPhieu LIKE ? OR x.BienSo LIKE ?)")) {
-            ps.setString(1, SessionNguoiDung.getMaNhanVien());
+            ps.setString(1, maNhanVien);
             for (int i = 2; i <= 4; i++) {
                 ps.setNString(i, "%" + khoa.trim() + "%");
             }
@@ -800,6 +874,37 @@ public class BaoGiaDAO {
             }
         }
         return bg;
+    }
+
+    private BaoGia docDauBaoGia(ResultSet rs) throws SQLException {
+        BaoCaoKiemTra bc = docBaoCao(rs);
+        Timestamp chot = rs.getTimestamp("ThoiDiemChot");
+        return new BaoGia(rs.getString("MaBaoGia"), rs.getString("MaBaoGiaGoc"), rs.getInt("PhienBan"), bc, bc.getPhieu(),
+                new NhanVien(rs.getString("NguoiLap"), rs.getString("NguoiLap")), rs.getInt("ThoiGianDuKienPhut"),
+                rs.getTimestamp("NgayLap").toLocalDateTime(), rs.getString("TrangThai"),
+                chot == null ? null : chot.toLocalDateTime(), rs.getString("GhiChuKhach"));
+    }
+
+    private ChiTietBaoGia docDongBaoGia(ResultSet rs, BaoGia bg) throws SQLException {
+        DichVu dv = null;
+        if (rs.getString("MaDichVu") != null) {
+            dv = new DichVu();
+            dv.setMaDichVu(rs.getString("MaDichVu"));
+            dv.setTenDichVu(rs.getString("TenDichVu"));
+            dv.setThoiGianDuKienPhut(Math.max(1, rs.getInt("ThoiGianDuKienPhut")));
+            if (rs.getString("MaKyNangYeuCau") != null) {
+                dv.setKyNang(new KyNang(rs.getString("MaKyNangYeuCau"), rs.getString("MaKyNangYeuCau"), ""));
+            }
+        }
+        PhuTung pt = null;
+        if (rs.getString("MaPhuTung") != null) {
+            pt = new PhuTung();
+            pt.setMaPhuTung(rs.getString("MaPhuTung"));
+            pt.setDuongDanAnh(rs.getString("DuongDanAnh"));
+        }
+        return new ChiTietBaoGia(rs.getString("MaChiTietBG"), bg, dv, pt,
+                rs.getString("TenHangMuc"), rs.getString("DonViTinh"), rs.getDouble("SoLuong"), rs.getLong("DonGia"),
+                rs.getBoolean("DaChon"), DocThueSuatVAT.doc(rs, "ThueSuatVAT"));
     }
 
     private BaoCaoKiemTra docBaoCao(ResultSet rs) throws SQLException {

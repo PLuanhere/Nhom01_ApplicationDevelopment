@@ -57,6 +57,8 @@ public class VatTuDichVuDialog extends JDialog {
     private boolean dangVe;
     private boolean dangNapBoLoc;
     private final String huongDanMacDinh;
+    private long lanTaiAnh;
+    private final java.util.Map<String, javax.swing.ImageIcon> anhVatTu = new java.util.HashMap<>();
     private final JLabel lblTong = new JLabel();
     private final JLabel lblHuongDan = new JLabel();
     private final JTextField txtTimVatTu = ThemeFlatLaf.taoOTimKiem("Tìm mã hoặc tên vật tư...", 22);
@@ -205,6 +207,31 @@ public class VatTuDichVuDialog extends JDialog {
         setMinimumSize(new Dimension(960, 500));
         setLocationRelativeTo(chu);
         veBang();
+        taiAnh();
+    }
+
+    @Override public void dispose() {
+        lanTaiAnh++; super.dispose();
+    }
+
+    private void taiAnh() {
+        long lan = ++lanTaiAnh;
+        List<ChiTietBaoGia> dong = List.copyOf(banNhap);
+        Set<String> daCo = new java.util.HashSet<>(anhVatTu.keySet());
+        Thread luong = new Thread(() -> {
+            java.util.Map<String, javax.swing.ImageIcon> ketQua = new java.util.HashMap<>();
+            for (ChiTietBaoGia d : dong) {
+                String duongDan = d.getPhuTung().getDuongDanAnh();
+                if (daCo.contains(duongDan)) continue;
+                ketQua.computeIfAbsent(duongDan, p -> HinhAnhUtil.taiAnhThuPhong(p, 40, 40));
+            }
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                if (lan == lanTaiAnh) {
+                    anhVatTu.putAll(ketQua); tblVatTu.repaint();
+                }
+            });
+        }, "garage-anh-vat-tu");
+        luong.setDaemon(true); luong.start();
     }
 
     public List<ChiTietBaoGia> getKetQua() { return ketQua == null ? null : new ArrayList<>(ketQua); }
@@ -589,7 +616,7 @@ public class VatTuDichVuDialog extends JDialog {
         }
         @Override public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focus, int row, int col) {
             ChiTietBaoGia d = banNhap.get(table.convertRowIndexToModel(row));
-            lblAnh.setIcon(HinhAnhUtil.taiAnhThuPhong(d.getPhuTung().getDuongDanAnh(), 40, 40));
+            lblAnh.setIcon(anhVatTu.get(d.getPhuTung().getDuongDanAnh()));
             String ten = d.getPhuTung().getMaPhuTung() + " · " + d.getTenHangMuc();
             lblTen.setText(ten);
             setToolTipText(ten);

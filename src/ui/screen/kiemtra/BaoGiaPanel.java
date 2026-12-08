@@ -71,6 +71,13 @@ public class BaoGiaPanel extends JPanel {
     private final PhanTrangPanel pnlTrang = new PhanTrangPanel(13, "hồ sơ");
     private int trang = 1;
     private boolean dangChuyenDanhSach;
+    private long lanTaiDanhSach;
+    private long lanMoHoSo;
+    private boolean dangTaiHoSo;
+    private boolean dangLuu;
+    private boolean daDong;
+    private long lanTaiPhanCong;
+    private String maBaoGiaVuaLuu;
     private List<BaoCaoKiemTra> canCu = new ArrayList<>();
     private List<BaoGia> baoGia = new ArrayList<>();
     private BaoCaoKiemTra baoCao;
@@ -195,12 +202,18 @@ public class BaoGiaPanel extends JPanel {
     @Override
     public void addNotify() {
         super.addNotify();
+        daDong = false;
         // JLabel và vùng trống không nhận focus; bắt click để kết thúc nhập cả ở các vùng này.
         java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(khiBamNgoaiO, java.awt.AWTEvent.MOUSE_EVENT_MASK);
     }
 
     @Override
     public void removeNotify() {
+        daDong = true;
+        lanTaiDanhSach++;
+        lanMoHoSo++;
+        lanTaiPhanCong++;
+        dangTaiHoSo = false;
         java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(khiBamNgoaiO);
         super.removeNotify();
     }
@@ -701,6 +714,13 @@ public class BaoGiaPanel extends JPanel {
     }
 
     public boolean coTheRoiMan() {
+        if (coDangLuu()) {
+            thongBao("Đang lưu dữ liệu, vui lòng đợi xử lý xong trước khi rời màn hình.");
+            return false;
+        }
+        lanTaiDanhSach++;
+        lanMoHoSo++;
+        dangTaiHoSo = false;
         if (!xacNhanRoiMan()) return false;
         if (pnlPhatSinhChiTiet != null) {
             dongChiTietPhatSinh(false, null, false);
@@ -712,6 +732,7 @@ public class BaoGiaPanel extends JPanel {
     }
 
     private boolean xacNhanRoiMan() {
+        if (coDangLuu()) return false;
         if (pnlPhatSinhChiTiet != null && !pnlPhatSinhChiTiet.xacNhanRoiMan()) return false;
         if (!ketThucNhap()) {
             return false;
@@ -724,138 +745,184 @@ public class BaoGiaPanel extends JPanel {
                 JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
     }
 
+    public boolean coDangLuu() {
+        return dangLuu || pnlPhatSinhChiTiet != null && pnlPhatSinhChiTiet.coDangLuu();
+    }
+
+    @FunctionalInterface
+    private interface CongViec<T> {
+        T chay() throws SQLException;
+    }
+
+    // Chỉ SQL và tính kết quả ở nền; mọi thay đổi Swing được nhận lại trên EDT.
+    private <T> void taiNen(String ten, CongViec<T> viec, java.util.function.Consumer<T> xong,
+            java.util.function.Consumer<Exception> loi) {
+        entity.TaiKhoan phien = SessionNguoiDung.getTaiKhoanHienTai();
+        Thread luong = new Thread(() -> {
+            try {
+                if (phien != SessionNguoiDung.getTaiKhoanHienTai()) return;
+                T duLieu = viec.chay();
+                SwingUtilities.invokeLater(() -> {
+                    if (!daDong && phien == SessionNguoiDung.getTaiKhoanHienTai()) xong.accept(duLieu);
+                });
+            } catch (SQLException | RuntimeException ex) {
+                SwingUtilities.invokeLater(() -> {
+                    if (!daDong && phien == SessionNguoiDung.getTaiKhoanHienTai()) loi.accept(ex);
+                });
+            }
+        }, ten);
+        luong.setDaemon(true);
+        luong.start();
+    }
+
     public void lamMoi() {
-        if (dangNhapGia) {
-            return;
-        }
-        try {
-            if (tabDanhSach.getSelectedIndex() == 2) {
-                int tong = phatSinhDAO.dem(txtTim.getText());
-                trang = Math.min(trang, Math.max(1, (tong + 9) / 10));
-                phatSinh = phatSinhDAO.danhSach(txtTim.getText(), trang);
-                mauPhatSinh.setRowCount(0);
-                for (entity.HoSoPhatSinh ps : phatSinh) {
-                    mauPhatSinh.addRow(new Object[] { ps.maPhatSinh(), ps.phieu().getPhieuTiepNhan().getMaPhieu(), ps.moTa(), ps.tenTrangThai(), GiaoDienBaoGia.tien(ps.tongTien()) });
+        if (dangNhapGia || coDangLuu()) return;
+        lanMoHoSo++;
+        dangTaiHoSo = false;
+        final long lan = ++lanTaiDanhSach;
+        final int tab = tabDanhSach.getSelectedIndex();
+        final int trangCanTai = trang;
+        final String khoa = txtTim.getText();
+        lblTrangThai.setText("Đang tải danh sách báo giá…");
+        // Xóa cả nguồn và dòng cũ để không mở nhầm hồ sơ trong lúc đổi bộ lọc.
+        canCu = List.of(); baoGia = List.of(); phatSinh = List.of();
+        mauCanCu.setRowCount(0); mauBaoGia.setRowCount(0); mauPhatSinh.setRowCount(0);
+        taiNen("garage-tai-bao-gia", () -> {
+            if (tab == 0) return dao.taiTrangCanCu(khoa, trangCanTai);
+            if (tab == 1) return dao.taiTrangBaoGia(khoa, trangCanTai);
+            return phatSinhDAO.taiTrang(khoa, trangCanTai);
+        }, ketQua -> {
+            if (lan != lanTaiDanhSach || tab != tabDanhSach.getSelectedIndex()) return;
+            int tong;
+            if (ketQua instanceof BaoGiaDAO.TrangCanCu kq) {
+                trang = kq.trang(); tong = kq.tong(); canCu = kq.danhSach();
+                for (BaoCaoKiemTra bc : canCu) {
+                    mauCanCu.addRow(new Object[] { bc.getPhieu().getMaPhieu(), bc.getPhieu().getXe().getBienSo(),
+                            bc.getPhieu().getKhachHang().getHoTen(), bc.getHienTrang() });
                 }
-                pnlTrang.capNhatDuLieu(trang, tong);
-                lblTrangThai.setText(tong == 0 ? "Không có phát sinh thuộc hồ sơ bạn phụ trách." : "Nhấp đúp hoặc nhấn Enter để mở phát sinh; đề xuất chờ xử lý hiển thị trước.");
-                return;
-            }
-            if (tabDanhSach.getSelectedIndex() == 0) {
-                int tong = dao.demCanCu(txtTim.getText());
-                trang = Math.min(trang, Math.max(1, (tong + 9) / 10));
-                canCu = dao.layCanCu(txtTim.getText(), trang);
-                mauCanCu.setRowCount(0);
-                for (BaoCaoKiemTra b : canCu) {
-                    mauCanCu.addRow(new Object[] { b.getPhieu().getMaPhieu(), b.getPhieu().getXe().getBienSo(), b.getPhieu().getKhachHang().getHoTen(), b.getHienTrang() });
+            } else if (ketQua instanceof BaoGiaDAO.TrangBaoGia kq) {
+                trang = kq.trang(); tong = kq.tong(); baoGia = kq.danhSach();
+                for (BaoGia bg : baoGia) {
+                    mauBaoGia.addRow(new Object[] { bg.getMaBaoGia(), bg.getPhieuTiepNhan().getMaPhieu(),
+                            bg.getPhieuTiepNhan().getXe().getBienSo(), HoSoLeTan.tenTrangThai(bg.getTrangThai()),
+                            GiaoDienBaoGia.tien(bg.getTongTien()) });
                 }
-                pnlTrang.capNhatDuLieu(trang, tong);
-                lblTrangThai.setText(tong == 0 ? "Chưa có kết quả kiểm tra hoàn tất phù hợp được phân công cho bạn." : "Nhấp đúp một báo cáo hoặc chọn dòng rồi nhấn Enter để lập báo giá.");
             } else {
-                int tong = dao.demBaoGia(txtTim.getText());
-                trang = Math.min(trang, Math.max(1, (tong + 9) / 10));
-                baoGia = dao.timKiem(txtTim.getText(), trang);
-                mauBaoGia.setRowCount(0);
-                for (BaoGia b : baoGia) {
-                    mauBaoGia.addRow(new Object[] { b.getMaBaoGia(), b.getPhieuTiepNhan().getMaPhieu(), b.getPhieuTiepNhan().getXe().getBienSo(), HoSoLeTan.tenTrangThai(b.getTrangThai()), GiaoDienBaoGia.tien(b.getTongTien()) });
+                PhatSinhDAO.TrangPhatSinh kq = (PhatSinhDAO.TrangPhatSinh) ketQua;
+                trang = kq.trang(); tong = kq.tong(); phatSinh = kq.danhSach();
+                for (HoSoPhatSinh ps : phatSinh) {
+                    mauPhatSinh.addRow(new Object[] { ps.maPhatSinh(), ps.phieu().getPhieuTiepNhan().getMaPhieu(),
+                            ps.moTa(), ps.tenTrangThai(), GiaoDienBaoGia.tien(ps.tongTien()) });
                 }
-                pnlTrang.capNhatDuLieu(trang, tong);
-                lblTrangThai.setText(tong == 0 ? "Không tìm thấy báo giá phù hợp." : "Nhấp đúp hoặc nhấn Enter để mở báo giá. Bản đã chốt giữ nguyên nội dung.");
             }
-        } catch (SQLException | RuntimeException ex) {
-            mauCanCu.setRowCount(0);
-            mauBaoGia.setRowCount(0);
-            lblTrangThai.setText("Không tải được dữ liệu: " + ex.getMessage());
-        }
+            pnlTrang.capNhatDuLieu(trang, tong);
+            lblTrangThai.setText(tong == 0 ? "Không tìm thấy hồ sơ phù hợp."
+                    : "Nhấp đúp hoặc chọn dòng rồi nhấn Enter để mở hồ sơ.");
+            chonBaoGiaVuaLuu();
+        }, ex -> {
+            if (lan == lanTaiDanhSach) lblTrangThai.setText("Không tải được dữ liệu: " + ex.getMessage());
+        });
+    }
+
+    private record NoiDungBaoGia(BaoGia gia, BaoCaoKiemTra baoCao, List<DichVu> dichVu) { }
+
+    private NoiDungBaoGia docTheoPhieu(String maPhieu) throws SQLException {
+        BaoGia bg = dao.timMoiNhatTheoPhieu(maPhieu);
+        BaoCaoKiemTra bc = bg == null ? dao.layCanCuTheoPhieu(maPhieu) : bg.getBaoCaoKiemTra();
+        bc = new KiemTraXeDAO().taiBaoCao(bc.getPhieu(), SessionNguoiDung.getMaNhanVien());
+        return new NoiDungBaoGia(bg, bc, dao.layDichVu());
+    }
+
+    private void taiChiTiet(CongViec<NoiDungBaoGia> viec, java.util.function.Consumer<Boolean> xong) {
+        final long lan = ++lanMoHoSo;
+        lanTaiDanhSach++;
+        dangTaiHoSo = true;
+        lblTrangThai.setText("Đang mở hồ sơ báo giá…");
+        taiNen("garage-mo-bao-gia", viec, kq -> {
+            if (lan != lanMoHoSo) { xong.accept(false); return; }
+            dangTaiHoSo = false;
+            if (coDangLuu()) { xong.accept(false); return; }
+            dangMo = true;
+            try {
+                daDoc = kq.gia(); baoCao = kq.baoCao(); dangNhapGia = daDoc == null;
+                hienChiTiet(kq.dichVu());
+                xong.accept(true);
+            } finally { dangMo = false; }
+        }, ex -> {
+            if (lan != lanMoHoSo) { xong.accept(false); return; }
+            dangTaiHoSo = false;
+            lblTrangThai.setText("Không mở được hồ sơ: " + ex.getMessage());
+            thongBao(ex.getMessage()); xong.accept(false);
+        });
     }
 
     private void moDongChon() {
-        if (tabDanhSach.getSelectedIndex() == 2) {
-            int i = tblPhatSinh.getSelectedRow();
-            if (i < 0) {
-                thongBao("Chọn một đề xuất phát sinh.");
-                return;
-            }
-            moPhatSinh(phatSinh.get(tblPhatSinh.convertRowIndexToModel(i)).maPhatSinh());
-            return;
-        }
-        dangMo = true;
-        try {
-            if (tabDanhSach.getSelectedIndex() == 0) {
-                int i = tblCanCu.getSelectedRow();
-                if (i < 0) {
-                    thongBao("Chọn một báo cáo kiểm tra.");
-                    return;
-                }
-                baoCao = new KiemTraXeDAO().taiBaoCao(canCu.get(tblCanCu.convertRowIndexToModel(i)).getPhieu(), SessionNguoiDung.getMaNhanVien());
-                daDoc = null;
-                dangNhapGia = true;
-            } else {
-                int i = tblBaoGia.getSelectedRow();
-                if (i < 0) {
-                    thongBao("Chọn một phiên bản báo giá.");
-                    return;
-                }
-                daDoc = dao.timTheoMa(baoGia.get(tblBaoGia.convertRowIndexToModel(i)).getMaBaoGia());
-                baoCao = new KiemTraXeDAO().taiBaoCao(daDoc.getPhieuTiepNhan(), SessionNguoiDung.getMaNhanVien());
-                dangNhapGia = false;
-            }
-            hienChiTiet();
-        } catch (SQLException | RuntimeException ex) {
-            thongBao(ex.getMessage());
-        }
-        finally {
-            dangMo = false;
+        if (coDangLuu() || dangTaiHoSo) return;
+        int tab = tabDanhSach.getSelectedIndex();
+        JTable bang = tab == 0 ? tblCanCu : tab == 1 ? tblBaoGia : tblPhatSinh;
+        int dong = bang.getSelectedRow();
+        if (dong < 0) { thongBao("Chọn một hồ sơ cần mở."); return; }
+        int i = bang.convertRowIndexToModel(dong);
+        if (tab == 2) { moPhatSinh(phatSinh.get(i).maPhatSinh()); return; }
+        if (tab == 0) {
+            entity.PhieuTiepNhan phieu = canCu.get(i).getPhieu();
+            taiChiTiet(() -> new NoiDungBaoGia(null,
+                    new KiemTraXeDAO().taiBaoCao(phieu, SessionNguoiDung.getMaNhanVien()), dao.layDichVu()), ok -> {});
+        } else {
+            String ma = baoGia.get(i).getMaBaoGia();
+            taiChiTiet(() -> {
+                BaoGia bg = dao.timTheoMa(ma);
+                BaoCaoKiemTra bc = new KiemTraXeDAO().taiBaoCao(bg.getPhieuTiepNhan(), SessionNguoiDung.getMaNhanVien());
+                return new NoiDungBaoGia(bg, bc, dao.layDichVu());
+            }, ok -> {});
         }
     }
 
-    /** Mở đúng hồ sơ, độc lập trang và bộ lọc đang chọn trên danh sách. */
+    /** Giá trị boolean chỉ báo nhận yêu cầu; callback báo kết quả mở hồ sơ thực tế. */
     public boolean moTheoPhieu(String maPhieu) {
-        if (maPhieu == null || maPhieu.isBlank()) {
-            thongBao("Chưa có mã hồ sơ báo giá.");
-            return false;
-        }
-        if (!coTheRoiMan()) {
-            return false;
-        }
-        dangMo = true;
-        try {
-            BaoGia bg = dao.timMoiNhatTheoPhieu(maPhieu);
-            BaoCaoKiemTra bc = bg == null ? dao.layCanCuTheoPhieu(maPhieu) : bg.getBaoCaoKiemTra();
-            baoCao = new KiemTraXeDAO().taiBaoCao(bc.getPhieu(), SessionNguoiDung.getMaNhanVien());
-            daDoc = bg;
-            dangNhapGia = bg == null;
-            hienChiTiet();
-            return true;
-        } catch (SQLException | RuntimeException ex) {
-            thongBao(ex.getMessage());
-            return false;
-        } finally {
-            dangMo = false;
-        }
+        if (maPhieu == null || maPhieu.isBlank() || !coTheRoiMan()) return false;
+        taiChiTiet(() -> docTheoPhieu(maPhieu), ok -> {});
+        return true;
     }
 
     public boolean moTuThongBao(String maLienKet) {
-        try {
-            return moTheoPhieu(dao.timPhieuTuLienKet(maLienKet));
-        } catch (SQLException | RuntimeException ex) {
-            thongBao(ex.getMessage());
-            return false;
-        }
+        if (!coTheRoiMan()) return false;
+        moTuThongBao(maLienKet, ok -> {});
+        return true;
+    }
+
+    public void moTuThongBao(String maLienKet, java.util.function.Consumer<Boolean> xong) {
+        if (!coTheRoiMan()) { xong.accept(false); return; }
+        taiChiTiet(() -> docTheoPhieu(dao.timPhieuTuLienKet(maLienKet)), xong);
     }
 
     public boolean moPhatSinh(String maLienKet) {
-        if (!ketThucNhap()) {
-            return false;
+        if (coDangLuu() || !ketThucNhap()) return false;
+        moPhatSinh(maLienKet, ok -> {});
+        return true;
+    }
+
+    private record NoiDungPhatSinh(HoSoPhatSinh hoSo, List<DichVu> dichVu, String xuLy) { }
+
+    public void moPhatSinh(String maLienKet, java.util.function.Consumer<Boolean> xong) {
+        if (coDangLuu() || !ketThucNhap()
+                || pnlPhatSinhChiTiet != null && !pnlPhatSinhChiTiet.xacNhanRoiMan()) {
+            xong.accept(false); return;
         }
-        try {
-            HoSoPhatSinh ps = phatSinhDAO.lay(maLienKet);
+        final long lan = ++lanMoHoSo;
+        lanTaiDanhSach++;
+        dangTaiHoSo = true;
+        BaoGiaPanel manCu = pnlPhatSinhChiTiet;
+        if (manCu != null) datChoPhep(manCu, false);
+        lblTrangThai.setText("Đang mở báo giá phát sinh…");
+        taiNen("garage-mo-phat-sinh", () -> new NoiDungPhatSinh(phatSinhDAO.lay(maLienKet),
+                dao.layDichVu(), phatSinhDAO.thongTinXuLy(maLienKet)), kq -> {
+            if (lan != lanMoHoSo) { xong.accept(false); return; }
+            dangTaiHoSo = false;
+            if (coDangLuu()) { xong.accept(false); return; }
+            if (pnlPhatSinhChiTiet != null) dongChiTietPhatSinh(false, null, false);
             BaoGiaPanel chiTiet = taoManHinhPhatSinh();
-            chiTiet.napPhatSinh(ps);
-            if (pnlPhatSinhChiTiet != null) {
-                if (!pnlPhatSinhChiTiet.coTheRoiMan()) return false;
-                dongChiTietPhatSinh(false, null, false);
-            }
+            chiTiet.napPhatSinh(kq.hoSo(), kq.dichVu(), kq.xuLy());
             boolean tuDanhSach = pnlThe.getComponent(0).isVisible();
             JTable bangCu = tabDanhSach.getSelectedIndex() == 0 ? tblCanCu
                     : tabDanhSach.getSelectedIndex() == 1 ? tblBaoGia : tblPhatSinh;
@@ -863,14 +930,17 @@ public class BaoGiaPanel extends JPanel {
             chiTiet.khiDongPhatSinh = daLuu -> dongChiTietPhatSinh(daLuu, maDongCu, tuDanhSach);
             chiTiet.btnVe.setText("Quay lại trang trước");
             chiTiet.setBorder(BorderFactory.createEmptyBorder());
-            pnlPhatSinhChiTiet = chiTiet;
-            pnlThe.add(chiTiet, "PS");
-            boThe.show(pnlThe, "PS");
-            return true;
-        } catch (SQLException | RuntimeException ex) {
-            thongBao(ex.getMessage());
-            return false;
-        }
+            pnlPhatSinhChiTiet = chiTiet; pnlThe.add(chiTiet, "PS"); boThe.show(pnlThe, "PS");
+            xong.accept(true);
+        }, ex -> {
+            if (lan == lanMoHoSo) {
+                dangTaiHoSo = false;
+                if (manCu != null && manCu == pnlPhatSinhChiTiet && !manCu.coDangLuu()) {
+                    datChoPhep(manCu, true); manCu.doiCheDo();
+                }
+                thongBao(ex.getMessage()); xong.accept(false);
+            }
+        });
     }
 
     protected BaoGiaPanel taoManHinhPhatSinh() {
@@ -899,9 +969,7 @@ public class BaoGiaPanel extends JPanel {
         pnlThe.repaint();
     }
 
-    private void napPhatSinh(HoSoPhatSinh ps) throws SQLException {
-        List<DichVu> dichVu = dao.layDichVu();
-        String xuLy = phatSinhDAO.thongTinXuLy(ps.maPhatSinh());
+    private void napPhatSinh(HoSoPhatSinh ps, List<DichVu> dichVu, String xuLy) {
         dangMo = true;
         try {
             phatSinhDangMo = ps;
@@ -939,7 +1007,7 @@ public class BaoGiaPanel extends JPanel {
         }
     }
 
-    private void hienChiTiet() throws SQLException {
+    private void hienChiTiet(List<DichVu> dichVu) {
         xoaDongKhiMoHoSo();
         duocChon.clear();
         if (daDoc != null) {
@@ -949,25 +1017,25 @@ public class BaoGiaPanel extends JPanel {
                     duocChon.add(d.getMaChiTiet());
                 }
             }
-        }
-        napDanhSachDichVu(dao.layDichVu());
-        napPhanCong();
-        txtThoiGian.setText(daDoc == null ? "0" : String.valueOf(daDoc.getThoiGianDuKienPhut()));
-        lblHoSo.setText(baoCao.getPhieu().getMaPhieu() + " · " + baoCao.getPhieu().getXe().getBienSo()
-                + " · " + baoCao.getPhieu().getKhachHang().getHoTen() + (daDoc == null ? " · Bản mới" : " · " + daDoc.getMaBaoGia()));
-        StringBuilder noiDung = new StringBuilder(baoCao.getHienTrang());
-        if (!baoCao.getKetLuanChung().isBlank()) {
-            noiDung.append("\nKết luận kiểm tra: ").append(baoCao.getKetLuanChung());
-        }
-        for (entity.ChiTietKiemTra ct : baoCao.getHangMuc()) {
-            String tt = ct.getTrangThai() == entity.ChiTietKiemTra.TrangThai.CAN_THAY ? "Cần thay"
-                    : (ct.getTrangThai() == entity.ChiTietKiemTra.TrangThai.CAN_SUA ? "Cần sửa"
-                            : (ct.getTrangThai() == entity.ChiTietKiemTra.TrangThai.CHUA_KIEM_TRA ? "Chưa kiểm tra" : "Bình thường"));
-            noiDung.append("\n- ").append(ct.getTen()).append(" [").append(tt).append("]: ").append(ct.getGhiChu());
-        }
-        txaKetQuaKiemTra.setText(noiDung.toString());
+            }
+        napDanhSachDichVu(dichVu);
+            txtThoiGian.setText(daDoc == null ? "60" : String.valueOf(daDoc.getThoiGianDuKienPhut()));
+            lblHoSo.setText(baoCao.getPhieu().getMaPhieu() + " · " + baoCao.getPhieu().getXe().getBienSo()
+                    + " · " + baoCao.getPhieu().getKhachHang().getHoTen() + (daDoc == null ? " · Bản mới" : " · " + daDoc.getMaBaoGia()));
+            StringBuilder noiDung = new StringBuilder(baoCao.getHienTrang());
+            if (!baoCao.getKetLuanChung().isBlank()) {
+                noiDung.append("\nKết luận kiểm tra: ").append(baoCao.getKetLuanChung());
+            }
+            for (entity.ChiTietKiemTra ct : baoCao.getHangMuc()) {
+                String tt = ct.getTrangThai() == entity.ChiTietKiemTra.TrangThai.CAN_THAY ? "Cần thay"
+                        : (ct.getTrangThai() == entity.ChiTietKiemTra.TrangThai.CAN_SUA ? "Cần sửa"
+                                : (ct.getTrangThai() == entity.ChiTietKiemTra.TrangThai.CHUA_KIEM_TRA ? "Chưa kiểm tra" : "Bình thường"));
+                noiDung.append("\n- ").append(ct.getTen()).append(" [").append(tt).append("]: ").append(ct.getGhiChu());
+            }
+            txaKetQuaKiemTra.setText(noiDung.toString());
         txaKetQuaKiemTra.setCaretPosition(0);
         coThayDoi = false;
+        napPhanCong();
         doiCheDo();
         veDong();
         boThe.show(pnlThe, "CT");
@@ -985,22 +1053,25 @@ public class BaoGiaPanel extends JPanel {
         }
     }
 
-    /** Đọc phân công thật một lần khi mở/làm mới chứng từ, không truy vấn trong renderer. */
+    /** Tải phân công sau khi mở/chốt, chỉ cập nhật bảng khi còn đúng chứng từ. */
     private void napPhanCong() {
+        final long lan = ++lanTaiPhanCong;
         phanCongDichVu.clear();
         loiTaiPhanCong = false;
-        try {
-            if (phatSinhDangMo != null) {
-                if ("DA_DONG_Y".equals(phatSinhDangMo.trangThai()) && phatSinhDangMo.daLienKet()) {
-                    phanCongDichVu.addAll(dao.layPhanCongPhatSinh(phatSinhDangMo.maPhatSinh()));
-                }
-            } else if (baoGiaDaChot()) {
-                phanCongDichVu.addAll(dao.layPhanCongBaoGia(daDoc.getMaBaoGia()));
-            }
-        } catch (SQLException | RuntimeException ex) {
-            phanCongDichVu.clear();
+        final String maPhatSinh = phatSinhDangMo != null && "DA_DONG_Y".equals(phatSinhDangMo.trangThai())
+                && phatSinhDangMo.daLienKet() ? phatSinhDangMo.maPhatSinh() : null;
+        final String maBaoGia = maPhatSinh == null && baoGiaDaChot() ? daDoc.getMaBaoGia() : null;
+        if (maPhatSinh == null && maBaoGia == null) return;
+        taiNen("garage-tai-phan-cong-bao-gia", () -> maPhatSinh != null
+                ? dao.layPhanCongPhatSinh(maPhatSinh) : dao.layPhanCongBaoGia(maBaoGia), ketQua -> {
+            if (lan != lanTaiPhanCong || coDangLuu()) return;
+            phanCongDichVu.addAll(ketQua);
+            veDong();
+        }, ex -> {
+            if (lan != lanTaiPhanCong || coDangLuu()) return;
             loiTaiPhanCong = true;
-        }
+            veDong();
+        });
     }
 
     private boolean daChotPhanCong() {
@@ -1627,60 +1698,79 @@ public class BaoGiaPanel extends JPanel {
         lblTong.getAccessibleContext().setAccessibleName(moTaTong + ": " + lblTong.getText());
     }
 
+    private record KetQuaLuu(BaoGia baoGia, java.util.Map<String, Double> ton, String loi) { }
+
+    private void datDangLuu(boolean khoa) {
+        if (khoa) {
+            lanMoHoSo++;
+            lanTaiDanhSach++;
+            dangTaiHoSo = false;
+        }
+        dangLuu = khoa;
+        datChoPhep(pnlThe, !khoa);
+        setCursor(java.awt.Cursor.getPredefinedCursor(khoa ? java.awt.Cursor.WAIT_CURSOR : java.awt.Cursor.DEFAULT_CURSOR));
+        if (!khoa) doiCheDo();
+    }
+
+    private void datChoPhep(java.awt.Container khung, boolean choPhep) {
+        for (java.awt.Component con : khung.getComponents()) {
+            con.setEnabled(choPhep);
+            if (con instanceof java.awt.Container nhom) datChoPhep(nhom, choPhep);
+        }
+    }
+
+    private boolean vuotTon(List<ChiTietBaoGia> dong, java.util.Map<String, Double> ton) {
+        java.util.Map<String, Double> con = new java.util.HashMap<>(ton);
+        for (ChiTietBaoGia d : dong) {
+            if (d.getPhuTung() == null) continue;
+            String ma = d.getPhuTung().getMaPhuTung();
+            double toiDa = Math.max(0, con.getOrDefault(ma, 0.0));
+            if (!"lít".equals(d.getDonViTinh())) toiDa = Math.floor(toiDa);
+            if (d.getSoLuong() > toiDa + 0.000001) return true;
+            con.put(ma, Math.max(0, toiDa - d.getSoLuong()));
+        }
+        return false;
+    }
+
     private void luu() {
-        if (phatSinhDangMo != null) {
-            luuPhatSinh();
-            return;
-        }
-        if (!ketThucNhap()) {
-            return;
-        }
-        btnLuu.setEnabled(false);
+        if (coDangLuu()) return;
+        if (phatSinhDangMo != null) { luuPhatSinh(); return; }
+        if (!ketThucNhap()) return;
+        final int phut;
         try {
-            if (!kiemTraTonTruocLuu()) {
+            phut = Integer.parseInt(txtThoiGian.getText().trim());
+            BaoGiaDAO.kiemTraDong(cacDong, phut);
+        } catch (RuntimeException ex) { thongBao(ex.getMessage()); return; }
+        nhomDongTheoDichVu();
+        List<ChiTietBaoGia> dong = List.copyOf(cacDong);
+        BaoCaoKiemTra bc = baoCao;
+        BaoGia coSo = daDoc;
+        datDangLuu(true);
+        taiNen("garage-luu-bao-gia", () -> {
+            java.util.Map<String, Double> ton = dao.layTonKhaDung(dong);
+            if (vuotTon(dong, ton)) return new KetQuaLuu(null, ton, null);
+            try { return new KetQuaLuu(dao.luu(bc, coSo, dong, phut), null, null); }
+            catch (BaoGiaDAO.TonKhoThayDoiException ex) {
+                return new KetQuaLuu(null, dao.layTonKhaDung(dong), ex.getMessage());
+            }
+        }, kq -> {
+            datDangLuu(false);
+            if (kq.baoGia() == null) {
+                if (kiemTraTonTruocLuu(new java.util.HashMap<>(kq.ton())) && kq.loi() != null) thongBao(kq.loi());
                 return;
             }
-            int phut;
-            try {
-                phut = Integer.parseInt(txtThoiGian.getText().trim());
-            }
-            catch (NumberFormatException ex) {
-                txtThoiGian.requestFocusInWindow();
-                throw new IllegalArgumentException("Nhập thời gian dự kiến bằng số phút nguyên dương.");
-            }
-            BaoGia b = dao.luu(baoCao, daDoc, cacDong, phut);
-            daDoc = b;
-            cacDong.clear();
-            cacDong.addAll(b.getChiTiet());
-            duocChon.clear();
-            for (ChiTietBaoGia d : cacDong) {
-                duocChon.add(d.getMaChiTiet());
-            }
-            dangNhapGia = false;
-            coThayDoi = false;
-            napPhanCong();
-            doiCheDo();
-            lblHoSo.setText(b.getMaBaoGia() + " · " + b.getPhieuTiepNhan().getXe().getBienSo());
-            sauKhiLuu.run();
-            veDanhSachSauLuu(b.getMaBaoGia());
-        } catch (BaoGiaDAO.TonKhoThayDoiException ex) {
-            try {
-                if (kiemTraTonTruocLuu()) {
-                    thongBao(ex.getMessage());
-                }
-            } catch (SQLException loiDoc) {
-                thongBao(loiDoc.getMessage());
-            }
-        } catch (SQLException | RuntimeException ex) {
-            thongBao(ex.getMessage());
-        }
-        finally {
-            btnLuu.setEnabled(dangNhapGia);
-        }
+            BaoGia bg = kq.baoGia(); daDoc = bg;
+            cacDong.clear(); cacDong.addAll(bg.getChiTiet()); duocChon.clear();
+            for (ChiTietBaoGia d : cacDong) duocChon.add(d.getMaChiTiet());
+            dangNhapGia = false; coThayDoi = false; doiCheDo();
+            lblHoSo.setText(bg.getMaBaoGia() + " · " + bg.getPhieuTiepNhan().getXe().getBienSo());
+            sauKhiLuu.run(); veDanhSachSauLuu(bg.getMaBaoGia());
+        }, ex -> { datDangLuu(false); thongBao(ex.getMessage()); });
     }
 
     private void veDanhSachSauLuu(String maBaoGia) {
         // Tìm theo mã vừa lưu để không bị bộ lọc/trang cũ che khuất.
+        maBaoGiaVuaLuu = maBaoGia;
         txtTim.setText(maBaoGia);
         trang = 1;
         dangChuyenDanhSach = true;
@@ -1691,6 +1781,12 @@ public class BaoGiaPanel extends JPanel {
         }
         boThe.show(pnlThe, "DS");
         lamMoi();
+    }
+
+    private void chonBaoGiaVuaLuu() {
+        String maBaoGia = maBaoGiaVuaLuu;
+        if (maBaoGia == null || tabDanhSach.getSelectedIndex() != 1) return;
+        maBaoGiaVuaLuu = null;
         for (int dong = 0; dong < mauBaoGia.getRowCount(); dong++) {
             if (!maBaoGia.equals(mauBaoGia.getValueAt(dong, 0))) {
                 continue;
@@ -1716,48 +1812,39 @@ public class BaoGiaPanel extends JPanel {
         // Giữ thông báo lỗi tải dữ liệu của lamMoi(), không báo đã focus khi không có dòng.
     }
 
+    private record KetQuaChot(List<String> phanCong, BaoGia gia, String loiDoc) { }
+
     private void chot(boolean tuChoi) {
-        if (phatSinhDangMo != null) {
-            chotPhatSinh(tuChoi);
-            return;
-        }
-        if (!ketThucNhap()) {
-            return;
-        }
-        if (JOptionPane.showConfirmDialog(this, tuChoi ? "Ghi nhận khách từ chối toàn bộ báo giá?" : "Chốt phạm vi khách đã duyệt, giữ vật tư và tự phân thợ? Không sửa lại sau khi chốt.",
-                "Xác nhận với khách", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
-            return;
-        }
-        btnChot.setEnabled(false);
-        btnTuChoi.setEnabled(false);
-        btnDieuChinh.setEnabled(false);
-        try {
-            List<String> ketQua = dao.chot(daDoc, Set.copyOf(duocChon), daDoc.getGhiChuKhach(), tuChoi);
-            daDoc = dao.timTheoMa(daDoc.getMaBaoGia());
-            cacDong.clear();
-            cacDong.addAll(daDoc.getChiTiet());
-            duocChon.clear();
-            for (ChiTietBaoGia d : cacDong) {
-                if (d.isDaChon()) {
-                    duocChon.add(d.getMaChiTiet());
-                }
-            }
-            dangNhapGia = false;
-            coThayDoi = false;
-            napPhanCong();
-            doiCheDo();
+        if (coDangLuu()) return;
+        if (phatSinhDangMo != null) { chotPhatSinh(tuChoi); return; }
+        if (!ketThucNhap() || daDoc == null) return;
+        if (JOptionPane.showConfirmDialog(this, tuChoi ? "Ghi nhận khách từ chối toàn bộ báo giá?"
+                : "Chốt phạm vi khách đã duyệt, giữ vật tư và tự phân thợ? Không sửa lại sau khi chốt.",
+                "Xác nhận với khách", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+        BaoGia cu = daDoc;
+        Set<String> chon = Set.copyOf(duocChon);
+        String ghiChu = cu.getGhiChuKhach();
+        datDangLuu(true);
+        taiNen("garage-chot-bao-gia", () -> {
+            List<String> phanCong = dao.chot(cu, chon, ghiChu, tuChoi);
+            try { return new KetQuaChot(phanCong, dao.timTheoMa(cu.getMaBaoGia()), null); }
+            catch (SQLException | RuntimeException ex) { return new KetQuaChot(phanCong, null, ex.getMessage()); }
+        }, kq -> {
+            datDangLuu(false);
+            dangNhapGia = false; coThayDoi = false;
+            if (kq.gia() != null) {
+                daDoc = kq.gia(); cacDong.clear(); cacDong.addAll(daDoc.getChiTiet()); duocChon.clear();
+                for (ChiTietBaoGia d : cacDong) if (d.isDaChon()) duocChon.add(d.getMaChiTiet());
+                napPhanCong();
+                doiCheDo();
+            } else { boThe.show(pnlThe, "DS"); lamMoi(); }
             sauKhiLuu.run();
-            JTextArea txa = new JTextArea(String.join("\n\n", ketQua), Math.min(12, ketQua.size() * 2), 65);
-            txa.setEditable(false);
-            txa.setLineWrap(true);
-            txa.setWrapStyleWord(true);
+            String noiDung = String.join("\n\n", kq.phanCong());
+            if (kq.loiDoc() != null) noiDung += "\nĐã chốt thành công; chưa tải lại được chi tiết: " + kq.loiDoc();
+            JTextArea txa = new JTextArea(noiDung, Math.min(12, kq.phanCong().size() * 2 + 1), 65);
+            txa.setEditable(false); txa.setLineWrap(true); txa.setWrapStyleWord(true);
             JOptionPane.showMessageDialog(this, GiaoDienBaoGia.cuon(txa), "Đã chốt · Kết quả tự phân công", JOptionPane.INFORMATION_MESSAGE);
-        } catch (SQLException | RuntimeException ex) {
-            thongBao(ex.getMessage());
-        }
-        finally {
-            doiCheDo();
-        }
+        }, ex -> { datDangLuu(false); thongBao(ex.getMessage()); });
     }
 
     private record GiaPhatSinh(DichVu dichVu, List<VatTuPhatSinh> vatTu, long tienCong, int phut) { }
@@ -1789,64 +1876,52 @@ public class BaoGiaPanel extends JPanel {
     }
 
     private void luuPhatSinh() {
-        if (!dangNhapGia || !btnLuu.isEnabled() || !ketThucNhap()) return;
-        khoaPhatSinh(true);
-        try {
-            GiaPhatSinh gia = docGiaPhatSinh();
-            if (!kiemTraTonTruocLuu()) return;
-            phatSinhDAO.luuGia(phatSinhDangMo, gia.dichVu(), gia.vatTu(), gia.tienCong(), gia.phut());
-            coThayDoi = false;
-            sauKhiLuu.run();
-            khiDongPhatSinh.accept(true);
-        } catch (SQLException | RuntimeException ex) {
-            thongBao(ex.getMessage());
-        } finally {
-            khoaPhatSinh(false);
-        }
+        if (coDangLuu() || !dangNhapGia || !ketThucNhap()) return;
+        final GiaPhatSinh gia;
+        try { gia = docGiaPhatSinh(); } catch (RuntimeException ex) { thongBao(ex.getMessage()); return; }
+        HoSoPhatSinh cu = phatSinhDangMo;
+        List<ChiTietBaoGia> dong = List.copyOf(cacDong);
+        datDangLuu(true);
+        taiNen("garage-luu-gia-phat-sinh", () -> {
+            java.util.Map<String, Double> ton = dao.layTonKhaDung(dong);
+            if (vuotTon(dong, ton)) return ton;
+            phatSinhDAO.luuGia(cu, gia.dichVu(), gia.vatTu(), gia.tienCong(), gia.phut());
+            return null;
+        }, ton -> {
+            datDangLuu(false);
+            if (ton != null) { kiemTraTonTruocLuu(new java.util.HashMap<>(ton)); return; }
+            coThayDoi = false; sauKhiLuu.run(); khiDongPhatSinh.accept(true);
+        }, ex -> { datDangLuu(false); thongBao(ex.getMessage()); });
     }
 
     private void chotPhatSinh(boolean tuChoi) {
-        if (!dangNhapGia || !(tuChoi ? btnTuChoi : btnChot).isEnabled() || !ketThucNhap()) return;
-        khoaPhatSinh(true);
+        if (coDangLuu() || !dangNhapGia || !ketThucNhap()) return;
         try {
             if (!tuChoi) {
                 GiaPhatSinh gia = docGiaPhatSinh();
                 if (!java.util.Objects.equals(gia.dichVu(), phatSinhDangMo.dichVu())
                         || gia.tienCong() != phatSinhDangMo.giaCong() || gia.phut() != phatSinhDangMo.soPhut()
-                        || gia.vatTu().size() != phatSinhDangMo.danhSachVatTu().size()
                         || !new HashSet<>(gia.vatTu()).equals(new HashSet<>(phatSinhDangMo.danhSachVatTu()))) {
-                    thongBao("Lưu giá đang nhập trước khi ghi nhận khách đồng ý.");
-                    return;
+                    thongBao("Lưu giá đang nhập trước khi ghi nhận khách đồng ý."); return;
                 }
             }
-            String cauHoi = tuChoi ? "Ghi nhận khách từ chối toàn bộ phát sinh?"
-                    : "Khách đồng ý giá phát sinh đã lưu chưa VAT: " + GiaoDienBaoGia.tien(phatSinhDangMo.tongTien())
-                            + "\nDự tính theo VAT danh mục hiện tại · " + GiaoDienBaoGia.tongTien(cacDong)
-                            + "\nVAT hóa đơn được rà soát độc lập khi lập."
-                            + "\nHệ thống sẽ giữ vật tư và tự phân thợ. Báo giá gốc được giữ nguyên. Tiếp tục?";
-            if (!xacNhanPhatSinh(cauHoi)) return;
-            String ketQua = phatSinhDAO.quyetDinh(phatSinhDangMo, !tuChoi, "");
-            coThayDoi = false;
-            sauKhiLuu.run();
-            thongBao(ketQua);
-            khiDongPhatSinh.accept(true);
-        } catch (SQLException | RuntimeException ex) {
-            thongBao(ex.getMessage());
-        } finally {
-            khoaPhatSinh(false);
-        }
+        } catch (RuntimeException ex) { thongBao(ex.getMessage()); return; }
+        String cauHoi = tuChoi ? "Ghi nhận khách từ chối toàn bộ phát sinh?"
+                : "Khách đồng ý giá phát sinh đã lưu chưa VAT: " + GiaoDienBaoGia.tien(phatSinhDangMo.tongTien())
+                        + "\n" + lblTong.getText() + "\nVAT hóa đơn được rà soát độc lập khi lập."
+                        + "\nHệ thống sẽ giữ vật tư và tự phân thợ. Báo giá gốc được giữ nguyên. Tiếp tục?";
+        if (!xacNhanPhatSinh(cauHoi)) return;
+        HoSoPhatSinh cu = phatSinhDangMo;
+        datDangLuu(true);
+        taiNen("garage-chot-phat-sinh", () -> phatSinhDAO.quyetDinh(cu, !tuChoi, ""), ketQua -> {
+            datDangLuu(false); coThayDoi = false;
+            sauKhiLuu.run(); thongBao(ketQua); khiDongPhatSinh.accept(true);
+        }, ex -> { datDangLuu(false); thongBao(ex.getMessage()); });
     }
 
     protected boolean xacNhanPhatSinh(String noiDung) {
         return JOptionPane.showConfirmDialog(this, noiDung, "Xác nhận phát sinh", JOptionPane.YES_NO_OPTION)
                 == JOptionPane.YES_OPTION;
-    }
-
-    private void khoaPhatSinh(boolean khoa) {
-        boolean cho = !khoa && dangNhapGia;
-        btnLuu.setEnabled(cho);
-        btnChot.setEnabled(cho);
-        btnTuChoi.setEnabled(cho);
     }
 
     private ChiTietBaoGia voiDonGia(ChiTietBaoGia d, long donGia) {
@@ -1904,9 +1979,8 @@ public class BaoGiaPanel extends JPanel {
     }
 
     /** Tổng nhu cầu cùng mã vật tư phải dùng chung một lượng tồn khả dụng. */
-    private boolean kiemTraTonTruocLuu() throws SQLException {
+    private boolean kiemTraTonTruocLuu(java.util.Map<String, Double> conLai) {
         nhomDongTheoDichVu();
-        java.util.Map<String, Double> conLai = dao.layTonKhaDung(cacDong);
         for (int i = 0; i < cacDong.size(); i++) {
             ChiTietBaoGia d = cacDong.get(i);
             if (d.getPhuTung() == null) {
