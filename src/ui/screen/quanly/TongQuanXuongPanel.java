@@ -37,6 +37,7 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import ui.component.NhanBoGocLabel;
 import ui.component.TheBoGocPanel;
+import ui.component.TheTongQuanPanel;
 import ui.component.ThemeFlatLaf;
 import utils.BieuTuongUtil;
 import utils.DinhDangUtil;
@@ -45,7 +46,6 @@ import utils.DinhDangUtil;
 public class TongQuanXuongPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final Font FONT_SO_KPI = new Font("Segoe UI", Font.BOLD, 24);
     private static final Font FONT_BADGE_KHAN = new Font("Segoe UI", Font.BOLD, 11);
 
     /** Callback điều hướng từ Tổng quan sang các màn hình nghiệp vụ liên quan. */
@@ -65,21 +65,16 @@ public class TongQuanXuongPanel extends JPanel {
     private final JLabel lblTieuDe;
     private final JButton btnLamMoi;
 
-    private final TheBoGocPanel pnlKpiXeXuong;
     private final JLabel lblSoXeXuong;
-    private final JLabel lblPhuXeXuong;
 
-    private final TheBoGocPanel pnlKpiTreHen;
+    private final TheTongQuanPanel pnlKpiTreHen;
     private final JLabel lblSoTreHen;
-    private final JLabel lblPhuTreHen;
 
-    private final TheBoGocPanel pnlKpiQuayLai;
+    private final TheTongQuanPanel pnlKpiQuayLai;
     private final JLabel lblSoQuayLai;
-    private final JLabel lblPhuQuayLai;
 
-    private final TheBoGocPanel pnlKpiTienMat;
+    private final TheTongQuanPanel pnlKpiTienMat;
     private final JLabel lblSoTienMat;
-    private final JLabel lblPhuTienMat;
 
     private final PanelCuonTheoChieuRong pnlDanhSachKhanCap;
     private final JLabel lblDemChoKT;
@@ -134,61 +129,43 @@ public class TongQuanXuongPanel extends JPanel {
         JPanel pnlNoiDung = new JPanel(new BorderLayout(0, 14));
         pnlNoiDung.setOpaque(false);
 
-        JPanel pnlHangKpi = new JPanel(new GridLayout(1, 4, 12, 0));
+        JPanel pnlHangKpi = new JPanel(new GridLayout(1, 4, 10, 0));
         pnlHangKpi.setOpaque(false);
 
         lblSoXeXuong = taoNhanSoKpi(ThemeFlatLaf.MAU_CHU_CHINH);
-        lblPhuXeXuong = taoNhanPhuKpi("Đã tiếp nhận, chưa bàn giao");
-        pnlKpiXeXuong = taoTheKpi("Xe trong xưởng", lblSoXeXuong, lblPhuXeXuong,
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        if (TongQuanXuongPanel.this.suKienDieuHuong != null) {
-                            TongQuanXuongPanel.this.suKienDieuHuong.khiMoXeTrongXuong(false);
-                        }
-                    }
-                });
+        TheTongQuanPanel pnlKpiXeXuong = new TheTongQuanPanel("Xe trong xưởng", lblSoXeXuong, "Xem hồ sơ", () -> {
+            if (this.suKienDieuHuong != null) {
+                this.suKienDieuHuong.khiMoXeTrongXuong(false);
+            }
+        });
+        pnlKpiXeXuong.capNhatMoTa("Đã tiếp nhận, chưa bàn giao");
 
-        lblSoTreHen = taoNhanSoKpi(ThemeFlatLaf.MAU_DO_DAM);
-        lblPhuTreHen = taoNhanPhuKpi("Quá giờ hẹn — cần điều phối ngay!");
-        pnlKpiTreHen = taoTheKpi("Xe trễ hẹn giao", lblSoTreHen, lblPhuTreHen,
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        if (TongQuanXuongPanel.this.suKienDieuHuong != null) {
-                            TongQuanXuongPanel.this.suKienDieuHuong.khiMoXeTrongXuong(true);
-                        }
-                    }
-                });
+        lblSoTreHen = taoNhanSoKpi(ThemeFlatLaf.MAU_DO_CHU);
+        pnlKpiTreHen = new TheTongQuanPanel("Xe trễ hẹn giao", lblSoTreHen, "Xem hồ sơ", () -> {
+            if (this.suKienDieuHuong != null) {
+                this.suKienDieuHuong.khiMoXeTrongXuong(true);
+            }
+        });
+        pnlKpiTreHen.capNhatMoTa("Xe chưa bàn giao đã quá giờ hẹn.");
 
         lblSoQuayLai = taoNhanSoKpi(ThemeFlatLaf.MAU_CAM_CHU);
-        lblPhuQuayLai = taoNhanPhuKpi("Đang kiểm tra hồ sơ chờ duyệt...");
-        pnlKpiQuayLai = taoTheKpi("Xe quay lại (30 ngày)", lblSoQuayLai, lblPhuQuayLai,
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        if (TongQuanXuongPanel.this.suKienDieuHuong != null) {
-                            TongQuanXuongPanel.this.suKienDieuHuong.khiMoDuyetNgoaiLe(null);
-                        }
-                    }
-                });
+        pnlKpiQuayLai = new TheTongQuanPanel("Xe quay lại (30 ngày)", lblSoQuayLai, "Xem hồ sơ", () -> {
+            if (this.suKienDieuHuong != null) {
+                this.suKienDieuHuong.khiMoDuyetNgoaiLe(null);
+            }
+        });
 
         lblSoTienMat = taoNhanSoKpi(ThemeFlatLaf.MAU_CHINH);
-        lblPhuTienMat = taoNhanPhuKpi("Thu tiền mặt đã xác nhận");
-        pnlKpiTienMat = taoTheKpi("Thu tiền mặt hôm nay", lblSoTienMat, lblPhuTienMat,
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        if (TongQuanXuongPanel.this.suKienDieuHuong != null) {
-                            TongQuanXuongPanel.this.suKienDieuHuong.khiMoThongKeDoanhThu();
-                        }
-                    }
-                });
+        pnlKpiTienMat = new TheTongQuanPanel("Thu tiền mặt hôm nay", lblSoTienMat, "Xem báo cáo", () -> {
+            if (this.suKienDieuHuong != null) {
+                this.suKienDieuHuong.khiMoThongKeDoanhThu();
+            }
+        });
 
-        ganHoverTheKpi(pnlKpiXeXuong);
-        ganHoverTheKpi(pnlKpiTreHen);
-        ganHoverTheKpi(pnlKpiQuayLai);
-        ganHoverTheKpi(pnlKpiTienMat);
+        pnlKpiXeXuong.choPhepBamCaThe();
+        pnlKpiTreHen.choPhepBamCaThe();
+        pnlKpiQuayLai.choPhepBamCaThe();
+        pnlKpiTienMat.choPhepBamCaThe();
 
         pnlHangKpi.add(pnlKpiXeXuong);
         pnlHangKpi.add(pnlKpiTreHen);
@@ -339,38 +316,28 @@ public class TongQuanXuongPanel extends JPanel {
     }
 
     private void hienThiDuLieu(TongQuanXuong tq, boolean buocVeLaiDanhSach) {
-        lblSoXeXuong.setText(dinhDangHaiChuSo(tq.getSoXeTrongXuong()));
-        lblPhuXeXuong.setText("Đã tiếp nhận, chưa bàn giao");
-        lblPhuXeXuong.setToolTipText(lblPhuXeXuong.getText());
+        lblSoXeXuong.setText(String.valueOf(tq.getSoXeTrongXuong()));
 
-        lblSoTreHen.setText(dinhDangHaiChuSo(tq.getSoXeTreHen()));
+        lblSoTreHen.setText(String.valueOf(tq.getSoXeTreHen()));
         if (tq.getSoXeTreHen() > 0) {
-            lblSoTreHen.setForeground(ThemeFlatLaf.MAU_DO_DAM);
-            lblPhuTreHen.setForeground(ThemeFlatLaf.MAU_DO_CHU);
-            lblPhuTreHen.setText("Quá giờ hẹn — cần điều phối ngay!");
+            lblSoTreHen.setForeground(ThemeFlatLaf.MAU_DO_CHU);
+            pnlKpiTreHen.capNhatMoTa("Quá giờ hẹn — cần điều phối ngay!");
         } else {
             lblSoTreHen.setForeground(ThemeFlatLaf.MAU_CHINH);
-            lblPhuTreHen.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
-            lblPhuTreHen.setText("Tất cả xe đang đúng tiến độ hẹn");
+            pnlKpiTreHen.capNhatMoTa("Tất cả xe đang đúng tiến độ hẹn");
         }
-        lblPhuTreHen.setToolTipText(lblPhuTreHen.getText());
 
-        lblSoQuayLai.setText(dinhDangHaiChuSo(tq.getSoXeQuayLai30Ngay()));
+        lblSoQuayLai.setText(String.valueOf(tq.getSoXeQuayLai30Ngay()));
         if (tq.getSoNgoaiLeChoDuyet() > 0) {
             lblSoQuayLai.setForeground(ThemeFlatLaf.MAU_CAM_CHU);
-            lblPhuQuayLai.setForeground(ThemeFlatLaf.MAU_CAM_CHU);
-            lblPhuQuayLai.setText(tq.getSoNgoaiLeChoDuyet() + " hồ sơ cần Quản lý duyệt");
+            pnlKpiQuayLai.capNhatMoTa(tq.getSoNgoaiLeChoDuyet() + " hồ sơ cần Quản lý duyệt");
         } else {
             lblSoQuayLai.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
-            lblPhuQuayLai.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
-            lblPhuQuayLai.setText("Không có ngoại lệ chờ duyệt");
+            pnlKpiQuayLai.capNhatMoTa("Không có ngoại lệ chờ duyệt");
         }
-        lblPhuQuayLai.setToolTipText(lblPhuQuayLai.getText());
 
         lblSoTienMat.setText(DinhDangUtil.dinhDangTien(tq.getThuTienMatHomNay()));
-        lblSoTienMat.setToolTipText(lblSoTienMat.getText());
-        lblPhuTienMat.setText("30 ngày: " + DinhDangUtil.dinhDangTien(tq.getThuTienMat30Ngay()));
-        lblPhuTienMat.setToolTipText("Tổng thu tiền mặt 30 ngày gần nhất: "
+        pnlKpiTienMat.capNhatMoTa("Tổng thu tiền mặt 30 ngày gần nhất: "
                 + DinhDangUtil.dinhDangTien(tq.getThuTienMat30Ngay()));
 
         lblDemChoKT.setText(tq.getSoChoKiemTraHangCho() + " xe");
@@ -520,47 +487,6 @@ public class TongQuanXuongPanel extends JPanel {
         pnlDanhSachKhanCap.repaint();
     }
 
-    private TheBoGocPanel taoTheKpi(String tieuDe, JLabel lblSo, JLabel lblPhu,
-                                    final Runnable khiBam) {
-        TheBoGocPanel pnl = new TheBoGocPanel(new BorderLayout(0, 6), 10, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
-        pnl.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
-        pnl.setPreferredSize(new Dimension(0, 108));
-        pnl.setMinimumSize(new Dimension(0, 96));
-        pnl.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-        JLabel lblTen = new JLabel(tieuDe);
-        lblTen.setFont(ThemeFlatLaf.FONT_CHU_NHO_DAM);
-        lblTen.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
-
-        pnl.add(lblTen, BorderLayout.NORTH);
-        pnl.add(lblSo, BorderLayout.CENTER);
-        pnl.add(lblPhu, BorderLayout.SOUTH);
-
-        pnl.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (khiBam != null) {
-                    khiBam.run();
-                }
-            }
-        });
-        return pnl;
-    }
-
-    private void ganHoverTheKpi(final TheBoGocPanel pnl) {
-        pnl.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseEntered(MouseEvent e) {
-                pnl.setMauVienBoGoc(ThemeFlatLaf.MAU_VIEN_DAM);
-            }
-
-            @Override
-            public void mouseExited(MouseEvent e) {
-                pnl.setMauVienBoGoc(ThemeFlatLaf.MAU_VIEN);
-            }
-        });
-    }
-
     private TheBoGocPanel taoTheKhanCap(String nhanBadge, Color mauChu, String tieuDe, String tieuDeTooltip,
                                         String moTa, String tenNut, Color mauNut, ActionListener suKienNut) {
         TheBoGocPanel pnl = new TheBoGocPanel(new BorderLayout(12, 0), 8, Color.WHITE, ThemeFlatLaf.MAU_VIEN);
@@ -696,17 +622,8 @@ public class TongQuanXuongPanel extends JPanel {
     }
 
     private JLabel taoNhanSoKpi(Color mau) {
-        JLabel lbl = new JLabel("00");
-        lbl.setFont(FONT_SO_KPI);
+        JLabel lbl = new JLabel("—");
         lbl.setForeground(mau);
-        lbl.setMinimumSize(new Dimension(0, 0));
-        return lbl;
-    }
-
-    private JLabel taoNhanPhuKpi(String text) {
-        JLabel lbl = new JLabel(text);
-        lbl.setFont(ThemeFlatLaf.FONT_CHU_NHO);
-        lbl.setForeground(ThemeFlatLaf.MAU_CHU_PHU);
         lbl.setMinimumSize(new Dimension(0, 0));
         return lbl;
     }
@@ -716,10 +633,6 @@ public class TongQuanXuongPanel extends JPanel {
         lbl.setFont(ThemeFlatLaf.FONT_CHU_DAM);
         lbl.setForeground(ThemeFlatLaf.MAU_CHU_CHINH);
         return lbl;
-    }
-
-    private String dinhDangHaiChuSo(int so) {
-        return so < 10 ? "0" + so : String.valueOf(so);
     }
 
     /** Panel khóa chiều rộng theo viewport của JScrollPane để tránh tràn ngang. */

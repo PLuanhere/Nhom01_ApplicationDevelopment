@@ -9,20 +9,16 @@ import entity.HangMucDuocPhanCong.Nhom;
 import entity.TaiKhoan;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.EnumMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
@@ -33,7 +29,6 @@ import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.OverlayLayout;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -45,6 +40,7 @@ import javax.swing.event.DocumentListener;
 import ui.component.NhanBoGocLabel;
 import ui.component.PhanTrangPanel;
 import ui.component.TheBoGocPanel;
+import ui.component.TheTongQuanPanel;
 import ui.component.ThemeFlatLaf;
 import ui.component.DongBangPanel;
 import ui.component.BangTuyBienPanel;
@@ -201,70 +197,28 @@ public class ViecCuaToiPanel extends JPanel {
 
     // Dựng bốn thẻ thống kê có cùng chiều cao và khoảng cách.
     private JPanel taoTongQuan() {
-        JPanel pnl = new JPanel(new GridLayout(1, 4, 12, 0));
+        JPanel pnl = new JPanel(new GridLayout(1, 4, 10, 0));
         pnl.setOpaque(false);
         pnl.add(taoThe(Nhom.VIEC_MOI, "Việc mới được giao", "Vừa phân công (chấm đỏ)",
-                ThemeFlatLaf.MAU_CHINH_NHE, ThemeFlatLaf.MAU_CHINH_VIEN, ThemeFlatLaf.MAU_CHINH));
+                ThemeFlatLaf.MAU_CHINH));
         pnl.add(taoThe(Nhom.DANG_SUA, "Đang thực hiện", "Đang sửa chữa",
-                Color.WHITE, ThemeFlatLaf.MAU_VIEN, ThemeFlatLaf.MAU_CHU_CHINH));
+                ThemeFlatLaf.MAU_CHU_CHINH));
         pnl.add(taoThe(Nhom.DANG_CHO, "Đang chờ (Hàng chờ)", "Chờ vật tư / Xếp chờ rảnh sớm nhất",
-                ThemeFlatLaf.MAU_CAM_NEN, ThemeFlatLaf.MAU_CAM_VIEN, ThemeFlatLaf.MAU_CAM_CHU));
+                ThemeFlatLaf.MAU_CAM_CHU));
         pnl.add(taoThe(Nhom.SUA_LAI, "Cần sửa lại (Chưa đạt)", "Nghiệm thu trả về — ưu tiên xử lý!",
-                ThemeFlatLaf.MAU_DO_NEN, ThemeFlatLaf.MAU_DO_VIEN, ThemeFlatLaf.MAU_DO_CHU));
+                ThemeFlatLaf.MAU_DO_CHU));
         return pnl;
     }
 
     // Gắn nhãn số của từng thẻ để cập nhật từ kết quả DAO.
-    private JPanel taoThe(Nhom nhom, String tieuDe, String moTa, Color nen, Color vien, Color chu) {
-        TheBoGocPanel the = new TheBoGocPanel(new BorderLayout(), 7, nen, vien);
-        the.setPreferredSize(new Dimension(0, 96));
-        the.setBorder(BorderFactory.createEmptyBorder(12, 15, 12, 15));
-        Color chuPhu = nhom == Nhom.DANG_SUA ? ThemeFlatLaf.MAU_CHU_PHU : chu;
-        JPanel noiDung = taoCot();
-        themNhan(noiDung, taoNhan(tieuDe, ThemeFlatLaf.FONT_CHU_DAM, chuPhu), 17);
-        noiDung.add(Box.createVerticalStrut(3));
-        JLabel soLuong = taoNhan("00", ThemeFlatLaf.FONT_CHU_DAM.deriveFont(24f), chu);
-        cacSoTongQuan.put(nhom, soLuong);
-        themNhan(noiDung, soLuong, 33);
-        noiDung.add(Box.createVerticalStrut(3));
-        themNhan(noiDung, taoNhan(moTa, ThemeFlatLaf.FONT_CHU_NHO, chuPhu), 16);
-        the.add(noiDung, BorderLayout.CENTER);
-
-        // Phủ nút trong suốt để nhấp vào chữ, số hoặc nền thẻ đều lọc được.
-        JButton nutLoc = new JButton();
-        nutLoc.setContentAreaFilled(false);
-        nutLoc.setBorder(BorderFactory.createEmptyBorder());
-        nutLoc.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        nutLoc.getAccessibleContext().setAccessibleName("Lọc " + tieuDe);
-        nutLoc.addActionListener(suKien -> chonNhom(nhom));
-        nutLoc.getModel().addChangeListener(suKien -> capNhatVienThe(the, nutLoc, vien));
-        nutLoc.addFocusListener(new FocusAdapter() {
-            @Override
-            public void focusGained(FocusEvent suKien) {
-                capNhatVienThe(the, nutLoc, vien);
-            }
-
-            @Override
-            public void focusLost(FocusEvent suKien) {
-                capNhatVienThe(the, nutLoc, vien);
-            }
-        });
-        JPanel khung = new JPanel();
-        khung.setOpaque(false);
-        khung.setLayout(new OverlayLayout(khung));
-        nutLoc.setAlignmentX(CENTER_ALIGNMENT);
-        nutLoc.setAlignmentY(CENTER_ALIGNMENT);
-        nutLoc.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
-        the.setAlignmentX(CENTER_ALIGNMENT);
-        the.setAlignmentY(CENTER_ALIGNMENT);
-        khung.add(nutLoc);
-        khung.add(the);
-        return khung;
-    }
-
-    // Đổi viền khi rê chuột hoặc dùng bàn phím chọn thẻ.
-    private void capNhatVienThe(TheBoGocPanel the, JButton nutLoc, Color vien) {
-        the.setMauVienBoGoc(nutLoc.isFocusOwner() || nutLoc.getModel().isRollover() ? ThemeFlatLaf.MAU_CHINH : vien);
+    private JPanel taoThe(Nhom nhom, String tieuDe, String moTa, Color mauSo) {
+        JLabel lblSoLuong = new JLabel("—");
+        lblSoLuong.setForeground(mauSo);
+        cacSoTongQuan.put(nhom, lblSoLuong);
+        TheTongQuanPanel pnlThe = new TheTongQuanPanel(tieuDe, lblSoLuong, "Xem công việc", () -> chonNhom(nhom));
+        pnlThe.capNhatMoTa(moTa);
+        pnlThe.choPhepBamCaThe();
+        return pnlThe;
     }
 
     // Khóa chiều cao các dòng chữ để nhãn không bị cắt khi font hệ thống thay đổi.
@@ -375,7 +329,7 @@ public class ViecCuaToiPanel extends JPanel {
     // Hiện thẻ, số đếm và dữ liệu đúng trang.
     private void veDanhSach(TrangCongViec duLieu) {
         for (Map.Entry<Nhom, JLabel> muc : cacSoTongQuan.entrySet()) {
-            muc.getValue().setText(String.format(Locale.ROOT, "%02d", duLieu.dem(muc.getKey())));
+            muc.getValue().setText(String.valueOf(duLieu.dem(muc.getKey())));
         }
         capNhatTab(duLieu);
         pnlDong.xoaDuLieu();
