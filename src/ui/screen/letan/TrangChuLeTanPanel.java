@@ -16,6 +16,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
+import ui.component.TheTongQuanPanel;
 import ui.component.ThemeFlatLaf;
 
 /** Tổng quan công việc tại quầy, số liệu được đọc lại mỗi lần mở màn hình. */
@@ -45,18 +46,11 @@ public class TrangChuLeTanPanel extends JPanel {
         String[] ten = { "Hồ sơ đang xử lý", "Chờ lập hóa đơn", "Quá giờ hẹn giao", "Chờ bàn giao xe" };
         String[] loc = { "DANG_XU_LY", "CHO_LAP_HD", "TRE_HEN", "CHO_BAN_GIAO" };
         for (int i = 0; i < ten.length; i++) {
-            lblKpi[i].setFont(ThemeFlatLaf.FONT_TIEU_DE_LON);
-            JButton btn = ThemeFlatLaf.taoNutPhu("Xem hồ sơ");
-            final int viTri = i;
-            btn.addActionListener(e -> moDanhSach.accept(loc[viTri]));
             if (i == 2) {
                 lblKpi[i].setForeground(ThemeFlatLaf.MAU_DO_CHU);
             }
-            JPanel pnl = new JPanel(new BorderLayout(0, 8));
-            pnl.setOpaque(false);
-            pnl.add(lblKpi[i], BorderLayout.CENTER);
-            pnl.add(btn, BorderLayout.SOUTH);
-            pnlKpi.add(GiaoDienLeTan.the(ten[i], pnl));
+            String boLoc = loc[i];
+            pnlKpi.add(new TheTongQuanPanel(ten[i], lblKpi[i], "Xem hồ sơ", () -> moDanhSach.accept(boLoc)));
         }
         pnlDau.add(pnlKpi, BorderLayout.CENTER);
         pnlDau.add(lblTomTat, BorderLayout.SOUTH);
