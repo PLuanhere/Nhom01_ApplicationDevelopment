@@ -19,6 +19,30 @@ import java.util.Map;
 
 /** Tra cứu hồ sơ cho lễ tân; chỉ đọc trạng thái do các nghiệp vụ nguồn quyết định. */
 public class HoSoLeTanDAO {
+    public record TrangHoSo(Map<String, Integer> dem, int tong, int trang, List<HoSoLeTan> danhSach) { }
+    public record TrangChiTiet(HoSoLeTan hoSo, int tong, int trang, List<Object[]> danhSach) { }
+
+    /** Cả lượt tải dùng một kết nối đọc, tránh xác thực SQL lặp cho từng phần của màn hình. */
+    public TrangHoSo taiTrang(String tu, String tt, String xe, int trang, SapXepNgayNhan sapXep)
+            throws SQLException {
+        KhachHangDAO.kiemTraQuyen();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            Map<String, Integer> dem = demTheoTrangThai(c, tu, xe);
+            int tong = dem.containsKey(tt) ? dem.get(tt) : demBoLoc(c, tu, tt, xe);
+            int hopLe = Math.max(1, Math.min(trang, (tong + 9) / 10));
+            return new TrangHoSo(dem, tong, hopLe, layTrang(c, tu, tt, xe, hopLe, sapXep));
+        }
+    }
+
+    public TrangChiTiet taiChiTiet(String ma, String loai, int trang) throws SQLException {
+        KhachHangDAO.kiemTraQuyen();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            HoSoLeTan hoSo = timTheoMa(c, ma);
+            int tong = demChiTiet(c, ma, loai);
+            int hopLe = Math.max(1, Math.min(trang, (tong + 9) / 10));
+            return new TrangChiTiet(hoSo, tong, hopLe, layChiTiet(c, ma, loai, hopLe));
+        }
+    }
     public enum SapXepNgayNhan {
         MOI_NHAT, CU_NHAT
     }
@@ -46,9 +70,16 @@ public class HoSoLeTanDAO {
     public List<HoSoLeTan> layTrang(String tuKhoa, String trangThai, String maXe, int trang,
                                   SapXepNgayNhan sapXep) throws SQLException {
         KhachHangDAO.kiemTraQuyen();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return layTrang(c, tuKhoa, trangThai, maXe, trang, sapXep);
+        }
+    }
+
+    private List<HoSoLeTan> layTrang(Connection c, String tuKhoa, String trangThai, String maXe, int trang,
+                                    SapXepNgayNhan sapXep) throws SQLException {
         List<HoSoLeTan> ds = new ArrayList<>();
         String sql = sqlLayTrang(trangThai, sapXep);
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
             ganLoc(ps, tuKhoa, trangThai, maXe);
             ps.setInt(9, Math.max(0, trang - 1) * 10);
             try (ResultSet rs = ps.executeQuery()) {
@@ -96,7 +127,13 @@ public class HoSoLeTanDAO {
 
     public int demBoLoc(String tu, String tt, String xe) throws SQLException {
         KhachHangDAO.kiemTraQuyen();
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return demBoLoc(c, tu, tt, xe);
+        }
+    }
+
+    int demBoLoc(Connection c, String tu, String tt, String xe) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
                 "SELECT COUNT(*)" + NGUON + dieuKien() + locDacBiet(tt))) {
             ganLoc(ps, tu, tt, xe);
             try (ResultSet rs = ps.executeQuery()) {
@@ -108,12 +145,18 @@ public class HoSoLeTanDAO {
 
     public Map<String, Integer> demTheoTrangThai(String tuKhoa, String maXe) throws SQLException {
         KhachHangDAO.kiemTraQuyen();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return demTheoTrangThai(c, tuKhoa, maXe);
+        }
+    }
+
+    private Map<String, Integer> demTheoTrangThai(Connection c, String tuKhoa, String maXe) throws SQLException {
         Map<String, Integer> dem = new LinkedHashMap<>();
         for (String tt : TRANG_THAI) {
             dem.put(tt, 0);
         }
         String sql = "SELECT p.TrangThaiHoSo,COUNT(*) AS SoLuong" + NGUON + dieuKien() + " GROUP BY p.TrangThaiHoSo";
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
             ganLoc(ps, tuKhoa, "", maXe);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -128,8 +171,13 @@ public class HoSoLeTanDAO {
 
     public HoSoLeTan timTheoMa(String ma) throws SQLException {
         KhachHangDAO.kiemTraQuyen();
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan();
-             PreparedStatement ps = c.prepareStatement("SELECT " + COT + NGUON + " WHERE p.MaPhieu=?")) {
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return timTheoMa(c, ma);
+        }
+    }
+
+    private HoSoLeTan timTheoMa(Connection c, String ma) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT " + COT + NGUON + " WHERE p.MaPhieu=?")) {
             ps.setString(1, ma);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -142,12 +190,18 @@ public class HoSoLeTanDAO {
 
     public List<HoSoLeTan> layUuTien() throws SQLException {
         KhachHangDAO.kiemTraQuyen();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return layUuTien(c);
+        }
+    }
+
+    List<HoSoLeTan> layUuTien(Connection c) throws SQLException {
         List<HoSoLeTan> ds = new ArrayList<>();
         String sql = "SELECT TOP (10) " + COT + NGUON
                 + " WHERE p.TrangThaiHoSo NOT IN ('DA_BAN_GIAO','DA_HUY') ORDER BY "
                 + "CASE WHEN sc.HanHoanThanh<SYSDATETIME() THEN 0 WHEN p.TrangThaiHoSo='CHO_THANH_TOAN' THEN 1 "
                 + "WHEN p.TrangThaiPhanCongKT='HANG_CHO' THEN 2 ELSE 3 END,p.ThoiGianNhan,p.MaPhieu";
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql);
+        try (PreparedStatement ps = c.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 ds.add(docHoSo(rs));
@@ -192,9 +246,15 @@ public class HoSoLeTanDAO {
 
     public int demChiTiet(String maPhieu, String loai) throws SQLException {
         KhachHangDAO.kiemTraQuyen();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return demChiTiet(c, maPhieu, loai);
+        }
+    }
+
+    private int demChiTiet(Connection c, String maPhieu, String loai) throws SQLException {
         String sql = sqlChiTiet(loai);
         sql = "SELECT COUNT(*) FROM (" + sql.substring(0, sql.lastIndexOf(" ORDER BY")) + ") q";
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, maPhieu);
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
@@ -205,9 +265,15 @@ public class HoSoLeTanDAO {
 
     public List<Object[]> layChiTiet(String maPhieu, String loai, int trang) throws SQLException {
         KhachHangDAO.kiemTraQuyen();
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return layChiTiet(c, maPhieu, loai, trang);
+        }
+    }
+
+    private List<Object[]> layChiTiet(Connection c, String maPhieu, String loai, int trang) throws SQLException {
         String sql = sqlChiTiet(loai) + " OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY";
         List<Object[]> ds = new ArrayList<>();
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(sql)) {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, maPhieu);
             ps.setInt(2, Math.max(0, trang - 1) * 10);
             try (ResultSet rs = ps.executeQuery()) {

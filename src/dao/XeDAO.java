@@ -28,7 +28,16 @@ public class XeDAO {
         if (khach == null) {
             return 0;
         }
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan(); PreparedStatement ps = c.prepareStatement(
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return dem(c, khach, tuKhoa);
+        }
+    }
+
+    private int dem(Connection c, KhachHang khach, String tuKhoa) throws SQLException {
+        if (khach == null) {
+            return 0;
+        }
+        try (PreparedStatement ps = c.prepareStatement(
                 "SELECT COUNT(*) FROM dbo.Xe WHERE HoatDong=1 AND MaKH=? AND (BienSo LIKE ? OR Model LIKE ?)")) {
             ps.setString(1, khach.getMaKhachHang());
             ps.setNString(2, "%" + tuKhoa.trim() + "%");
@@ -42,6 +51,29 @@ public class XeDAO {
 
     private List<Xe> docDanhSach(KhachHang khach, String tuKhoa, int trang) throws SQLException {
         KhachHangDAO.kiemTraQuyen();
+        if (khach == null) {
+            return new ArrayList<>();
+        }
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            return docDanhSach(c, khach, tuKhoa, trang);
+        }
+    }
+
+    public record TrangXe(List<Xe> danhSach, int tong, int trang) { }
+
+    public TrangXe taiTrang(KhachHang khach, String tuKhoa, int trang) throws SQLException {
+        KhachHangDAO.kiemTraQuyen();
+        if (khach == null) {
+            return new TrangXe(List.of(), 0, 1);
+        }
+        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan()) {
+            int tong = dem(c, khach, tuKhoa);
+            int hopLe = Math.max(1, Math.min(trang, (tong + 9) / 10));
+            return new TrangXe(docDanhSach(c, khach, tuKhoa, hopLe), tong, hopLe);
+        }
+    }
+
+    private List<Xe> docDanhSach(Connection c, KhachHang khach, String tuKhoa, int trang) throws SQLException {
         List<Xe> ds = new ArrayList<>();
         if (khach == null) {
             return ds;
@@ -51,8 +83,7 @@ public class XeDAO {
         if (trang > 0) {
             sql += " OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY";
         }
-        try (Connection c = ConnectDB.getInstance().moKetNoiDocNganHan();
-             PreparedStatement ps = c.prepareStatement(sql)) {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, khach.getMaKhachHang());
             ps.setNString(2, "%" + tuKhoa.trim() + "%");
             ps.setNString(3, "%" + tuKhoa.trim() + "%");

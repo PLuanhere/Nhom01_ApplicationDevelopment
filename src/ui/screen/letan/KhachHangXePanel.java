@@ -17,6 +17,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import session.SessionNguoiDung;
 import javax.swing.table.DefaultTableModel;
 import ui.component.BangTrangThaiTrong;
 import ui.component.PhanTrangPanel;
@@ -42,6 +43,24 @@ public class KhachHangXePanel extends JPanel {
     private int trangKhach = 1;
     private int trangXe = 1;
     private boolean dangTai;
+    private boolean dangTaiKhach;
+    private boolean dangTaiXe;
+    private int lanKhach;
+    private int lanXe;
+    private boolean chonKhachSauKhiTai;
+    private boolean daGo;
+
+    @Override public void addNotify() {
+        super.addNotify();
+        daGo = false;
+    }
+
+    @Override public void removeNotify() {
+        daGo = true;
+        lanKhach++;
+        lanXe++;
+        super.removeNotify();
+    }
 
     public KhachHangXePanel(Consumer<Xe> moLichSu, Consumer<Xe> tiepNhan) {
         setLayout(new BorderLayout(12, 12));
@@ -164,13 +183,70 @@ public class KhachHangXePanel extends JPanel {
     }
 
     private void taiKhach() {
+        chonKhachSauKhiTai = false;
+        lanKhach++;
+        lanXe++;
         dangTai = true;
+        mauKhach.setRowCount(0);
+        khach = new ArrayList<>();
+        dangTai = false;
+        xoaXe();
         tblKhach.datThongBaoTrong("Đang tải khách hàng…", "");
+        lblKhach.setText("Đang tải khách hàng…");
+        if (!dangTaiKhach) {
+            batDauTaiKhach();
+        }
+    }
+
+    private void batDauTaiKhach() {
+        dangTaiKhach = true;
+        int lan = lanKhach;
+        String tu = txtTimKhach.getText();
+        int trangCanTai = trangKhach;
+        var taiKhoan = SessionNguoiDung.getTaiKhoanHienTai();
+        Thread luong = new Thread(() -> {
+            KhachHangDAO.TrangKhach ketQua = null;
+            String loi = null;
+            try {
+                ketQua = taoKhachHangDAO().taiTrang(tu, trangCanTai);
+            } catch (SQLException | RuntimeException ex) {
+                loi = ex.getMessage();
+            }
+            var duLieu = ketQua;
+            String thongBao = loi;
+            SwingUtilities.invokeLater(() -> {
+                dangTaiKhach = false;
+                if (daGo || SessionNguoiDung.getTaiKhoanHienTai() != taiKhoan) {
+                    return;
+                }
+                if (lan != lanKhach) {
+                    batDauTaiKhach();
+                    return;
+                }
+                hienKhach(duLieu, thongBao);
+            });
+        }, "garage-khach-hang-le-tan");
+        luong.setDaemon(true);
+        luong.start();
+    }
+
+    protected KhachHangDAO taoKhachHangDAO() {
+        return new KhachHangDAO();
+    }
+
+    protected XeDAO taoXeDAO() {
+        return new XeDAO();
+    }
+
+    private void hienKhach(KhachHangDAO.TrangKhach duLieu, String loi) {
+        dangTai = true;
         try {
-            KhachHangDAO dao = new KhachHangDAO();
-            int tong = dao.dem(txtTimKhach.getText());
-            trangKhach = Math.max(1, Math.min(trangKhach, (tong + 9) / 10));
-            khach = dao.layTrang(txtTimKhach.getText(), trangKhach);
+            if (duLieu == null) {
+                throw new IllegalStateException(loi);
+            }
+            int tong = duLieu.tong();
+            trangKhach = duLieu.trang();
+            khach = duLieu.danhSach();
             mauKhach.setRowCount(0);
             for (KhachHang k : khach) {
                 mauKhach.addRow(new Object[] { k.getMaKhachHang(), k.getHoTen(), k.getSoDienThoai(), k.getEmail() });
@@ -179,7 +255,7 @@ public class KhachHangXePanel extends JPanel {
             lblKhach.setText(tong == 0 ? "Không tìm thấy khách phù hợp." : tong + " khách · 10 dòng/trang · Chọn khách để xem xe.");
             lblKhach.setToolTipText(null);
             capNhatThongBaoTrongKhach();
-        } catch (SQLException | RuntimeException ex) {
+        } catch (RuntimeException ex) {
             mauKhach.setRowCount(0);
             khach = new ArrayList<>();
             pnlTrangKhach.capNhatDuLieu(1, 0);
@@ -188,11 +264,25 @@ public class KhachHangXePanel extends JPanel {
             tblKhach.datThongBaoTrong("Không tải được khách hàng", "Bấm Làm mới để thử lại.");
         } finally {
             dangTai = false;
-            taiXe();
+            if (chonKhachSauKhiTai && !khach.isEmpty()) {
+                chonKhachSauKhiTai = false;
+                tblKhach.setRowSelectionInterval(0, 0);
+            } else {
+                chonKhachSauKhiTai = false;
+                taiXe();
+            }
         }
     }
 
     private void taiXe() {
+        lanXe++;
+        xoaXe();
+        if (khachChon() != null && !dangTaiXe) {
+            batDauTaiXe();
+        }
+    }
+
+    private void xoaXe() {
         mauXe.setRowCount(0);
         xe = new ArrayList<>();
         KhachHang k = khachChon();
@@ -204,11 +294,53 @@ public class KhachHangXePanel extends JPanel {
             return;
         }
         tblXe.datThongBaoTrong("Đang tải xe…", "");
+        lblXe.setText("Đang tải xe…");
+    }
+
+    private void batDauTaiXe() {
+        KhachHang k = khachChon();
+        if (k == null) {
+            return;
+        }
+        dangTaiXe = true;
+        int lan = lanXe;
+        String tu = txtTimXe.getText();
+        int trangCanTai = trangXe;
+        var taiKhoan = SessionNguoiDung.getTaiKhoanHienTai();
+        Thread luong = new Thread(() -> {
+            XeDAO.TrangXe ketQua = null;
+            String loi = null;
+            try {
+                ketQua = taoXeDAO().taiTrang(k, tu, trangCanTai);
+            } catch (SQLException | RuntimeException ex) {
+                loi = ex.getMessage();
+            }
+            var duLieu = ketQua;
+            String thongBao = loi;
+            SwingUtilities.invokeLater(() -> {
+                dangTaiXe = false;
+                if (daGo || SessionNguoiDung.getTaiKhoanHienTai() != taiKhoan) {
+                    return;
+                }
+                if (lan != lanXe || !k.equals(khachChon())) {
+                    batDauTaiXe();
+                    return;
+                }
+                hienXe(duLieu, thongBao);
+            });
+        }, "garage-xe-cua-khach");
+        luong.setDaemon(true);
+        luong.start();
+    }
+
+    private void hienXe(XeDAO.TrangXe duLieu, String loi) {
         try {
-            XeDAO dao = new XeDAO();
-            int tong = dao.dem(k, txtTimXe.getText());
-            trangXe = Math.max(1, Math.min(trangXe, (tong + 9) / 10));
-            xe = dao.layTrang(k, txtTimXe.getText(), trangXe);
+            if (duLieu == null) {
+                throw new IllegalStateException(loi);
+            }
+            int tong = duLieu.tong();
+            trangXe = duLieu.trang();
+            xe = duLieu.danhSach();
             for (Xe x : xe) {
                 mauXe.addRow(new Object[] { x.getBienSo(), x.ghepTenXe(), x.getNamSX(), x.getMauXe() });
             }
@@ -220,7 +352,7 @@ public class KhachHangXePanel extends JPanel {
             } else {
                 tblXe.datThongBaoTrong("Không tìm thấy xe", "Hãy thử thay đổi từ khóa tìm kiếm.");
             }
-        } catch (SQLException | RuntimeException ex) {
+        } catch (RuntimeException ex) {
             mauXe.setRowCount(0);
             xe = new ArrayList<>();
             pnlTrangXe.capNhatDuLieu(1, 0);
@@ -259,9 +391,7 @@ public class KhachHangXePanel extends JPanel {
             txtTimKhach.setText(win.getKetQua().getMaKhachHang());
             trangKhach = 1;
             taiKhach();
-            if (!khach.isEmpty()) {
-                tblKhach.setRowSelectionInterval(0, 0);
-            }
+            chonKhachSauKhiTai = true;
         }
     }
 
